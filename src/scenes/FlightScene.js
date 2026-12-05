@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { KM_PX, CAM, GOD_ALT, GOD_LINES, FONT, rnd, clamp, INK, WHITE } from "../config.js";
+import { KM_PX, CAM, GOD_ALT, GOD_LINES, FONT, rnd, clamp, INK, WHITE, padCamY } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
@@ -30,7 +30,7 @@ export class FlightScene extends Phaser.Scene {
       groundY: H - 120, R: makeRocket(W, H),
     };
     this.world = new World();
-    this.camOff = { x: 0, y: 0 };
+    this.camOff = { x: 0, y: padCamY(H) };   // the shared pad framing
     this.sky = new Sky(this);
     this.gSky = this.add.graphics().setDepth(1);   // stars + ground over the sky
     this.gEnt = this.add.graphics().setDepth(2);
@@ -244,9 +244,12 @@ export class FlightScene extends Phaser.Scene {
   stepCamera(dt, W, H){
     const run = this.run, R = run.R;
     const cam = this.camOff;
-    /* docked on the pad the camera holds: the launch framing matches the
-       title screen and the countdown never re-frames */
+    /* docked: hold the pad framing — the ship rests on the dead zone's
+       bottom edge, so liftoff starts with the camera already in place and
+       never pans; a resize re-frames live */
     if (run.onPad){
+      cam.x = 0;
+      cam.y = R.y - H * CAM.y1;
       this.cameras.main.setScroll(cam.x, cam.y);
       return;
     }
@@ -378,7 +381,7 @@ export class FlightScene extends Phaser.Scene {
     R.y = H - 196;                       // the pad rest spot, world origin frame
     /* cut the camera back to the pad framing — the world below is thousands
        of px up, and the flash/shake/boom hide the cut */
-    this.camOff.x = 0; this.camOff.y = 0;
+    this.camOff.x = 0; this.camOff.y = padCamY(H);
   }
 
   gameOver(msg){

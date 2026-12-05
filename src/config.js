@@ -13,6 +13,12 @@ export const GOD_ALT = 100;
    ship (platformer-style), so there are no walls anywhere */
 export const CAM = { x0: 0.3, x1: 0.7, y0: 0.3, y1: 0.66 };
 
+/* the pad framing shared by title and flight: the docked rocket (centre
+   196 px above the viewport bottom) rests exactly on the dead zone's bottom
+   edge, so both scenes frame the launch site identically and liftoff never
+   pans the camera */
+export const padCamY = H => H - 196 - H * CAM.y1;
+
 /* atmosphere density drives every physical constant (1 = ground, 0 = space) */
 export const densityAt = alt => Math.max(0, Math.min(1, 1 - alt / GOD_ALT));
 export const constsAt = alt => {

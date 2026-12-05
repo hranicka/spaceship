@@ -149,4 +149,4 @@ engine-silent — the only atmosphere sound without thrust is the faint
 airspeed wind. Nothing snaps: flame length eases with throttle and settles
 cold, the god's speech bubble pops on each new line, lost hearts bump and the
 shield tag pops in as CSS events, the camera's dead-zone follow eases, and
-the title rocket breathes on a cold pad.
+title and flight share one pad framing, so starting never re-frames.

@@ -97,11 +97,13 @@ the player: a **dead zone** around the screen centre
   the ship's world position and velocity integrate undisturbed.
 - A small **velocity lead** (≤ 30 px) shifts the lateral zone so the view
   looks where the ship is heading.
-- **Docked on the pad the camera holds** (scroll untouched), so the launch
-  framing matches the title screen; the countdown never re-frames.
-- A **crash landing cuts the camera** back to the pad framing (world origin)
-  under the flash/shake/boom — the pad is thousands of px up after a long
-  climb, and the cut is hidden by the effects.
+- **Docked on the pad the camera holds the pad framing** (`padCamY`): the
+  rocket rests exactly on the dead zone's bottom edge, so title and flight
+  frame the launch site identically and **liftoff never pans** — the camera
+  stays put until the ship climbs out of the zone.
+- A **crash landing cuts the camera** back to the pad framing under the
+  flash/shake/boom — the pad is thousands of px up after a long climb, and
+  the cut is hidden by the effects.
 
 The background follows the camera: the sky gradient and the stars are drawn
 screen-fixed (offset by scroll), the ground is a world object whose fade keys

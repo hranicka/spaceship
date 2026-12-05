@@ -47,7 +47,9 @@ sim.test.mjs          headless simulation suite (npm test)
 `FlightScene` owns everything about a run in one plain object (`this.run`):
 phase, countdown, clock, distance, altitude, hearts, shield, god state, the
 rocket `R` and the derived `groundY`. It also owns the `World` instance and
-the camera offset (`this.camOff`, fed to `cameras.main.setScroll`). Per
+the camera offset (`this.camOff`, fed to `cameras.main.setScroll`; docked it
+holds the shared pad framing `padCamY`, so title and flight start from one
+identical frame). Per
 frame: input merge (keyboard + touch) → `stepLaunch` (physics, streaming,
 god, collisions, altitude) → `stepCamera` (dead-zone follow) → `render`
 (all vector layers) → `updateHud` (DOM bridge).
@@ -98,7 +100,8 @@ canvas cost is the blit plus the live layers, not a full-screen repaint.
 - **No extensive comments.** Brief current-state descriptions only; never
   changelog comments — the commit message carries the history.
 - **Nothing snaps**: every visual transition eases (flame, bubble, hearts,
-  shield tag, camera dead-zone follow, title hover).
+  shield tag, camera dead-zone follow), and title and flight share one pad
+  framing, so the start never jumps.
 - Docs live in `docs/` and describe **how things work now**, not how they
   got that way. The keep-alive rules are in [AGENTS.md](../AGENTS.md).
 

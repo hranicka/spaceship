@@ -1,17 +1,22 @@
 import Phaser from "phaser";
 import { drawGround, drawShip } from "../render/art.js";
 import { Sky } from "../render/sky.js";
+import { padCamY, FONT } from "../config.js";
 import { SFX } from "../audio/sfx.js";
 import { showOverlay, updateHud, toggleHelp, syncButtons } from "../ui/hud.js";
 import { onAction } from "../ui/actions.js";
 
-/* splash scene: the pad at rest, title card over it */
+/* splash scene: the launch site at rest, title card over it */
 export class TitleScene extends Phaser.Scene {
   constructor(){ super("Title"); }
   create(){
     this.sky = new Sky(this);
     this.gSky = this.add.graphics().setDepth(1);
     this.gShip = this.add.graphics().setDepth(2);
+    this.shipLabel = this.add.text(0, 0, "NASA", {
+      fontFamily: FONT, fontSize: "9px", fontStyle: "bold",
+      color: "#ffffff",
+    }).setOrigin(0.5).setDepth(3);
     this.t = 0;
     showOverlay("start");
     this.run = { phase: "title", time: 0, alt: 0, hearts: 3, shield: 0,
@@ -37,12 +42,17 @@ export class TitleScene extends Phaser.Scene {
     this.t += dt;
     syncButtons(false);
     const W = this.scale.width, H = this.scale.height;
-    this.sky.update(W, H, 0, 0, 0);
+    /* the shared pad framing: the rocket rests exactly where the flight
+       scene docks it — on the dead zone's bottom edge — so starting never
+       re-frames or moves the ship */
+    const scy = padCamY(H);
+    this.cameras.main.setScroll(0, scy);
+    this.sky.update(W, H, 0, 0, scy);
     this.gSky.clear();
-    drawGround(this.gSky, W, H, H - 120, 0, 0);
+    drawGround(this.gSky, W, H, H - 120, 0, scy);
     this.gShip.clear();
-    /* idle: a slow breathing hover on a cold pad — no flame without thrust */
-    this.gShip.setPosition(W / 2, H - 196 + Math.sin(this.t * 1.8) * 2).setRotation(0);
+    this.gShip.setPosition(W / 2, H - 196).setRotation(0);
     drawShip(this.gShip, 0, this.t);
+    this.shipLabel.setPosition(W / 2, H - 196 + 29.4);
   }
 }
