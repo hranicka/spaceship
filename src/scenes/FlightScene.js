@@ -385,6 +385,9 @@ export class FlightScene extends Phaser.Scene {
     run.onPad = true;
     R.x = W / 2; R.vx = 0; R.vy = 0; R.rv = 0; R.ang = 0;
     R.y = H - 196;                       // the pad rest spot, world origin frame
+    /* the reflown ship gets its crew arm back on the tower */
+    const a = this.arm;
+    a.held = true; a.a = 1; a.landed = false;
     /* cut the camera back to the pad framing — the world below is thousands
        of px up, and the flash/shake/boom hide the cut */
     this.camOff.x = 0; this.camOff.y = padCamY(H);

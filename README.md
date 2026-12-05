@@ -25,7 +25,7 @@ npm run build     # emits dist/
 | `←` `→` / `A` `D` | strafe (hull banks into it) |
 | `↑` / `W` | main engine |
 | `↓` / `S` | retro brake / dive |
-| `Shift` | boost |
+| `Shift` | boost — 1.7× thrust and a higher speed cap |
 | `Space` | start / restart |
 | `P` / `M` / `H` / `R` | pause / mute / help / restart |
 

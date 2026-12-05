@@ -43,8 +43,9 @@ V/S  = −R.vy / 60                // km/s, signed (telemetry)
 ```
 
 Climbing streams the world downward and raises altitude; falling streams it
-upward and drops altitude; hovering freezes stars, birds and clouds in place
-— like reality. A cloud penalty slows the climb from inside. Sinking onto the
+upward and drops altitude; hovering freezes the scroll — stars hold still
+while birds and clouds drift across the view from the sides, like a calm
+day. A cloud penalty slows the climb from inside. Sinking onto the
 ground with speed is a **crash landing** (one heart, reflown from the pad).
 
 ## 3. Flight model

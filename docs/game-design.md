@@ -35,7 +35,8 @@ launches from there. Pad friction and hold-down clamps lock it in place
 during the countdown and keep it **vertical** afterwards — a docked rocket
 cannot slide or lean, and it only releases straight up once thrust beats
 gravity, clearing the tower as it climbs while the **crew access arm drops
-off** (it tumbles onto the table, settles and fades — gone for the run); in
+off** (it tumbles onto the table, settles and fades — a crash-landing
+re-dock puts a fresh one back on the tower); in
 flight the hull only banks into the strafe. After release the pad is gone —
 but the sky is not forgiving:
 sink onto the ground with speed and it is a **crash landing** (one heart, the
