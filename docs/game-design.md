@@ -34,8 +34,10 @@ The rocket stands **on the launch table beside its service tower** and
 launches from there. Pad friction and hold-down clamps lock it in place
 during the countdown and keep it **vertical** afterwards — a docked rocket
 cannot slide or lean, and it only releases straight up once thrust beats
-gravity, clearing the tower as it climbs (in flight the hull only banks into
-the strafe). After release the pad is gone — but the sky is not forgiving:
+gravity, clearing the tower as it climbs while the **crew access arm drops
+off** (it tumbles onto the table, settles and fades — gone for the run); in
+flight the hull only banks into the strafe. After release the pad is gone —
+but the sky is not forgiving:
 sink onto the ground with speed and it is a **crash landing** (one heart, the
 ship is reflown from the pad; a shield bounces it off instead, and the camera
 cuts back to the pad framing under the flash). The only other way out is the
@@ -53,7 +55,11 @@ continuous pin. Birds flap faster in the ship's airflow (climb rate) and
 **like debris in a field**: a slow sink, a gentle bob and a whisper of
 lateral sway — static objects the ship flies around, with no pursuit, no
 weaving and no wake-chasing; `drift`/`zig`/`hunter` differ only in sway
-width, `big` is slow and horned. Spawn rate ramps with altitude. All entities
+width, `big` is slow and horned. Spawn rate ramps with altitude. The
+launch-site furniture is solid too: the **flag pole and the tower legs
+bounce the ship**, and the launch table bounces shallow side skims (a
+touchdown on its top remains a crash landing), with a thud and a whisper of
+shake. All entities
 enter from beyond a screen edge (view-relative, camera-aware) and leave past
 the opposite one — nothing pops in or out mid-screen. Particles are Phaser
 emitters: strafe/retro gas cones, cloud poofs and explosion debris (with

@@ -70,8 +70,9 @@ export function drawGround(g, W, H, y, sc, scy){
   S(INK, 6); g.strokeRect(px - 170, y - 26, 340, 26);
   F(0x565b63); g.fillRect(px - 46, y - 24, 92, 22);
   S(INK, 4); g.strokeRect(px - 46, y - 24, 92, 22);
-  /* service tower: steel legs on the table, X bracing, two decks, a crew
-     arm at hull height and a beacon over the top deck */
+  /* service tower: steel legs on the table, X bracing, two decks and a
+     beacon over the top deck (the crew arm lives in the scene: the first
+     liftoff drops it) */
   const tx = px + 56, tw = 74, th = 340, tb = y - 26;
   F(0x8fa3b3);
   g.fillRect(tx, tb - th, 10, th);
@@ -87,10 +88,19 @@ export function drawGround(g, W, H, y, sc, scy){
   }
   F(0xe67e22);
   for (const k of [2, 4]) g.fillRect(tx - 4, tb - k * 66 - 4, tw + 8, 8);
-  g.fillRect(px + 14, y - 104, tx - px - 8, 8);
-  S(INK, 3); g.strokeRect(px + 14, y - 104, tx - px - 8, 8);
-  F(0xe67e22); g.fillRect(tx - 4, tb - th - 8, tw + 8, 8);
+  g.fillRect(tx - 4, tb - th - 8, tw + 8, 8);
   F(0xc0392b); g.fillCircle(tx + tw / 2, tb - th - 14, 5);
+}
+
+/* crew access arm: the orange holder bridging tower and hull, drawn by the
+   scene so the first liftoff can drop it */
+export function drawCrewArm(g, cx, cy, ang, alpha){
+  g.translateCanvas(cx, cy);
+  g.rotateCanvas(ang);
+  g.fillStyle(0xe67e22, alpha); g.fillRect(-24, -4, 48, 8);
+  g.lineStyle(3, INK, alpha); g.strokeRect(-24, -4, 48, 8);
+  g.rotateCanvas(-ang);
+  g.translateCanvas(-cx, -cy);
 }
 
 /* ---------------- the ship (drawn in local space) ---------------- */

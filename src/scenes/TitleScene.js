@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { drawGround, drawShip } from "../render/art.js";
+import { drawGround, drawShip, drawCrewArm } from "../render/art.js";
 import { Sky } from "../render/sky.js";
 import { padCamY, FONT } from "../config.js";
 import { SFX } from "../audio/sfx.js";
@@ -50,6 +50,7 @@ export class TitleScene extends Phaser.Scene {
     this.sky.update(W, H, 0, 0, scy);
     this.gSky.clear();
     drawGround(this.gSky, W, H, H - 120, 0, scy);
+    drawCrewArm(this.gSky, W / 2 + 38, H - 220, 0, 1);
     this.gShip.clear();
     this.gShip.setPosition(W / 2, H - 196).setRotation(0);
     drawShip(this.gShip, 0, this.t);

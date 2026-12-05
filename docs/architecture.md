@@ -46,7 +46,9 @@ sim.test.mjs          headless simulation suite (npm test)
 
 `FlightScene` owns everything about a run in one plain object (`this.run`):
 phase, countdown, clock, distance, altitude, hearts, shield, god state, the
-rocket `R` and the derived `groundY`. It also owns the `World` instance and
+rocket `R` and the derived `groundY`. It also owns the `World` instance,
+the launch-site solids (flag pole + tower legs + table side skims bounce)
+and the dropped crew-arm debris, plus
 the camera offset (`this.camOff`, fed to `cameras.main.setScroll`; docked it
 holds the shared pad framing `padCamY`, so title and flight start from one
 identical frame). Per
@@ -74,7 +76,7 @@ coasting, freefall, the pad and the title screen are engine-silent — plus
 band-passed wind driven by airspeed alone and gated by atmospheric density
 (silence in vacuum). Events: countdown beeps, ignition (also on
 liftoff), hit, cloud poof, thunder (bolts / impacts), blessing chime,
-game-over slide.
+structure thud (launch-site solids), game-over slide.
 Mute toggle (`M`); AudioContext created on the first user gesture (key or
 pointer), and resumed if the browser suspended it. **On failure the whole
 graph suspends — total silence, loops and one-shots alike** — and the next

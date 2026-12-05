@@ -75,6 +75,12 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
   inertia in every direction; entity spawns and culling are view-relative on
   both axes and the sky, stars and ground are drawn relative to the camera,
   so the view never runs out of world.
+- **Launch-site solids**: the flag pole and the tower legs are solid — the
+  ship bounces off them (restitution 0.35, a thud and a whisper of shake).
+  The launch table belongs to the same solid family, but because the ground
+  recedes with altitude a full touchdown on it stays the crash landing's
+  business (only shallow side skims bounce). Nothing else is solid: the sky
+  has no walls.
 - **Speed cap per axis**: lateral and vertical never compete for one budget
   (a soft cap: overshoot decays at `1.6/s` toward the limit), so a climb at
   the cap never bleeds lateral inertia and sideways motion coasts exactly

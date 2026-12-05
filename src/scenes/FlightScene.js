@@ -3,7 +3,7 @@ import { KM_PX, CAM, GOD_ALT, GOD_LINES, FONT, rnd, clamp, INK, WHITE, padCamY }
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
-  drawStars, drawGround, drawShip, drawShield, drawBird,
+  drawStars, drawGround, drawShip, drawShield, drawBird, drawCrewArm,
   drawCloud, drawMonster, drawBolt, drawGod,
 } from "../render/art.js";
 import { Sky } from "../render/sky.js";
@@ -31,6 +31,9 @@ export class FlightScene extends Phaser.Scene {
     };
     this.world = new World();
     this.camOff = { x: 0, y: padCamY(H) };   // the shared pad framing
+    /* the crew access arm: held against the hull until the first liftoff
+       drops it (then it tumbles onto the table and fades for good) */
+    this.arm = { held: true, y: 0, vy: 0, ang: 0, rv: 0, a: 1, landed: false };
     this.sky = new Sky(this);
     this.gSky = this.add.graphics().setDepth(1);   // stars + ground over the sky
     this.gEnt = this.add.graphics().setDepth(2);
@@ -175,7 +178,7 @@ export class FlightScene extends Phaser.Scene {
       R.y = run.groundY - 76;
       run.climb = 0;
       const lift = input.burn ? C.ACC * (input.boost ? 1.7 : 1) * Math.cos(R.ang) : 0;
-      if (lift > C.G * 1.02){ run.onPad = false; SFX.ignition(); }
+      if (lift > C.G * 1.02){ run.onPad = false; SFX.ignition(); this.dropArm(); }
     } else {
       R.x += R.vx * dt;
       R.y += R.vy * dt;
@@ -186,6 +189,8 @@ export class FlightScene extends Phaser.Scene {
       run.climb = -R.vy - this.world.cloudSlow;
     }
 
+    this.stepStatics();
+    this.stepArm(dt);
     this.stepGod(dt, H);
 
     const sc = this.cameras.main.scrollX, scy = this.cameras.main.scrollY;
@@ -384,6 +389,66 @@ export class FlightScene extends Phaser.Scene {
     this.camOff.x = 0; this.camOff.y = padCamY(H);
   }
 
+  /* the first liftoff drops the crew arm: it tumbles down onto the launch
+     table, settles flat and fades out — gone for the rest of the run */
+  dropArm(){
+    const a = this.arm;
+    a.held = false; a.y = this.run.groundY - 100;
+    a.vy = -30; a.landed = false;
+    a.rv = rnd(2.2, 3.6) * (Math.random() < 0.5 ? -1 : 1);
+  }
+
+  stepArm(dt){
+    const a = this.arm;
+    if (a.held || a.a <= 0) return;
+    const rest = this.run.groundY - 30;      // arm centre lying on the table
+    if (!a.landed){
+      a.vy += 520 * dt;
+      a.y = Math.min(rest, a.y + a.vy * dt);
+      a.ang += a.rv * dt;
+      if (a.y >= rest){ a.landed = true; a.vy = 0; }
+    } else {
+      a.ang += (0 - a.ang) * Math.min(1, 8 * dt);
+      a.a = Math.max(0, a.a - dt * 1.1);
+    }
+  }
+
+  /* launch-site solids: flag pole, tower legs and the launch table are real
+     obstacles — the ship bounces off them (restitution 0.35 + thud). The
+     table's top is the crash landing's business (the ground recedes with
+     altitude, so a full touchdown is a crash, not a bounce), leaving it
+     only shallow side skims */
+  stepStatics(){
+    const run = this.run, R = run.R;
+    if (run.onPad) return;
+    const gy = run.groundY, px = this.scale.width / 2, r = 30;
+    const bounce = (nx, ny) => {
+      const vn = R.vx * nx + R.vy * ny;
+      if (vn < 0){
+        R.vx -= 1.35 * vn * nx; R.vy -= 1.35 * vn * ny;
+        SFX.thud();
+        this.cameras.main.shake(120, 0.006);
+      }
+    };
+    const solid = (x0, y0, x1, y1) => {
+      const cx = clamp(R.x, x0, x1), cy = clamp(R.y, y0, y1);
+      const dx = R.x - cx, dy = R.y - cy, d2 = dx * dx + dy * dy;
+      if (d2 >= r * r) return;
+      if (d2 === 0){ R.x = x0 - r; bounce(-1, 0); return; }
+      const d = Math.sqrt(d2);
+      R.x = cx + dx / d * r; R.y = cy + dy / d * r;
+      bounce(dx / d, dy / d);
+    };
+    if (R.y > gy - 26 && R.y < gy + 10){          // launch table, side skims
+      const pl = R.x + r - (px - 170), pr = (px + 170) - (R.x - r);
+      if (pl > 0 && pl < 26 && R.vx >= 0){ R.x = px - 170 - r; bounce(-1, 0); }
+      else if (pr > 0 && pr < 26 && R.vx <= 0){ R.x = px + 170 + r; bounce(1, 0); }
+    }
+    if (this.scale.width >= 640) solid(px - 219, gy - 152, px - 212, gy);
+    solid(px + 56, gy - 366, px + 66, gy - 26);     // tower legs
+    solid(px + 120, gy - 366, px + 130, gy - 26);
+  }
+
   gameOver(msg){
     const run = this.run;
     run.phase = "over";
@@ -423,6 +488,11 @@ export class FlightScene extends Phaser.Scene {
       else if (e.kind === "bolt") drawBolt(this.gEnt, e, run.t, H);
     }
     if (run.god) drawGod(this.gEnt, run.god, run.t);
+    /* the crew arm rides the entity layer: held against the hull while
+       docked, tumbling once the first liftoff drops it */
+    const arm = this.arm;
+    if (arm.held) drawCrewArm(this.gEnt, W / 2 + 38, run.groundY - 100, 0, 1);
+    else if (arm.a > 0) drawCrewArm(this.gEnt, W / 2 + 38, arm.y, arm.ang, arm.a);
 
     const sx = R.x, sy = R.y;
     const thrust = this.thrustSm === undefined ? 0 : this.thrustSm;

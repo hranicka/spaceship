@@ -73,6 +73,16 @@ export const SFX = {
   beep(hi){ blip(hi ? 990 : 660, 0.07, "square", 0.18); },
   ignition(){ burst(0.5, 0.6, 250); blip(65, 0.7, "sine", 0.5); },
   hit(){ burst(0.45, 0.3, 500); blip(110, 0.3, "sawtooth", 0.4); },
+  thud(){
+    if (!ctxA) return;
+    const s = ctxA.createBufferSource(); s.buffer = brownBuf;
+    const f = ctxA.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 220;
+    const g = ctxA.createGain(); s.connect(f); f.connect(g); g.connect(master);
+    const t = ctxA.currentTime;
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    s.start(t); s.stop(t + 0.3);
+  },
   poof(){ burst(0.25, 0.25, 900); },
   thunder(){ burst(0.6, 0.7, 120); blip(55, 0.6, "sawtooth", 0.45); },
   bless(){ blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16); },
