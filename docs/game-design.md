@@ -170,7 +170,9 @@ borders. The **telemetry panel** (top-left, under the chip) reads ALT (km),
 SPD, V/S and HS in km/s on the game scale (1 km = 60 px). V/S is the ship's
 **signed vertical speed** (climb positive, freefall negative) and HS the
 signed lateral speed — both with signed center-origin bars; values never
-print `-0.0`.
+print `-0.0`. The panel is a four-column grid (label, gauge, right-aligned
+value, unit): rows without a gauge leave the gauge cell empty, so every
+number and unit sits in one shared column.
 "press SPACE to launch" is a high-contrast chip under the title card (on
 touch devices it reads "tap anywhere to launch"). The clock only runs after
 liftoff.
