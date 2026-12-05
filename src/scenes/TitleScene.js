@@ -38,8 +38,8 @@ export class TitleScene extends Phaser.Scene {
     drawSky(this.gSky, W, H, 0, 0, 0);
     drawGround(this.gSky, W, H, H - 120, 0, 0);
     this.gShip.clear();
-    /* idle: a slow breathing hover, not a frozen sprite */
+    /* idle: a slow breathing hover on a cold pad — no flame without thrust */
     this.gShip.setPosition(W / 2, H - 196 + Math.sin(this.t * 1.8) * 2).setRotation(0);
-    drawShip(this.gShip, 0.3, this.t);
+    drawShip(this.gShip, 0, this.t);
   }
 }

@@ -68,8 +68,9 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
   (verified: a vacuum coast preserves velocity exactly).
 - **Lateral station-keeping (atmosphere only)**: with no lateral input the
   flight computer eases the ship back to the **home column** (world centre,
-  the pad's spot) with a faint float, so it never parks off in the distance
-  while the world streams past; thrust and strafe override it. There is
+  the pad's spot) with a pure damped ease — no uncommanded wander — so it
+  never parks off in the distance while the world streams past; thrust and
+  strafe override it. There is
   **no vertical assist in any phase** — falling is the player's job.
 - **Free flight, no walls anywhere**: the ship strafes and climbs on pure
   inertia in every direction; entity spawns and culling are view-relative on

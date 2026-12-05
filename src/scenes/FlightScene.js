@@ -124,13 +124,14 @@ export class FlightScene extends Phaser.Scene {
     /* camera: platformer dead-zone follow — the ship roams a central zone
        while the camera holds still, and glides after it outside the zone */
     this.stepCamera(dt, W, H);
-    /* flame eases toward its target so throttle changes never snap */
+    /* flame follows the throttle strictly — no burn, no flame; it eases so
+       throttle changes never snap, and settles to exactly zero when cold */
     const inp = this.lastInput;
-    const target = (run.paused || run.phase === "over") ? 0
-      : inp.burn ? (inp.boost ? 1.6 : 1.15)
-      : (run.onPad ? 0.3 : 0.45);
+    const target = !run.paused && run.phase !== "over" && inp.burn
+      ? (inp.boost ? 1.6 : 1.15) : 0;
     const prev = this.thrustSm === undefined ? target : this.thrustSm;
     this.thrustSm = prev + (target - prev) * Math.min(1, 10 * dt);
+    if (target === 0 && this.thrustSm < 0.02) this.thrustSm = 0;
     this.render(W, H);
     updateHud(run);
   }
@@ -148,7 +149,8 @@ export class FlightScene extends Phaser.Scene {
       R.vx = 0; R.vy = 0; R.rv = 0;
       R.y = run.groundY - 76;
       run.climb = 0;
-      SFX.update(0.6, 0, 0, false);
+      /* hold-down on the pad: engines stay cold until the player burns */
+      SFX.update(input.burn ? (input.boost ? 1.6 : 1.15) : 0, 1, 0, false);
       return;
     }
 
@@ -169,7 +171,6 @@ export class FlightScene extends Phaser.Scene {
       const cx = W / 2;                        // the home column: the pad's spot
       if (!input.left && !input.right){
         R.vx += ((cx - R.x) * 1.7 - R.vx * 2.0) * dt;
-        R.vx += Math.sin(run.t * 0.9) * 6 * dt;
       }
     }
 
@@ -212,8 +213,9 @@ export class FlightScene extends Phaser.Scene {
       if (!run.onPad && R.vy > 0) this.crashLanding();
     }
     const density = C.d;
-    const thrust = input.burn ? (input.boost ? 1.6 : 1.15)
-                              : (run.onPad ? 0.3 : 0.45);
+    /* engine sound follows the throttle strictly — coasting is silent apart
+       from the airspeed-driven wind layer; boost raises both */
+    const thrust = input.burn ? (input.boost ? 1.6 : 1.15) : 0;
     SFX.update(thrust, density, Math.hypot(R.vx, R.vy), !run.onPad);
     if (run.alt >= GOD_ALT && !run.godSpent){ run.godSpent = true; this.beginGod(W); }
   }

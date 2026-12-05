@@ -142,7 +142,10 @@ text); the puff texture is generated at runtime.
 
 Hit feedback is a **soft sine pulse** on ship alpha plus camera shake —
 never a square-wave strobe. Shield break, blessing and wrecks use the
-camera flash. Nothing snaps: flame length eases with throttle, the god's
-speech bubble pops on each new line, lost hearts bump and the shield tag pops
-in as CSS events, the camera's dead-zone follow eases, and the title rocket
-idles with a breathing hover.
+camera flash. Flame and engine sound exist **only while the main engine burns** (boost
+raises both): coasting, hovering on inertia and freefall are flameless and
+engine-silent — the only atmosphere sound without thrust is the faint
+airspeed wind. Nothing snaps: flame length eases with throttle and settles
+cold, the god's speech bubble pops on each new line, lost hearts bump and the
+shield tag pops in as CSS events, the camera's dead-zone follow eases, and
+the title rocket breathes on a cold pad.

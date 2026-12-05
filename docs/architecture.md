@@ -68,8 +68,10 @@ When touching physics, extend the suite in the same change.
 ## 5. Sound
 
 Brown-noise engine rumble + 44–60 Hz sub (pitch follows throttle) +
-band-passed jet crackle + band-passed wind, mixed against atmospheric
-density (silence in vacuum). Events: countdown beeps, ignition (also on
+band-passed jet crackle — all three scale **strictly with the throttle**, so
+coasting, freefall, the pad and the title screen are engine-silent — plus
+band-passed wind driven by airspeed alone and gated by atmospheric density
+(silence in vacuum). Events: countdown beeps, ignition (also on
 liftoff), hit, cloud poof, thunder (bolts / impacts), blessing chime,
 game-over slide.
 Mute toggle (`M`); AudioContext created on the first user gesture (key or
