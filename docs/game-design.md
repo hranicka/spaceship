@@ -172,13 +172,16 @@ each frame, so both schemes are always equivalent.
 
 ## 6. HUD
 
-DOM layer over the canvas: mission chip — the ship's **meatball insignia**
-as inline SVG (same geometry as the hull badge, `drawMeatball`) beside
-`HOOMAN-1` — plus phase label with **live altitude**
-(top-left), big **mission clock** `T+12.3s` with best time (top-center), three
-hearts + shield tag (top-right), controls hint bar (bottom), help card
-(bottom-right) — all on one consistent scale with a shared gutter and 4px ink
-borders. The **telemetry panel** (top-left, under the chip) reads ALT (km),
+DOM layer over the canvas, on **one scale**: custom-property tokens
+(`--gutter`, `--gap`, `--bw`, `--rad`, `--shadow` and the chip/telemetry
+font sizes in `index.html`) give every panel the same ink border, corner
+radius, shadow and padding, and two flex stacks place them — the left column
+(mission chip, phase label, telemetry) and the right column (hearts, shield
+tag, util buttons). The mission chip carries the ship's **meatball
+insignia** as inline SVG beside `HOOMAN-1`; the phase label shows the
+**live altitude**; the big **mission clock** `T+12.3s` with best time sits
+top-center; the controls hint bar is bottom, the help card bottom-right.
+The **telemetry panel** (left column, under the chip) reads ALT (km),
 SPD, V/S and HS in km/s on the game scale (1 km = 60 px). V/S is the ship's
 **signed vertical speed** (climb positive, freefall negative) and HS the
 signed lateral speed — both with signed center-origin bars; values never
@@ -189,10 +192,10 @@ number and unit sits in one shared column.
 touch devices it reads "tap anywhere to launch"). The clock only runs after
 liftoff.
 
-The HUD rescales at ≤900 px: compact chips, the phase chip moves under the
-clock so long status lines never collide with it, the keyboard hint bar is
-replaced by the touch pad, and at ≤420 px the mission chip yields space to
-the clock. Short landscape screens drop the telemetry panel. `touch-action:
+The HUD rescales at ≤900 px with one compact token set (smaller gutter,
+gap, border and fonts), the keyboard hint bar is replaced by the touch pad,
+and at ≤420 px the mission chip yields space to the clock. Short landscape
+screens drop the telemetry panel. `touch-action:
 none`, `100dvh` and safe-area insets keep the stage inside mobile browser
 chrome without pinch/scroll gestures fighting the controls.
 
