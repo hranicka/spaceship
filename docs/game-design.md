@@ -61,8 +61,10 @@ a **one-time shove impulse** (160/60 px/s away from the puff centre) plus a
 capped climb penalty (≤ 180 px/s of scroll lost) while inside — never a
 continuous pin. Birds flap faster in the ship's airflow (climb rate) and
 **veer off** when the ship closes inside ~150 px — but **birds belong to the
-sky only**: their spawns and flight are bounded above the horizon (34 px over
-the ground line), so no bird ever appears over the green or the brown. Aliens
+sky only**: their whole world is the **sky band** between the view top and
+`SKY_CLEAR` (400 px) above the ground line, which clears the launch complex —
+near the floor a bird panics upward and one that slips past is removed, so no
+bird ever appears over the green, the brown or the tower. Aliens
 drift in from above **like debris in a field** — a slow sink, a gentle bob,
 a whisper of lateral sway — and **pursue a little at every speed**: a weak
 steer toward the ship (hunters 40 px/s flying, zigs 22, drifters 15, bigs 8)
@@ -71,15 +73,19 @@ them fully** (the wake fading out over 120 px/s of ship speed): `drift`
 crossers slide across the view (40–75 px/s), `zig` swoopers zigzag fast and
 wide, `hunter` homes in on the ship (up to 115 px/s), `big` stays heavy and
 slow (under half the sink) — so stalling in space is neither safe nor
-possible; the whole mission is to **not get touched**. Spawn rate ramps
+possible, and a ship that camps gets them **from the sides too** (the chance
+growing with how still it is), so parking in one spot is never free; the
+whole mission is to **not get touched**. Spawn rate ramps
 with altitude, **but spawning pauses while the rocket is docked** — and the
 low sky is busy: birds arrive in **flocks of 2–4** and the **launch sky
 (ground up to 8 km) carries a cloudier deck** — faster arrivals and a higher
 cap — thinning to the steady deck above, so the climb through the atmosphere
-is full of life; on a still day
-(hovering, nothing streaming) birds and clouds instead **cross the visible
-span from the sides — the sky part of it, never the ground strip** — a still
-sky is never empty — while the populations stay capped (12 birds, 10
+is full of life. Birds and clouds share one entry rule: hovering crosses the
+**sky band** from the sides, a climb streams them in from above the view top
+— and either way the band's floor is the sky line above the launch complex,
+so a view filled by the ground strip simply spawns nothing and no cloud or
+bird ever sits on the ground; a cloud streamed down onto the floor dissolves
+instead of settling there. The populations stay capped (12 birds, 10
 clouds — 16 in the launch deck), so density stays bounded and neither a long
 hover nor a long wait ever becomes an endless crowd. The launch-site
 furniture is solid too: the
@@ -122,15 +128,17 @@ while the flight continues around him:
   cycling every 1.5 s ("MORTAL CHILD…", "THIS SKY IS MINE.", "BEHOLD:",
   "DODGE MY BOLTS!").
 - **The storm always comes — and only once the speech is done**: the moment
-  "DODGE MY BOLTS!" is out, the volley starts — three shots at 6.0 / 6.8 /
-  7.6 s, each with a 0.7 s warning column, then falling at 800 px/s, aimed
-  with lead on the ship.
+  "DODGE MY BOLTS!" is out, the volley starts — six shots at 6.0 / 6.7 / 7.4 /
+  8.1 / 8.8 / 9.5 s, each with a 0.7 s warning column, then falling at
+  800 px/s, aimed with lead on the ship, each with a divine zap (a diving
+  sawtooth crack).
 - **Half the visits also carry a blessing**: once the volley is loose the
   "BE BLESSED, SMALL ONE." line pops and an 8 s shield lands with a white
   camera flash.
-- When the act is done (8.8 s, or 9.8 s on a blessed visit) he **departs
+- When the act is done (10.7 s, or 11.7 s on a blessed visit) he **departs
   upward and fades** while the flight simply continues; the mission clock
-  never stops for him.
+  never stops for him. The alien field stays silent while he holds the stage
+  and wakes only ~3 s after he is gone, so the storm is his solo moment.
 
 ## 5. Controls
 

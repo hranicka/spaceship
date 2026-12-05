@@ -39,6 +39,10 @@ export const constsAt = alt => {
    speed (climb streams the world down, fall streams it up, hover is still),
    and altitude integrates it — V/S, ALT and the background always agree */
 
+/* the sky floor: how far above the ground line the blue sky starts — clear
+   of the launch complex, so birds and clouds never sit on the ground strip */
+export const SKY_CLEAR = 400;
+
 /* real-world ceilings: birds live in the lower kilometres (typical flocks
    below ~2 km, records around 10), clouds top out at the high cloud deck —
    but the launch sky below CLOUD_LOW_ALT carries a denser deck */

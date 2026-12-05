@@ -90,6 +90,19 @@ export const SFX = {
   squeal(){ blip(340, 0.2, "sawtooth", 0.26); blip(170, 0.28, "sawtooth", 0.2); burst(0.18, 0.16, 500); },
   /* the ship coming apart: a wide burst under a deep double thump */
   boom(){ burst(0.6, 0.55, 130); blip(70, 0.5, "sawtooth", 0.4); blip(44, 0.8, "sine", 0.45); },
+  /* the god's bolt: a bright crack over a diving sawtooth zap */
+  bolt(){
+    if (!ctxA) return;
+    const o = ctxA.createOscillator(), g = ctxA.createGain();
+    o.type = "sawtooth"; o.connect(g); g.connect(master);
+    const t = ctxA.currentTime;
+    o.frequency.setValueAtTime(1800, t);
+    o.frequency.exponentialRampToValueAtTime(160, t + 0.35);
+    g.gain.setValueAtTime(0.24, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+    o.start(t); o.stop(t + 0.45);
+    burst(0.3, 0.3, 2500);
+  },
   thunder(){ burst(0.6, 0.7, 120); blip(55, 0.6, "sawtooth", 0.45); },
   bless(){ blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16); },
   over(){ blip(220, 0.4, "sawtooth", 0.3); blip(160, 0.6, "sawtooth", 0.3); },

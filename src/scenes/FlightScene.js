@@ -344,8 +344,8 @@ export class FlightScene extends Phaser.Scene {
     /* the act: four speech lines (1.5 s each), the warned volley right after
        the speech, the blessing line + shield after the volley on blessed
        visits, then departure */
-    const blessAt = 7.8;
-    const end = run.godBless ? blessAt + 2 : 8.8;
+    const blessAt = 9.8;
+    const end = run.godBless ? blessAt + 2 : 10.7;
     if (run.godTimer < end){
       run.godTimer += dt;
       /* he follows the ship: the throne eases horizontally onto the rocket,
@@ -384,12 +384,14 @@ export class FlightScene extends Phaser.Scene {
         this.gBub.fillStyle(WHITE, 1);
         this.gBub.fillTriangle(b.x - 9, b.y + 3, b.x + 9, b.y + 3, b.x, b.y - 15);
       }
-      /* the storm always comes — and only once the speech is done: three
-         warned shots with lead on the ship */
-      const shots = [6.0, 6.8, 7.6];
+      /* the storm always comes — and only once the speech is done: six
+         warned shots with lead on the ship, each with a divine zap */
+      this.world.tMon = Math.max(this.world.tMon, 2);   // field silent while he holds the stage
+      const shots = [6.0, 6.7, 7.4, 8.1, 8.8, 9.5];
       while (run.godFired < shots.length && run.godTimer >= shots[run.godFired]){
         this.world.spawnBolt(R.x + R.vx * 0.35 + rnd(-40, 40),
                              this.cameras.main.scrollY);
+        SFX.bolt();
         run.godFired++;
       }
       if (run.godBless && run.godTimer >= blessAt && run.godStep === 0){
@@ -397,7 +399,9 @@ export class FlightScene extends Phaser.Scene {
         SFX.bless(); this.cameras.main.flash(200, 255, 255, 255);
       }
     } else {
-      /* departure: he rises and fades while the climb simply continues */
+      /* departure: he rises and fades while the climb simply continues;
+         the alien field wakes only a few seconds after he is gone */
+      this.world.tMon = 3;
       g.y -= 240 * dt; g.alpha -= dt * 0.7;
       if (g.alpha <= 0) run.god = null;
       this.bubble.setVisible(false);

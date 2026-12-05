@@ -1,4 +1,4 @@
-import { rnd, clamp, MON_HUES, GOD_ALT, BIRD_ALT, CLOUD_ALT, CLOUD_LOW_ALT } from "../config.js";
+import { rnd, clamp, MON_HUES, GOD_ALT, BIRD_ALT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_CLEAR } from "../config.js";
 
 /* squared distance — compare against squared radii */
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
@@ -19,52 +19,54 @@ export class World {
     this.t = 0;
   }
 
-  /* birds enter from the sides just above the view top and stream into
-     view with the climb — never popping into existence mid-screen. A whole
-     flock arrives together on one side, staggered along the entry. Hovering
-     (no climb) changes the geometry: nothing streams, so birds instead fly
-     across the visible span from off-screen sides, like a calm day — but
-     only the sky part of it: `skyBot` is the lowest a bird may fly (the
-     ground line minus a margin), so no bird ever appears over the ground */
+  /* birds cross the sky from off-screen sides — a whole flock arrives
+     together on one side, staggered along the entry — but only through the
+     sky band: `skyBot` is the ground line minus the launch complex, the
+     floor of their sky, so no bird ever appears over the ground and a view
+     with no sky left simply gets no spawns. Hovering birds enter inside the
+     view; a climb lets them stream in from above it, floor still applied */
   spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover, skyBot){
     const dir = fromLeft ? 1 : -1;
-    let y;
-    if (hover){
-      const lo = vy0 + 20, hi = Math.min(vy1 - 20, skyBot);
-      if (hi <= lo) return;              // the ground fills the view — no sky to enter
-      y = clamp(rnd(lo + 20, hi) + i * rnd(10, 20), lo, hi);
-    } else {
-      y = rnd(vy0 - 70, vy0 - 20) + i * rnd(14, 26);
-    }
+    const lo = hover ? vy0 + 20 : vy0 - 240, hi = Math.min(vy1 - 20, skyBot);
+    if (hi <= lo) return;              // the ground fills the view — no sky to enter
+    const y = clamp(rnd(lo, hi) + i * rnd(10, 20), lo, hi);
     this.ents.push({ kind: "bird",
       x: (fromLeft ? vx0 - 40 : vx1 + 40) - dir * i * rnd(34, 50),
       y,
       vx: dir * rnd(120, 220), vy: 0, r: 15,
-      bvx: 0, bvy: 0, flap: Math.random() * 6, ph: 0, par: 0.9 });
+      bvx: 0, bvy: 0, flap: Math.random() * 6, ph: 0, par: 0.55 });
   }
-  /* clouds ride the climb from above the view; hovering drifts them across
-     the visible span from one side, so a still sky is never empty */
-  spawnCloud(vx0, vx1, vy0, vy1, hover){
+  /* clouds cross the same sky band from one side, so a still sky is never
+     empty and the ground strip never carries one; a climb streams them in
+     from above the view, hovering drifts them across what is visible */
+  spawnCloud(vx0, vx1, vy0, vy1, hover, skyBot){
     const puffs = [];
     const n = 3 + (Math.random() * 3 | 0);
     for (let i = 0; i < n; i++) puffs.push({ dx: rnd(-40, 40), dy: rnd(-16, 16), r: rnd(20, 34) });
     const fromLeft = Math.random() < 0.5;
+    const lo = hover ? vy0 + 60 : vy0 - 240, hi = Math.min(vy1 - 60, skyBot);
+    if (hi <= lo) return;              // no sky in the view — nothing enters
     this.ents.push({ kind: "cloud",
-      x: hover ? (fromLeft ? vx0 - 20 : vx1 + 20) : rnd(vx0, vx1),
-      y: hover ? rnd(vy0 + 60, vy1 - 60) : vy0 - 120,
-      vx: hover ? (fromLeft ? rnd(30, 55) : -rnd(30, 55)) : rnd(-25, 25),
-      vy: 0, r: rnd(38, 60), puffs, ph: 0, par: 0.6 });
+      x: fromLeft ? vx0 - 20 : vx1 + 20,
+      y: rnd(lo, hi),
+      vx: fromLeft ? rnd(30, 55) : -rnd(30, 55),
+      vy: 0, r: rnd(38, 60), puffs, ph: 0, par: 0.4 });
   }
   /* aliens drift in from above like debris in a field — slow sinkers,
-     the ship's speed only nudges their sink a little. `sink` is the base
+     the ship's speed only nudges their sink a little — and a ship that
+     camps gets them from the sides too, the chance growing with how still
+     it is, so stalling is never a safe strategy. `sink` is the base
      sink and `dvx` the drift direction: the wake movement a floating ship
      gets (see update) builds on both */
-  spawnMonster(vx0, vx1, vy0, speedKms){
+  spawnMonster(vx0, vx1, vy0, vy1, speedKms, still){
     const big = Math.random() < 0.18;
     const type = ["drift", "hunter", "zig"][Math.random() * 3 | 0];
+    const fromSide = Math.random() < 0.3 + 0.4 * still;
+    const fromLeft = Math.random() < 0.5;
     const sink = rnd(15, 55) * (big ? 0.45 : 1) + speedKms * 5 * (big ? 0.5 : 1);
     this.ents.push({ kind: "mon", type, big,
-      x: rnd(vx0, vx1), y: vy0 - 60,
+      x: fromSide ? (fromLeft ? vx0 - 50 : vx1 + 50) : rnd(vx0, vx1),
+      y: fromSide ? rnd(vy0 + 60, vy1 - 60) : vy0 - 60,
       vx: 0, vy: sink, sink,
       dvx: (Math.random() < 0.5 ? -1 : 1) * rnd(40, 75),
       r: big ? 40 : 24, ph: Math.random() * 6.28, seed: Math.random() * 6.28,
@@ -103,9 +105,10 @@ export class World {
        alien field: 1 at rest, fading out over 120 px/s of ship speed —
        so stalling in space is neither safe nor possible */
     const still = 1 - clamp(speedKms * 60 / 120, 0, 1);
-    /* the lowest a bird may fly: the ground line minus a margin — birds
-       belong to the sky, never to the ground strip */
-    const skyBot = groundY - 34;
+    /* the floor of the sky: the ground line minus the launch complex —
+       birds and clouds belong to the blue sky above it, never to the
+       ground strip */
+    const skyBot = groundY - SKY_CLEAR;
     for (const e of this.ents){
       e.y += climbPx * dt * (e.par || 1);
       e.x += (e.vx || 0) * dt;
@@ -122,8 +125,10 @@ export class World {
         }
         e.bvx *= Math.exp(-1.6 * dt); e.bvy *= Math.exp(-1.6 * dt);
         e.x += e.bvx * dt; e.y += e.bvy * dt;
-        /* birds fly in the sky only: the ground is a floor they never cross */
-        if (e.y > skyBot){ e.y = skyBot; if (e.bvy > 0) e.bvy = 0; }
+        /* the ground is a floor they never cross: near the sky floor a
+           bird panics upward, and one that still slips past is removed */
+        if (e.y > skyBot - 90){ e.bvy -= 420 * dt; e.flap += dt * 10; }
+        if (e.y > skyBot + 30) e.gone = true;
         /* a bird the ship touches dies on impact */
         if (!e.dead && dist2(e, R) < (e.r + 22) ** 2){
           e.dead = true;
@@ -131,6 +136,9 @@ export class World {
           env.onHurt("bird");
         }
       } else if (e.kind === "cloud"){
+        /* a cloud streamed down onto the sky floor dissolves instead of
+           settling on the ground strip */
+        if (e.y > skyBot + 40) e.gone = true;
         if (dist2(e, R) < (e.r + 24) ** 2){
           /* soft obstacle: one shove impulse on first touch plus a climb
              penalty while inside — never a continuous pin */
@@ -183,21 +191,21 @@ export class World {
     /* cull in place: no per-frame array allocations; struck entities go too */
     for (let i = this.ents.length - 1; i >= 0; i--){
       const e = this.ents[i];
-      if (e.dead || !(e.y < vy1 + 160 && e.y > vy0 - 400 && e.x > vx0 - 160 && e.x < vx1 + 160))
+      if (e.dead || e.gone || !(e.y < vy1 + 160 && e.y > vy0 - 400 && e.x > vx0 - 160 && e.x < vx1 + 160))
         this.ents.splice(i, 1);
     }
 
     /* spawns gated by altitude: birds only where real birds fly, clouds up
        to the cloud deck (denser below CLOUD_LOW_ALT), aliens only in space.
-       The low sky is busy — flocks of birds and a cloud deck — but
-       `spawn: false` pauses bird and cloud spawning entirely (the docked pad
-       stays quiet, so idling there never stacks a traffic jam above it) and
-       the populations are capped (12 birds, 10 clouds — 16 in the launch
-       deck) so hovering can never accumulate them either */
+       Everything enters through the sky band above the launch complex —
+       `spawn: false` pauses bird and cloud spawning entirely (the docked
+       pad stays quiet, so idling there never stacks a traffic jam above
+       it) and the populations are capped (12 birds, 10 clouds — 16 in the
+       launch deck) so hovering can never accumulate them either */
     this.tBird -= dt; this.tCloud -= dt; this.tMon -= dt;
     const spawnOn = env.spawn !== false;
-    /* hover (no climb): nothing streams into view, so spawns cross the
-       visible span from the sides instead of parking above the view top */
+    /* hover (no climb): nothing streams, so spawns cross the visible span;
+       a climb streams them in from above the view top */
     const hover = Math.abs(climbPx) < 60;
     if (spawnOn && this.tBird <= 0 && alt < BIRD_ALT){
       let nb = 0; for (const e of this.ents) if (e.kind === "bird") nb++;
@@ -216,12 +224,12 @@ export class World {
       const low = alt < CLOUD_LOW_ALT;
       if (nc < (low ? 16 : 10)){
         this.tCloud = low ? rnd(0.3, 0.65) : rnd(0.7, 1.6);
-        this.spawnCloud(vx0, vx1, vy0, vy1, hover);
+        this.spawnCloud(vx0, vx1, vy0, vy1, hover, skyBot);
       }
     }
     if (alt >= GOD_ALT && this.tMon <= 0){
       this.tMon = Math.max(0.45, 1.5 - Math.max(0, alt - GOD_ALT) * 0.004 - speedKms * 0.02);
-      this.spawnMonster(vx0, vx1, vy0, speedKms);
+      this.spawnMonster(vx0, vx1, vy0, vy1, speedKms, still);
     }
     if (alt >= 45)
       for (let i = this.ents.length - 1; i >= 0; i--)

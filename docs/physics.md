@@ -21,9 +21,9 @@ There is a single continuous flight: **altitude (km) is the only world state**.
 | Hull attitude | banks into the strafe | same bank (atmosphere-independent) |
 | Sky | daylight blue | star-field black |
 | Stars | hidden below 45 km | fade in 45→85 km, stream with climb |
-| Birds | below 4 km — real bird altitudes (flocks thicken near the ground) | never |
-| Clouds | below 12 km — the cloud deck | never |
-| Aliens | never | from 100 km, dropping in from above — debris while the ship flies, awake movers (each type its own way) when it floats still |
+| Birds | below 4 km — real bird altitudes, in the sky band above the launch complex (`SKY_CLEAR`) | never |
+| Clouds | below 12 km — the cloud deck, sky band only | never |
+| Aliens | never | from 100 km, dropping in from above — debris while the ship flies, awake movers (each type its own way) when it floats still, and from the sides too while it camps; silent while the god holds the stage, waking ~3 s after he departs |
 
 Scale: **1 km = 60 px** (`KM_PX`); the god judges at **100 km** (`GOD_ALT`).
 The freefall terminal speed is drag-limited (~190 px/s ≈ −3.1 km/s on the

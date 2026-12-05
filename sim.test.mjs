@@ -1,5 +1,5 @@
 /* headless simulation test for the engine-agnostic sim layer */
-import { constsAt, GOD_ALT, KM_PX, densityAt } from "./src/config.js";
+import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt } from "./src/config.js";
 import { makeRocket, stepRocket } from "./src/sim/physics.js";
 import { World } from "./src/sim/world.js";
 
@@ -144,8 +144,8 @@ const nc2 = w2.ents.filter(e => e.kind === "cloud").length;
 ok(nb2 <= 12 && nc2 <= 16, "hovering low keeps bird/cloud populations capped (" +
    nb2 + " birds / " + nc2 + " clouds)");
 
-/* the low sky is busy: climbing through it streams flocks and a cloud deck
-   past the ship, not an empty sky */
+/* the low sky is busy: flocks and a cloudier deck cross the sky band above
+   the launch complex, not an empty sky */
 const Rlow = makeRocket(W, H);
 const w3 = new World();
 for (let i = 0; i < 60 * 4; i++)
@@ -154,8 +154,17 @@ for (let i = 0; i < 60 * 4; i++)
                   vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
 const nb3 = w3.ents.filter(e => e.kind === "bird").length;
 const nc3 = w3.ents.filter(e => e.kind === "cloud").length;
-ok(nb3 >= 4 && nc3 >= 3, "the low sky streams flocks and a cloudier deck past the ship (" +
+ok(nb3 >= 4 && nc3 >= 3, "the low sky carries flocks and a cloudier deck (" +
    nb3 + " birds / " + nc3 + " clouds)");
+
+/* a view with no sky in it — the ground strip fills it — gets no spawns */
+const w3b = new World();
+for (let i = 0; i < 60 * 10; i++)
+  w3b.update(dt, { W, H, R: Rlow, alt: 2, climbPx: 0, groundY: 300,
+                   vx0: 0, vx1: W,
+                   vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
+ok(w3b.ents.length === 0, "a view filled by the ground strip spawns nothing (" +
+   w3b.ents.length + " ents)");
 
 /* hovering low: nothing streams, so birds and clouds cross the visible
    span from the sides instead — a still sky is never empty either */
@@ -169,23 +178,28 @@ const nc4 = w4.ents.filter(e => e.kind === "cloud").length;
 ok(nb4 >= 3 && nc4 >= 1, "hovering low still fills the sky from the sides (" +
    nb4 + " birds / " + nc4 + " clouds)");
 
-/* birds are sky-only: with the ground strip inside the view, neither hover
-   spawns nor the evade veer ever put a bird over the ground */
+/* birds and clouds are sky-only: with the ground strip inside the view,
+   neither spawns nor the evade veer nor the climb stream ever put one over
+   the launch complex — the sky band above it is their whole world */
 const Rg = makeRocket(W, H); Rg.y = 300;
 for (const climb of [0, 300]){
   const w5 = new World();
   const gy5 = Rg.y + 76 + 3 * KM_PX;          // the ground line, in view
+  const sky5 = gy5 - SKY_CLEAR;
   let worst = -Infinity;
   for (let i = 0; i < 60 * 20; i++){
     w5.update(dt, { W, H, R: Rg, alt: 3, climbPx: climb, groundY: gy5,
                     vx0: 0, vx1: W,
                     vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
-    for (const e of w5.ents) if (e.kind === "bird") worst = Math.max(worst, e.y);
+    for (const e of w5.ents)
+      if (e.kind === "bird" || e.kind === "cloud") worst = Math.max(worst, e.y);
   }
   const nb5 = w5.ents.filter(e => e.kind === "bird").length;
-  ok(worst <= gy5 - 34 && nb5 > 0, "birds stay above the ground line (climb " +
-     climb + ": worst " + Math.round(worst) + " vs horizon " + gy5 + ", " +
-     nb5 + " birds)");
+  const nc5 = w5.ents.filter(e => e.kind === "cloud").length;
+  ok(worst <= sky5 + 40 && nb5 > 0 && nc5 > 0,
+     "birds and clouds stay in the sky band (climb " + climb + ": worst " +
+     Math.round(worst) + " vs sky floor " + sky5 + ", " +
+     nb5 + " birds / " + nc5 + " clouds)");
 }
 
 /* a floating ship wakes the field: hunters home in, drifters cross the
@@ -202,8 +216,8 @@ for (let i = 0; i < 60 * 40; i++){
   wf.update(dt, envF);
   for (const e of wf.ents){
     if (e.kind !== "mon") continue;
-    if (!first.has(e)) first.set(e, e.x);
-    const dx = Math.abs(e.x - first.get(e));
+    if (!first.has(e)) first.set(e, { x: e.x, side: e.x < envF.vx0 || e.x > envF.vx1 });
+    const dx = Math.abs(e.x - first.get(e).x);
     if (e.big) continue;
     if (e.type === "hunter")
       hunterMin = Math.min(hunterMin, Math.hypot(e.x - Rf.x, e.y - Rf.y));
@@ -217,6 +231,11 @@ ok(driftMax > 100, "drifters cross the view while the ship floats (" +
    Math.round(driftMax) + " px)");
 ok(zigMax > 40, "zigs swoop wide while the ship floats (" +
    Math.round(zigMax) + " px)");
+let sideSpawns = 0, topSpawns = 0;
+for (const f of first.values()) f.side ? sideSpawns++ : topSpawns++;
+ok(sideSpawns >= 5 && topSpawns >= 2 && sideSpawns > topSpawns,
+   "a camping ship also gets aliens from the sides (" + sideSpawns +
+   " side / " + topSpawns + " above)");
 
 /* while the ship flies the pursuit stays gentle: every monster steers
    toward it, but a fast ship outruns it */

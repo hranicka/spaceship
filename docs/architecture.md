@@ -70,8 +70,9 @@ just `config.js`. That is what makes the flight model, density ramp, speed
 caps, retro behaviour and world streaming testable headless:
 `npm test` runs `sim.test.mjs` (density model, climb-to-100-km, caps,
 fall-is-real, retro brake/dive, lateral brake, strafe in both media,
-pad-idle quietness, population caps, the bird ground-line rule, the
-floating-ship monster wake, impact deaths, the hull-damage leak). When
+pad-idle quietness, population caps, the sky-band rule for birds and clouds,
+the floating-ship monster wake (hunters, drifters, zigs and side entries),
+impact deaths, the hull-damage leak). When
 touching physics, extend the suite in
 the same change. World spawns also pause on a docked ship
 (`env.spawn`) and cap bird/cloud populations, so the pad never accumulates
@@ -85,7 +86,8 @@ coasting, freefall, the pad and the title screen are engine-silent — plus
 band-passed wind driven by airspeed alone and gated by atmospheric density
 (silence in vacuum). Events: countdown beeps, ignition (also on
 liftoff), hit, bird squawk and monster squeal (impact deaths), cloud poof,
-thunder (bolts / impacts), the ship's death boom, blessing chime,
+the god's diving bolt zap, thunder (bolts / impacts), the ship's death boom,
+blessing chime,
 structure thud (launch-site solids), game-over slide.
 Mute toggle (`M`); AudioContext created on the first user gesture (key or
 pointer), and resumed if the browser suspended it. **On failure the whole
