@@ -65,8 +65,11 @@ god, collisions, altitude) → `stepCamera` (dead-zone follow) → `render`
 just `config.js`. That is what makes the flight model, density ramp, speed
 caps, retro behaviour and world streaming testable headless:
 `npm test` runs `sim.test.mjs` (density model, climb-to-100-km, caps,
-fall-is-real, retro brake/dive, lateral brake, strafe in both media).
-When touching physics, extend the suite in the same change.
+fall-is-real, retro brake/dive, lateral brake, strafe in both media,
+pad-idle quietness and population caps). When touching physics, extend the
+suite in the same change. World spawns also pause on a docked ship
+(`env.spawn`) and cap bird/cloud populations, so the pad never accumulates
+traffic while you wait on it.
 
 ## 5. Sound
 

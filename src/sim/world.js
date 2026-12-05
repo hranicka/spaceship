@@ -53,8 +53,9 @@ export class World {
   /* climbPx: world scroll rate in px/s (downward streaming; 0 on the pad,
      never negative). vx0/vx1, vy0/vy1: the visible view span in world
      coordinates — the ship roams free and the camera follows with a dead
-     zone, so spawns and culling are always relative to the view. env
-     supplies the rocket and the hurt/poof callbacks. */
+     zone, so spawns and culling are always relative to the view. spawn:
+     false pauses bird/cloud spawning (docked). env supplies the rocket
+     and the hurt/poof callbacks. */
   update(dt, env){
     const { W, H, R, alt, climbPx, vx0, vx1, vy0, vy1 } = env;
     this.t += dt;
@@ -125,16 +126,27 @@ export class World {
     }
 
     /* spawns gated by altitude: birds only where real birds fly, clouds up
-       to the cloud deck, aliens only in space */
+       to the cloud deck, aliens only in space. `spawn: false` pauses bird
+       and cloud spawns — the docked pad stays quiet, so idling there never
+       stacks a traffic jam above it — and the low-atmosphere populations
+       are capped so hovering can never accumulate them either */
     this.tBird -= dt; this.tCloud -= dt; this.tMon -= dt;
-    if (this.tBird <= 0 && alt < BIRD_ALT){
-      this.tBird = rnd(0.7, 1.5);
-      this.spawnBird(vx0, vx1, vy0);
-      if (alt < BIRD_ALT * 0.5 && Math.random() < 0.6) this.spawnBird(vx0, vx1, vy0);
+    const spawnOn = env.spawn !== false;
+    if (spawnOn && this.tBird <= 0 && alt < BIRD_ALT){
+      let nb = 0; for (const e of this.ents) if (e.kind === "bird") nb++;
+      if (nb < 7){
+        this.tBird = rnd(0.7, 1.5);
+        this.spawnBird(vx0, vx1, vy0);
+        if (alt < BIRD_ALT * 0.5 && nb < 6 && Math.random() < 0.6)
+          this.spawnBird(vx0, vx1, vy0);
+      }
     }
-    if (this.tCloud <= 0 && alt < CLOUD_ALT){
-      this.tCloud = rnd(1.6, 3.2);
-      this.spawnCloud(vx0, vx1, vy0);
+    if (spawnOn && this.tCloud <= 0 && alt < CLOUD_ALT){
+      let nc = 0; for (const e of this.ents) if (e.kind === "cloud") nc++;
+      if (nc < 5){
+        this.tCloud = rnd(1.6, 3.2);
+        this.spawnCloud(vx0, vx1, vy0);
+      }
     }
     if (alt >= GOD_ALT && this.tMon <= 0){
       this.tMon = Math.max(0.45, 1.5 - Math.max(0, alt - GOD_ALT) * 0.004 - speedKms * 0.02);

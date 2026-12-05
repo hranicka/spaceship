@@ -198,6 +198,7 @@ export class FlightScene extends Phaser.Scene {
       W, H, R, alt: run.alt, climbPx: run.climb,
       vx0: sc - 80, vx1: sc + W + 80,
       vy0: scy, vy1: scy + H,
+      spawn: !run.onPad,
       onHurt: kind => this.hurt(kind),
       onPoof: (x, y) => { SFX.poof(); this.ePoof.explode(8, x, y); },
     });

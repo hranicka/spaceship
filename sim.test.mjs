@@ -103,5 +103,20 @@ for (let i = 0; i < 60; i++){
 ok(R3.vx < -60 && R4.vx < -100,
    "strafe works in atmosphere and vacuum (" + Math.round(R3.vx) + " / " + Math.round(R4.vx) + ")");
 
+/* pad idle: docked means quiet — nothing spawns, and hovering low stays capped */
+const R9 = makeRocket(W, H);
+const w2 = new World();
+for (let i = 0; i < 60 * 30; i++)
+  w2.update(dt, { W, H, R: R9, alt: 0, climbPx: 0, vx0: 0, vx1: W,
+                  vy0: 0, vy1: H, spawn: false, onHurt(){}, onPoof(){} });
+ok(w2.ents.length === 0, "docked on the pad nothing spawns (no pad-side traffic jam)");
+for (let i = 0; i < 60 * 30; i++)
+  w2.update(dt, { W, H, R: R9, alt: 0, climbPx: 0, vx0: 0, vx1: W,
+                  vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
+const nb2 = w2.ents.filter(e => e.kind === "bird").length;
+const nc2 = w2.ents.filter(e => e.kind === "cloud").length;
+ok(nb2 <= 7 && nc2 <= 5, "hovering low keeps bird/cloud populations capped (" +
+   nb2 + " birds / " + nc2 + " clouds)");
+
 console.log(fails === 0 ? "ALL SIM TESTS PASSED" : fails + " SIM TESTS FAILED");
 process.exit(fails === 0 ? 0 : 1);
