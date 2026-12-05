@@ -137,17 +137,16 @@ export function drawShip(g, thrust, t, dmg){
     const inner = q(-7, 46, 0, 46 + len * 0.55, 7, 46, 8);
     fill(g, YELLOW); g.fillPoints(inner, true);
   }
-  /* body: shoulders at (±17,-40) — the nose cone caps them, so the rocket
-     gets one clean ogive tip instead of two overlapping cusps */
+  /* body: straight plating up to the cone joint at y=-26 — the nose cone
+     caps the full width, so the silhouette is one line with a single tip */
   const body = [
-    ...q(17, -40, 22, -28, 24, -6, 8), { x: 24, y: 44 }, { x: -24, y: 44 },
-    ...q(-24, -6, -22, -28, -17, -40, 8),
+    { x: 24, y: -26 }, { x: 24, y: 44 }, { x: -24, y: 44 }, { x: -24, y: -26 },
   ];
   fill(g, 0xf4f4f4); g.fillPoints(body, true);
   ink(g, 6); g.strokePoints(body, true);
-  /* nose cone: a single sharp tip at (0,-58), its base meeting the shoulders */
-  const nose = [...q(0, -58, 8, -50, 17, -40, 8), { x: -17, y: -40 },
-                ...q(-17, -40, -8, -50, 0, -58, 8)];
+  /* nose cone: a red ogive from the full-width joint to one sharp tip */
+  const nose = [...q(0, -60, 10, -44, 24, -26, 8), { x: -24, y: -26 },
+                ...q(-24, -26, -10, -44, 0, -60, 8)];
   fill(g, RED); g.fillPoints(nose, true);
   ink(g, 5); g.strokePoints(nose, true);
   /* fins */

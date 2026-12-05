@@ -6,7 +6,7 @@ const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 /* the ship's silhouette as a few circles in local space — nose cone, mid
    body, tail and both fins: any of them touching an entity counts as a hit,
    so clipping the tip or a fin is a collision like any other */
-const SHIP_PARTS = [[0, -46, 13], [0, -4, 22], [0, 34, 22], [-34, 42, 9], [34, 42, 9]];
+const SHIP_PARTS = [[0, -48, 14], [0, -4, 22], [0, 34, 22], [-34, 42, 9], [34, 42, 9]];
 export function shipHits(e, R){
   const ca = Math.cos(R.ang), sa = Math.sin(R.ang);
   for (const [px, py, pr] of SHIP_PARTS){

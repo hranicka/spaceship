@@ -207,9 +207,9 @@ texture, repainted only when the altitude-quantised colour pair or the
 viewport changes, stars fade in over 45→85 km, and the ground with its
 **launch complex** — Czech pad flag, launch table with a flame trench and the
 lattice **service tower** (decks, crew arm, top-deck beacon) — **fades out**
-over the last stretch as it recedes. Rocket: white body with rounded
-shoulders capped by a red **nose cone with one clean ogive tip**, red
-fins, porthole, and the **meatball insignia lettered NAŠE**
+over the last stretch as it recedes. Rocket: white plating body, capped by a
+red **ogive nose cone** rising from a full-width joint to **one sharp tip**,
+red fins, porthole, and the **meatball insignia lettered NAŠE**
 (`drawMeatball`): blue sphere (a planet), white stars (space), red chevron
 wing (aeronautics, tip past the rim), white orbital ellipse (space travel)
 and white NAŠE lettering — the same meatball style, lettering swapped. Graphics
