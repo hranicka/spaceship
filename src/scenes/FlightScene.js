@@ -162,18 +162,6 @@ export class FlightScene extends Phaser.Scene {
     if (input.right) this.strafePuff(-1);
     if (input.reverse) this.revPuff();
 
-    /* lateral assist (atmosphere only): with no lateral input the flight
-       computer eases the ship back to the home column. Vertically there is
-       no assist anywhere — on Earth gravity is real: cut the throttle and
-       the ship accelerates down toward a drag-limited freefall; in vacuum
-       it coasts on pure inertia until thrusters change it. */
-    if (!run.onPad && C.d > 0.001){
-      const cx = W / 2;                        // the home column: the pad's spot
-      if (!input.left && !input.right){
-        R.vx += ((cx - R.x) * 1.7 - R.vx * 2.0) * dt;
-      }
-    }
-
     if (run.onPad){
       /* pad friction + hold-down clamps: a docked rocket cannot slide or
          rotate — leaning on the pad is physically impossible — and it only

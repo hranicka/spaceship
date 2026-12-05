@@ -54,6 +54,5 @@ stale statements survive (if you find one while working, fix it).
   software-GL WebGL runs ~33 fps, Canvas holds 60.
 - The sim layer (`src/sim/*`) must stay engine-agnostic: no Phaser or DOM
   imports there.
-- `classic/` is a frozen historical artifact — do not touch it.
 - Use relative paths from the repo root in tools, commands and docs.
 - Commit messages describe what changed and why; docs never do.

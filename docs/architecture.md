@@ -39,8 +39,6 @@ src/
     actions.js        one action bus (start/pause/mute/help/restart)
     controls.js       on-screen touch pad state
 sim.test.mjs          headless simulation suite (npm test)
-classic/index.html    the original single-file prototype — historical artifact,
-                      intentionally frozen, do not touch
 ```
 
 ## 3. Scenes & run state

@@ -66,12 +66,11 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
   gravity is real — cut the throttle and the ship accelerates downward
   toward a drag-limited freefall. In vacuum it coasts on pure inertia
   (verified: a vacuum coast preserves velocity exactly).
-- **Lateral station-keeping (atmosphere only)**: with no lateral input the
-  flight computer eases the ship back to the **home column** (world centre,
-  the pad's spot) with a pure damped ease — no uncommanded wander — so it
-  never parks off in the distance while the world streams past; thrust and
-  strafe override it. There is
-  **no vertical assist in any phase** — falling is the player's job.
+- **No assists anywhere**: lateral motion is pure inertia in every phase —
+  air drag bleeds speed in atmosphere, vacuum keeps it exactly, and nothing
+  steers the ship back to any column: where you leave it is where it drifts
+  (the camera's dead zone keeps it framed either way). There is
+  **no vertical assist in any phase** either — falling is the player's job.
 - **Free flight, no walls anywhere**: the ship strafes and climbs on pure
   inertia in every direction; entity spawns and culling are view-relative on
   both axes and the sky, stars and ground are drawn relative to the camera,

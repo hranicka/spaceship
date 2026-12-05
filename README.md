@@ -40,7 +40,4 @@ Touch devices get an on-screen pad (shown on coarse pointers / first touch).
 | [docs/architecture.md](docs/architecture.md) | stack, layout, scenes, sim layer, sound, conventions, verification |
 | [AGENTS.md](AGENTS.md) | guidance for AI agents working in this repo, incl. the doc keep-alive rules |
 
-`classic/` holds the original single-file prototype, kept frozen as a
-historical artifact.
-
 Repo: https://github.com/hranicka/spaceship
