@@ -8,6 +8,8 @@ const el = {
   shield: $("shieldTag"), start: $("start"), over: $("over"), help: $("help"),
   overTitle: $("overTitle"), overKm: $("overKm"), overScore: $("overScore"),
   overBest: $("overBest"),
+  board: $("board"), boardList: $("boardList"), boardForm: $("boardForm"),
+  boardName: $("boardName"),
   tAlt: $("tAlt"), tSpd: $("tSpd"), tVs: $("tVs"), tHs: $("tHs"),
   tVsBar: $("tVsBar"), tHsBar: $("tHsBar"),
   btnPause: $("btnPause"), btnMute: $("btnMute"),
@@ -41,6 +43,28 @@ export function syncButtons(paused){
   }
 }
 
+/* the finished run's numbers, kept for the name entry on the card */
+let overRun = null;
+
+/* leaderboard: top flights under names; the fresh entry reads red */
+function renderBoard(fresh){
+  el.boardList.textContent = "";
+  if (!meta.board.length){
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = "no flights logged yet";
+    el.boardList.appendChild(li);
+    return;
+  }
+  meta.board.forEach(e => {
+    const li = document.createElement("li");
+    li.textContent = e.name + " — " + e.score + "  (" + e.dist + " km, " +
+                     fmtTime(e.time) + ")";
+    if (fresh && e === fresh) li.classList.add("new");
+    el.boardList.appendChild(li);
+  });
+}
+
 export function setOverCard(title, time, dist, score){
   el.overTitle.textContent = title;
   el.overKm.textContent = "you flew " + (dist || 0).toFixed(1) + " km in " +
@@ -48,7 +72,30 @@ export function setOverCard(title, time, dist, score){
   el.overScore.textContent = "score " + (score || 0) + "  (km + s)";
   el.overBest.textContent = "best: " + fmtTime(meta.best) + " · " +
     meta.bestDist.toFixed(1) + " km · score " + meta.bestScore;
+  overRun = { time: time || 0, dist: dist || 0, score: score || 0 };
+  el.board.classList.remove("done");
+  el.boardName.value = meta.lastName;
+  renderBoard();
+  /* focus the name input for keyboard players only — auto-focusing on
+     touch pops the software keyboard over the card */
+  if (!document.body.classList.contains("touch")) el.boardName.focus();
 }
+
+/* logging the name is once per run: the form hides after a save */
+el.boardForm.addEventListener("submit", ev => {
+  ev.preventDefault();
+  if (!overRun || el.board.classList.contains("done")) return;
+  const name = el.boardName.value.trim().slice(0, 10) || "ACE";
+  const entry = meta.addBoard(name, overRun.time, overRun.dist);
+  el.board.classList.add("done");
+  renderBoard(entry);
+});
+
+/* the flight keys (W/A/S/D/R/P/M/H…) are captured by Phaser's keyboard
+   manager, which preventDefaults them — that would eat letters typed into
+   the name field. Stopping propagation at the field keeps typing pure DOM */
+for (const ev of ["keydown", "keyup"])
+  el.boardName.addEventListener(ev, e => e.stopPropagation());
 
 /* restart a CSS pop animation on an element */
 function bump(node){

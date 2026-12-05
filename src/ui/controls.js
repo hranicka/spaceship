@@ -43,11 +43,16 @@ export function initControls(){
     el.addEventListener("click", () => { el.blur(); SFX.ensure(); emitAction(action); });
   }
 
-  /* tap / click on the title or game-over card starts (or restarts) a run */
+  /* tap / click on the title or game-over card starts (or restarts) a run;
+     the leaderboard block on the over card belongs to the name form, not
+     to tap-to-restart */
   for (const id of ["start", "over"]){
     const el = document.getElementById(id);
     if (!el) continue;
-    el.addEventListener("pointerdown", e => { e.preventDefault(); SFX.ensure(); emitAction("start"); });
+    el.addEventListener("pointerdown", e => {
+      if (e.target.closest("#board")) return;
+      e.preventDefault(); SFX.ensure(); emitAction("start");
+    });
   }
 
   /* unlock Web Audio on the first pointer gesture too */

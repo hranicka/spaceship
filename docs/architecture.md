@@ -24,7 +24,8 @@ index.html            DOM stage: HUD, overlays, touch pad markup
 src/
   main.js             Phaser game boot (Canvas, scenes, debug hooks)
   config.js           shared tuning + palette (constants, SKY, CAM, FONT…)
-  state.js            meta state: best time / distance / score (localStorage)
+  state.js            meta state: best time / distance / score + named
+                      leaderboard (localStorage)
   sim/
     physics.js        rocket integration — engine-agnostic
     world.js          star field, entity pool, spawns/culling — engine-agnostic
@@ -95,7 +96,9 @@ Touch controls (`src/ui/controls.js`) expose a plain state object merged
 with the keyboard state each frame — both schemes are always equivalent.
 `src/ui/hud.js` bridges run state to the DOM once per frame — writing only
 the values that changed, so a static HUD costs no layout per frame — and owns
-the overlays (title card, help, game-over card with distance/score/bests).
+the overlays (title card, help, game-over card with distance/score/bests and
+the leaderboard: name entry kept out of Phaser's key capture, tap-to-restart
+ignores it).
 The sky is one cached canvas-texture gradient (repainted only when the
 altitude-quantised colour pair or the viewport changes), so the per-frame
 canvas cost is the blit plus the live layers, not a full-screen repaint.

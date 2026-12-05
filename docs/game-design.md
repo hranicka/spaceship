@@ -14,8 +14,8 @@ in deep space you thread a **drifting field of aliens**. Vertical motion is
 the world down, falling streams it up, hovering freezes it — and altitude
 integrates it, so cutting the throttle on Earth drops you toward the ground
 and sinking onto it at speed is a crash landing. The mission ends when the
-hearts run out. Best time, best distance and best score are kept in
-`localStorage`.
+hearts run out. Best time, best distance, best score and the **leaderboard**
+(top 8 named flights) are kept in `localStorage`.
 
 ## 2. Phases
 
@@ -26,7 +26,7 @@ never a separate phase — the flight never freezes.
 |---|---|
 | `title` | splash card over the launch complex; `Space` starts the flight with a **real 5-second T-minus countdown** (animated digits + progress bar); liftoff is impossible until T-0 |
 | `launch` | the whole flight: climb, dodge birds/clouds/aliens, cross the atmosphere into space, meet the god, keep climbing into deep space. HUD phase chip shows the live altitude (`ASCENT — 42 KM`, `DEEP SPACE — SURVIVE!`) |
-| `over` | GAME OVER / NEW BEST card with flown distance, score (km + s) and the bests; `Space`/`R` restarts |
+| `over` | GAME OVER / NEW BEST card with flown distance, score (km + s) and the bests, plus the **leaderboard**: the top 8 flights under names, and once per run a name entry (the fresh entry reads red, the last name prefills; typing never triggers the flight keys) — `Space`/`R` restarts |
 
 ### Liftoff and crash rules
 
@@ -108,7 +108,9 @@ round buttons in the bottom corners — `◀` `▶` strafe,
 `▲` main engine, `▼` retro, `BST` boost. The pad appears when the device
 reports a coarse pointer or the first touch arrives; multi-touch works
 (thrust + strafe together) and a held button releases on pointer cancel or
-capture loss. Tapping the title or game-over card starts / restarts a run,
+capture loss. Tapping the title or game-over card starts / restarts a run
+(the leaderboard block on the over card belongs to the name form, not to
+tap-to-restart),
 and four utility buttons (pause, sound, help, restart) sit under the hearts
 for mouse and touch users. Keyboard and touch states merge into one input
 each frame, so both schemes are always equivalent.
