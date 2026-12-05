@@ -44,6 +44,13 @@ export const constsAt = alt => {
 export const BIRD_ALT = 4;
 export const CLOUD_ALT = 12;
 
+/* hull damage at the last heart: the crushed side's thruster leaks —
+   a constant push toward the damaged side — and its strafe reacts weak
+   and jittery instead of normally */
+export const DMG_LEAK = 50;          // px/s^2, toward the damaged side
+export const DMG_SIDE_POWER = 0.35;  // strafe power left on the damaged side
+export const DMG_SIDE_JITTER = 90;   // px/s^2 of flicker on that strafe
+
 /* one comic face everywhere: HUD, canvas text and overlays share it */
 export const FONT = '"Comic Sans MS","Comic Neue","Chalkboard SE","Segoe Print",system-ui,sans-serif';
 

@@ -138,11 +138,12 @@ export class World {
           this.cloudSlow = Math.min(180, this.cloudSlow + 600 * dt);
         }
       } else if (e.kind === "mon"){
-        /* space fauna drift like debris in a field while the ship flies:
-           slow sink, gentle bob, a whisper of lateral sway. But a floating
-           ship wakes them, each type moving its own way and speed — so a
-           stall is never safe: drifters cross the view, zigs swoop fast
-           and wide, hunters home in on the ship, bigs stay heavy and slow */
+        /* space fauna: debris-like sink, bob and sway, but they pursue a
+           little at every speed — a weak steer toward the ship that fast
+           ships outrun and slow ships get closed on. A floating ship wakes
+           them fully (the wake fading out over 120 px/s): drifters cross
+           the view, zigs swoop fast and wide, hunters home in, bigs stay
+           heavy and slow — so a stall is never safe */
         const bob = Math.sin(e.ph * 0.5 + e.seed) * (e.big ? 14 : 24);
         e.y += ((e.vy || 0) + bob) * dt;
         let sway = e.type === "zig" ? 46 : e.type === "drift" ? 34 : 16;
@@ -151,14 +152,13 @@ export class World {
           if (e.type === "drift") e.x += e.dvx * still * dt;
           else if (e.type === "zig"){ sway *= 1 + 1.6 * still; freq *= 1 + 0.8 * still; }
         }
-        if (e.type === "hunter" && !e.big){
-          /* the hunt scales with the ship's stillness: full homing at
-             rest, pure debris again once the ship picks speed up */
-          const dx = R.x - e.x, dy = R.y - e.y, d = Math.hypot(dx, dy) || 1;
-          const hs = 115 * still;
-          e.vx = dx / d * hs;
-          e.vy = dy / d * hs + e.sink;
-        }
+        const seek = e.big ? 8 + 17 * still
+          : e.type === "hunter" ? 40 + 75 * still
+          : e.type === "zig" ? 22 + 40 * still
+          : 15 + 30 * still;
+        const dx = R.x - e.x, dy = R.y - e.y, d = Math.hypot(dx, dy) || 1;
+        e.vx = dx / d * seek;
+        e.vy = dy / d * seek + e.sink;
         e.x += Math.sin(e.ph * freq + e.seed) * sway * dt;
         if (dist2(e, R) < (e.r + 20) ** 2) env.onHurt("mon");
       } else if (e.kind === "bolt"){

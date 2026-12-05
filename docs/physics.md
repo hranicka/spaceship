@@ -82,6 +82,11 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
   recedes with altitude a full touchdown on it stays the crash landing's
   business (only shallow side skims bounce). Nothing else is solid: the sky
   has no walls.
+- **Hull damage at the last heart**: the crushed side's thruster leaks —
+  a constant `DMG_LEAK` (50 px/s²) push toward the damaged side — and that
+  side's strafe fires at `DMG_SIDE_POWER` (×0.35) with `DMG_SIDE_JITTER`
+  (±90 px/s²) misfire flicker; air drag caps the leak in atmosphere, vacuum
+  lets it build up to the speed cap.
 - **Speed cap per axis**: lateral and vertical never compete for one budget
   (a soft cap: overshoot decays at `1.6/s` toward the limit), so a climb at
   the cap never bleeds lateral inertia and sideways motion coasts exactly

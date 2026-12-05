@@ -1,4 +1,4 @@
-import { constsAt, clamp, BOOST_CAP } from "../config.js";
+import { constsAt, clamp, BOOST_CAP, DMG_LEAK, DMG_SIDE_POWER, DMG_SIDE_JITTER } from "../config.js";
 
 export function makeRocket(W, H){
   return { x: W / 2, y: H - 196, vx: 0, vy: 0, ang: 0, rv: 0 };
@@ -10,9 +10,11 @@ export function makeRocket(W, H){
    reverse fires a retro brake (front nozzles): exponential velocity bleed
    plus a nose-aft shove. No attitude control — the ship flies free in
    every direction and the camera keeps it framed. Every force scales with
-   atmospheric density except the reaction control. Mutates R; returns the
-   constant set. */
-export function stepRocket(R, input, alt, dt){
+   atmospheric density except the reaction control. `dmg` ({ side: -1|0|1 })
+   is the crushed-side damage of the last heart: its thruster leaks (a
+   constant push toward the damaged side) and its strafe reacts weak and
+   jittery. Mutates R; returns the constant set. */
+export function stepRocket(R, input, alt, dt, dmg){
   const C = constsAt(alt);
   const nx = Math.sin(R.ang), ny = -Math.cos(R.ang);   // nose direction
   let ax = 0, ay = 0;
@@ -20,8 +22,14 @@ export function stepRocket(R, input, alt, dt){
     const b = input.boost ? 1.7 : 1;
     ax += nx * C.ACC * b; ay += ny * C.ACC * b;
   }
-  if (input.left) ax -= C.RCS;          // side-fly: screen-space strafing
-  if (input.right) ax += C.RCS;
+  const side = dmg ? dmg.side : 0;
+  if (side){
+    ax += side * DMG_LEAK;                             // the leak never stops
+    if ((side < 0 && input.left) || (side > 0 && input.right))
+      ax += (Math.random() * 2 - 1) * DMG_SIDE_JITTER; // that side misfires
+  }
+  if (input.left) ax -= C.RCS * (side === -1 ? DMG_SIDE_POWER : 1);
+  if (input.right) ax += C.RCS * (side === 1 ? DMG_SIDE_POWER : 1);
   if (input.reverse){
     /* retro: an air-brake that bleeds climb and lateral drift exponentially
        (never overshooting or locking) plus a strong nose-aft shove. The

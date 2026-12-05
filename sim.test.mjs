@@ -105,6 +105,27 @@ for (let i = 0; i < 60; i++){
 ok(R3.vx < -60 && R4.vx < -100,
    "strafe works in atmosphere and vacuum (" + Math.round(R3.vx) + " / " + Math.round(R4.vx) + ")");
 
+/* hull damage at the last heart: the crushed side leaks (a constant push
+   toward it) and its strafe reacts weak; a clean hull leaks nothing */
+const Rd = makeRocket(W, H);
+for (let i = 0; i < 60; i++)
+  stepRocket(Rd, { burn: false, reverse: false, left: false, right: false, boost: false }, 120, dt, { side: -1 });
+ok(Rd.vx < -40, "the leak pushes the ship toward the damaged side (" +
+   Math.round(Rd.vx) + " px/s after 1 s)");
+const Rw = makeRocket(W, H);
+for (let i = 0; i < 60; i++)
+  stepRocket(Rw, { burn: false, reverse: false, left: true, right: false, boost: false }, 120, dt);
+const Rd2 = makeRocket(W, H);
+for (let i = 0; i < 60; i++)
+  stepRocket(Rd2, { burn: false, reverse: false, left: true, right: false, boost: false }, 120, dt, { side: -1 });
+ok(Math.abs(Rd2.vx) < Math.abs(Rw.vx) * 0.8,
+   "the damaged side's strafe reacts weakly (" + Math.round(Rd2.vx) +
+   " vs " + Math.round(Rw.vx) + " px/s)");
+const Rc = makeRocket(W, H);
+for (let i = 0; i < 60; i++)
+  stepRocket(Rc, { burn: false, reverse: false, left: false, right: false, boost: false }, 120, dt, { side: 0 });
+ok(Math.abs(Rc.vx) < 1, "a clean hull leaks nothing");
+
 /* pad idle: docked means quiet — nothing spawns, and hovering low stays capped */
 const R9 = makeRocket(W, H);
 const w2 = new World();
@@ -196,11 +217,11 @@ ok(driftMax > 100, "drifters cross the view while the ship floats (" +
 ok(zigMax > 40, "zigs swoop wide while the ship floats (" +
    Math.round(zigMax) + " px)");
 
-/* the same field stays debris while the ship flies: no homing, no crossing */
+/* while the ship flies the pursuit stays gentle: every monster steers
+   toward it, but a fast ship outruns it */
 const Rm = makeRocket(W, H); Rm.y = -6000; Rm.vx = 300;
 const wm = new World();
-let huntVx = 0, driftSpread = 0;
-const seen = new Map();
+let huntVx = 0, towards = 0, total = 0;
 for (let i = 0; i < 60 * 20; i++){
   Rm.x += Rm.vx * dt;
   wm.update(dt, { W, H, R: Rm, alt: 150, climbPx: 0, groundY: 1e9,
@@ -210,15 +231,18 @@ for (let i = 0; i < 60 * 20; i++){
   for (const e of wm.ents){
     if (e.kind !== "mon" || e.big) continue;
     huntVx = Math.max(huntVx, Math.abs(e.vx));
-    if (!seen.has(e)) seen.set(e, e.x);
-    if (e.type === "drift")
-      driftSpread = Math.max(driftSpread, Math.abs(e.x - seen.get(e)));
+    if (e.vx === 0) continue;            // spawn frame: pursuit not applied yet
+    const rel = Rm.x - e.x;
+    if (Math.abs(rel) > 4){                 // outside the sway band
+      total++;
+      if (e.vx * rel > 0) towards++;
+    }
   }
 }
-ok(huntVx < 1, "hunters do not home while the ship flies (|vx| = " +
-   huntVx.toFixed(2) + ")");
-ok(driftSpread <= 60, "drifters stay debris while the ship flies (" +
-   Math.round(driftSpread) + " px)");
+ok(huntVx <= 45, "pursuit stays gentle while the ship flies (max |vx| " +
+   huntVx.toFixed(0) + ")");
+ok(total > 0 && towards === total,
+   "every monster steers its pursuit toward the ship");
 
 /* boost lifts the ceiling: a boosted climb out-runs the plain cap */
 const Rb = makeRocket(W, H), Rn = makeRocket(W, H);

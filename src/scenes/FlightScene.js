@@ -23,7 +23,7 @@ export class FlightScene extends Phaser.Scene {
     this.run = {
       phase: "launch", t: 0, countdown: 5, time: 0, dist: 0, alt: 0, climb: 0,
       hearts: 3, shield: 0, invuln: 0,
-      onPad: true, godSpent: false,
+      onPad: true, godSpent: false, dmgSide: 0,
       god: null, godTimer: 0, godPlan: "bolts", godFired: 0, godStep: 0,
       godBless: false,
       paused: false,
@@ -60,6 +60,12 @@ export class FlightScene extends Phaser.Scene {
       scale: { start: { min: 0.5, max: 1.2 }, end: 0 }, alpha: { start: 1, end: 0 },
       tint: [0xff8c1a, 0xffd23f, 0x9a9a9a, 0xe8e8e8], emitting: false,
     }).setDepth(5);
+    /* the crushed side leaks: a thin grey stream from the cracked pod */
+    this.eLeak = this.add.particles(0, 0, "puff", {
+      speed: { min: 30, max: 85 }, lifespan: 260,
+      scale: { start: 0.35, end: 0 }, alpha: { start: 0.55, end: 0 },
+      tint: 0xb9c0c6, emitting: false,
+    }).setDepth(4);
     this.shipLabel = this.add.text(0, 0, "NAŠE", {
       fontFamily: FONT, fontSize: "9px", fontStyle: "bold",
       color: "#ffffff",
@@ -147,6 +153,8 @@ export class FlightScene extends Phaser.Scene {
     /* derived ground line: the true distance below the ship — background,
        V/S and ALT always agree with it */
     run.groundY = (run.onPad ? H - 196 : R.y) + 76 + run.alt * KM_PX;
+    /* the last heart crushes one side for good: pick it once */
+    if (run.hearts === 1 && !run.dmgSide) run.dmgSide = Math.random() < 0.5 ? -1 : 1;
 
     if (run.countdown > 0){
       const prev = Math.ceil(run.countdown);
@@ -160,13 +168,14 @@ export class FlightScene extends Phaser.Scene {
       return;
     }
 
-    const C = stepRocket(R, input, run.alt, dt);
+    const C = stepRocket(R, input, run.alt, dt, this.dmgView(run));
 
     /* thruster gas: strafe puffs leave the nozzle opposite the push;
        the retro fires visible cones out of the front (nose) nozzles */
     if (input.left) this.strafePuff(1);
     if (input.right) this.strafePuff(-1);
     if (input.reverse) this.revPuff();
+    if (run.hearts === 1 && run.dmgSide) this.leakPuff();
 
     if (run.onPad){
       /* pad friction + hold-down clamps: a docked rocket cannot slide or
@@ -238,6 +247,30 @@ export class FlightScene extends Phaser.Scene {
       this.ePuff.ops.angle.end = deg + 20;
       this.ePuff.emitParticleAt(R.x + nx * 30, R.y + ny * 30, 1);
     }
+  }
+
+  /* the crushed side's cracked pod leaks gas outward — always, while the
+     last heart holds */
+  leakPuff(){
+    const R = this.run.R, s = this.run.dmgSide, a = R.ang;
+    const lx = s * 32, ly = 9;
+    const wx = R.x + lx * Math.cos(a) - ly * Math.sin(a);
+    const wy = R.y + lx * Math.sin(a) + ly * Math.cos(a);
+    if (Math.random() < 0.55){
+      const deg = (s > 0 ? 0 : 180) + a * 180 / Math.PI;
+      this.eLeak.ops.angle.start = deg - 18;
+      this.eLeak.ops.angle.end = deg + 18;
+      this.eLeak.emitParticleAt(wx, wy, 1);
+    }
+  }
+
+  /* the damage view shared by physics and renderer: three hearts pristine,
+     two scratches, one a crushed leaking side */
+  dmgView(run){
+    const d = this.dmgV || (this.dmgV = { level: 0, side: 0 });
+    d.level = run.hearts >= 3 ? 0 : run.hearts === 2 ? 1 : 2;
+    d.side = d.level === 2 ? run.dmgSide : 0;
+    return d;
   }
 
   /* platformer camera: a dead zone around the screen centre. Inside it the
@@ -504,7 +537,7 @@ export class FlightScene extends Phaser.Scene {
     this.gShip.setPosition(sx, sy).setRotation(R.ang);
     /* hit feedback: a soft pulse, not a square-wave strobe */
     this.gShip.alpha = run.invuln > 0 ? 0.55 + 0.3 * Math.sin(run.t * 18) : 1;
-    drawShip(this.gShip, thrust, run.t);
+    drawShip(this.gShip, thrust, run.t, this.dmgV);
     if (run.shield > 0) drawShield(this.gShip, run.t);
     this.shipLabel.setPosition(sx - Math.sin(R.ang) * 29.4, sy + Math.cos(R.ang) * 29.4)
       .setRotation(R.ang);

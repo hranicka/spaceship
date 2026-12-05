@@ -3,10 +3,11 @@
 A comic-style Phaser 3 arcade flight: launch a cartoon NAŠE rocket from
 the pad, climb through birds and clouds, meet a god on a cloud at 100 km,
 and survive an alien field in deep space that drifts like debris while you
-fly and wakes up when you float still. Vertical motion is real — cut the
-throttle and you fall; the score weighs flown distance **and** flown
-time. No external assets: all art is vector-drawn, all sound synthesized
-in-page.
+fly and wakes up when you float still — and **pursues a little at every
+speed**. Hull damage shows on the ship: scratches, then a crushed, leaking
+side that pushes you sideways. Vertical motion is real — cut the throttle
+and you fall; the score weighs flown distance **and** flown time. No
+external assets: all art is vector-drawn, all sound synthesized in-page.
 
 **Stack:** Phaser 3.90 (pinned) + Vite, Canvas renderer, DOM HUD.
 

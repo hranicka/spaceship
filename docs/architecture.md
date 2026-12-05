@@ -47,7 +47,8 @@ sim.test.mjs          headless simulation suite (npm test)
 
 `FlightScene` owns everything about a run in one plain object (`this.run`):
 phase, countdown, clock, distance, altitude, hearts, shield, god state, the
-rocket `R` and the derived `groundY`. It also owns the `World` instance,
+rocket `R`, the derived `groundY` and the crushed side `dmgSide` (picked
+once when the last heart lands). It also owns the `World` instance,
 the launch-site solids (flag pole + tower legs + table side skims bounce)
 and the dropped crew-arm debris, plus
 the camera offset (`this.camOff`, fed to `cameras.main.setScroll`; docked it
@@ -67,8 +68,9 @@ just `config.js`. That is what makes the flight model, density ramp, speed
 caps, retro behaviour and world streaming testable headless:
 `npm test` runs `sim.test.mjs` (density model, climb-to-100-km, caps,
 fall-is-real, retro brake/dive, lateral brake, strafe in both media,
-pad-idle quietness, population caps, the bird ground-line rule and the
-floating-ship monster wake). When touching physics, extend the suite in
+pad-idle quietness, population caps, the bird ground-line rule, the
+floating-ship monster wake and the hull-damage leak). When touching
+physics, extend the suite in
 the same change. World spawns also pause on a docked ship
 (`env.spawn`) and cap bird/cloud populations, so the pad never accumulates
 traffic while you wait on it.

@@ -58,14 +58,15 @@ continuous pin. Birds flap faster in the ship's airflow (climb rate) and
 **veer off** when the ship closes inside ~150 px — but **birds belong to the
 sky only**: their spawns and flight are bounded above the horizon (34 px over
 the ground line), so no bird ever appears over the green or the brown. Aliens
-drift in from above **like debris in a field** while the ship flies — a slow
-sink, a gentle bob, a whisper of lateral sway — but **a floating ship wakes
-them**: with no vertical or horizontal speed (the wake fading out over
-120 px/s of ship speed) each type moves its own way and speed — `drift`
+drift in from above **like debris in a field** — a slow sink, a gentle bob,
+a whisper of lateral sway — and **pursue a little at every speed**: a weak
+steer toward the ship (hunters 40 px/s flying, zigs 22, drifters 15, bigs 8)
+that fast ships outrun and slow ships get closed on. **A floating ship wakes
+them fully** (the wake fading out over 120 px/s of ship speed): `drift`
 crossers slide across the view (40–75 px/s), `zig` swoopers zigzag fast and
 wide, `hunter` homes in on the ship (up to 115 px/s), `big` stays heavy and
-slow (under half the sink, no wake) — so stalling in space is neither safe
-nor possible; the whole mission is to **not get touched**. Spawn rate ramps
+slow (under half the sink) — so stalling in space is neither safe nor
+possible; the whole mission is to **not get touched**. Spawn rate ramps
 with altitude, **but spawning pauses while the rocket is docked** — and the
 low sky is busy: birds arrive in **flocks of 2–4** and the cloud deck is
 steady, so the climb through the atmosphere is full of life; on a still day
@@ -75,13 +76,23 @@ sky is never empty — while the populations stay capped (12 birds, 10
 clouds), so density stays bounded and neither a long hover nor a long wait
 ever becomes an endless crowd. The launch-site furniture is solid too: the
 **flag pole and the tower legs bounce the ship**, and the launch table
-bounces shallow side skims (a
-touchdown on its top remains a crash landing), with a thud and a whisper of
-shake. All entities
-enter from beyond a screen edge (view-relative, camera-aware) and leave past
-the opposite one — nothing pops in or out mid-screen. Particles are Phaser
-emitters: strafe/retro gas cones, cloud poofs and explosion debris (with
-gravity).
+bounces shallow side skims (a touchdown on its top remains a crash landing),
+with a thud and a whisper of shake. All entities enter from beyond a screen
+edge (view-relative, camera-aware) and leave past the opposite one — nothing
+pops in or out mid-screen. Particles are Phaser emitters: strafe/retro gas
+cones, cloud poofs and explosion debris (with gravity).
+
+### Hull damage
+
+The three hearts are a damage model and the hull shows it: **three hearts
+pristine**, **two hearts scratches** (ink nicks and scorch smudges), **one
+heart a crushed side** — picked once, left or right: a jagged bite out of
+the plating with exposed ribs, a bent and cracked fin, scorch trailing aft
+and the side thruster pod cracked. The crushed side's thruster **leaks,
+always**: a constant 50 px/s² push toward the damaged side, so the ship's
+horizontal speed grows that way until you counter it, while that side's
+strafe reacts at 35 % power with a misfire flicker instead of normally —
+and grey leak gas streams from the cracked pod the whole time.
 
 ## 4. The god (event at 100 km, once per run)
 
