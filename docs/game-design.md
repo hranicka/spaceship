@@ -24,20 +24,22 @@ never a separate phase — the flight never freezes.
 
 | Phase | What happens |
 |---|---|
-| `title` | splash card over the pad scene; `Space` starts the flight with a **real 5-second T-minus countdown** (animated digits + progress bar); liftoff is impossible until T-0 |
+| `title` | splash card over the launch complex; `Space` starts the flight with a **real 5-second T-minus countdown** (animated digits + progress bar); liftoff is impossible until T-0 |
 | `launch` | the whole flight: climb, dodge birds/clouds/aliens, cross the atmosphere into space, meet the god, keep climbing into deep space. HUD phase chip shows the live altitude (`ASCENT — 42 KM`, `DEEP SPACE — SURVIVE!`) |
 | `over` | GAME OVER / NEW BEST card with flown distance, score (km + s) and the bests; `Space`/`R` restarts |
 
 ### Liftoff and crash rules
 
-Liftoff rules on the pad: pad friction and hold-down clamps lock the ship in
-place during the countdown and keep it **vertical** afterwards — a docked
-rocket cannot slide or lean, and it only releases straight up once thrust
-beats gravity (in flight the hull only banks into the strafe). After release
-the pad is gone — but the sky is not forgiving: sink onto the ground with
-speed and it is a **crash landing** (one heart, the ship is reflown from the
-pad; a shield bounces it off instead, and the camera cuts back to the pad
-framing under the flash). The only other way out is the last heart.
+The rocket stands **on the launch table beside its service tower** and
+launches from there. Pad friction and hold-down clamps lock it in place
+during the countdown and keep it **vertical** afterwards — a docked rocket
+cannot slide or lean, and it only releases straight up once thrust beats
+gravity, clearing the tower as it climbs (in flight the hull only banks into
+the strafe). After release the pad is gone — but the sky is not forgiving:
+sink onto the ground with speed and it is a **crash landing** (one heart, the
+ship is reflown from the pad; a shield bounces it off instead, and the camera
+cuts back to the pad framing under the flash). The only other way out is the
+last heart.
 
 ## 3. Entities & collisions
 
@@ -133,7 +135,9 @@ chunky shapes. Sky gradient stops by altitude
 (`SKY` in `config.js`) and is blitted from one cached screen-fixed gradient
 texture, repainted only when the altitude-quantised colour pair or the
 viewport changes, stars fade in over 45→85 km, and the ground with its
-pad **fades out** over the last stretch as it recedes. Rocket: white body, red
+**launch complex** — pad flag, launch table with a flame trench and the
+lattice **service tower** (decks, crew arm, top-deck beacon) — **fades out**
+over the last stretch as it recedes. Rocket: white body, red
 nose & fins, porthole, and the **authentic NASA "meatball" insignia**
 (`drawMeatball`): blue sphere (a planet), white stars (space), red chevron
 wing (aeronautics, tip past the rim), white orbital ellipse (space travel),

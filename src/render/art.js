@@ -43,7 +43,7 @@ export function drawStars(g, stars, W, H, alpha, t, sc, scy){
 }
 export function drawGround(g, W, H, y, sc, scy){
   /* the ground recedes with the climb: fade it out over the last stretch
-     instead of popping the pad and tower out of existence. y is a world
+     instead of popping the launch complex out of existence. y is a world
      coordinate (the camera shifts it); the fade keys off the screen y */
   const sy = y - scy;
   const al = clamp((H + 160 - sy) / 200, 0, 1);
@@ -53,15 +53,44 @@ export function drawGround(g, W, H, y, sc, scy){
   F(0x7ec850);
   g.fillRect(sc - 400, y, W + 800, scy + H + 240 - y);
   S(INK, 8); g.strokeRect(sc - 400, y, W + 800, 10);
-  const px = W / 2;                       // the pad lives at the home column
+  /* the launch complex at the home column: pad flag, launch table with a
+     flame trench, and the lattice service tower the rocket clears at
+     liftoff (the flag needs room: narrow portrait screens skip it) */
+  const px = W / 2;
+  if (W >= 640){
+    F(0x9a9a9a); g.fillRect(px - 218, y - 150, 5, 150);
+    S(INK, 3); g.strokeRect(px - 218, y - 150, 5, 150);
+    F(WHITE); g.fillRect(px - 213, y - 152, 48, 28);
+    F(0xc0392b);
+    for (let i = 0; i < 3; i++) g.fillRect(px - 213, y - 148 + i * 9, 48, 5);
+    F(0x0b3d91); g.fillRect(px - 213, y - 152, 20, 14);
+    S(INK, 3); g.strokeRect(px - 213, y - 152, 48, 28);
+  }
   F(0x9a9a9a); g.fillRect(px - 170, y - 26, 340, 26);
   S(INK, 6); g.strokeRect(px - 170, y - 26, 340, 26);
-  F(0xc0392b);
-  g.fillRect(px + 90, y - 326, 12, 300); g.fillRect(px + 140, y - 326, 12, 300);
+  F(0x565b63); g.fillRect(px - 46, y - 24, 92, 22);
+  S(INK, 4); g.strokeRect(px - 46, y - 24, 92, 22);
+  /* service tower: steel legs on the table, X bracing, two decks, a crew
+     arm at hull height and a beacon over the top deck */
+  const tx = px + 56, tw = 74, th = 340, tb = y - 26;
+  F(0x8fa3b3);
+  g.fillRect(tx, tb - th, 10, th);
+  g.fillRect(tx + tw - 10, tb - th, 10, th);
   S(INK, 4);
-  g.strokeRect(px + 90, y - 326, 12, 300); g.strokeRect(px + 140, y - 326, 12, 300);
+  g.strokeRect(tx, tb - th, 10, th);
+  g.strokeRect(tx + tw - 10, tb - th, 10, th);
+  g.lineStyle(3, INK, al);
+  for (let k = 0; k * 66 + 66 <= th; k++){
+    const y0 = tb - k * 66, y1 = y0 - 66;
+    g.lineBetween(tx + 5, y0, tx + tw - 5, y1);
+    g.lineBetween(tx + tw - 5, y0, tx + 5, y1);
+  }
   F(0xe67e22);
-  for (const by of [0.2, 0.45, 0.7]) g.fillRect(px + 90, y - 326 + 300 * by, 62, 10);
+  for (const k of [2, 4]) g.fillRect(tx - 4, tb - k * 66 - 4, tw + 8, 8);
+  g.fillRect(px + 14, y - 104, tx - px - 8, 8);
+  S(INK, 3); g.strokeRect(px + 14, y - 104, tx - px - 8, 8);
+  F(0xe67e22); g.fillRect(tx - 4, tb - th - 8, tw + 8, 8);
+  F(0xc0392b); g.fillCircle(tx + tw / 2, tb - th - 14, 5);
 }
 
 /* ---------------- the ship (drawn in local space) ---------------- */

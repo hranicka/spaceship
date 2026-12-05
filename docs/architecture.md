@@ -32,7 +32,7 @@ src/
     TitleScene.js     splash over the pad
     FlightScene.js    the whole flight: run state, camera, god, rendering
     OverScene.js      game-over card
-  render/art.js       all vector drawing (stars, ground, ship, entities, god)
+  render/art.js       all vector drawing (stars, ground + launch complex, ship, entities, god)
   render/sky.js       cached screen-fixed sky-gradient texture
   audio/sfx.js        synthesized engine + event sounds
   ui/
