@@ -195,7 +195,7 @@ export class FlightScene extends Phaser.Scene {
 
     const sc = this.cameras.main.scrollX, scy = this.cameras.main.scrollY;
     this.world.update(dt, {
-      W, H, R, alt: run.alt, climbPx: run.climb,
+      W, H, R, alt: run.alt, climbPx: run.climb, groundY: run.groundY,
       vx0: sc - 80, vx1: sc + W + 80,
       vy0: scy, vy1: scy + H,
       spawn: !run.onPad,

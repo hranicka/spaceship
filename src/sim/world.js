@@ -23,12 +23,19 @@ export class World {
      view with the climb — never popping into existence mid-screen. A whole
      flock arrives together on one side, staggered along the entry. Hovering
      (no climb) changes the geometry: nothing streams, so birds instead fly
-     across the visible span from off-screen sides, like a calm day */
-  spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover){
+     across the visible span from off-screen sides, like a calm day — but
+     only the sky part of it: `skyBot` is the lowest a bird may fly (the
+     ground line minus a margin), so no bird ever appears over the ground */
+  spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover, skyBot){
     const dir = fromLeft ? 1 : -1;
-    const y = hover
-      ? clamp(rnd(vy0 + 40, vy1 - 40) + i * rnd(10, 20), vy0 + 20, vy1 - 20)
-      : rnd(vy0 - 70, vy0 - 20) + i * rnd(14, 26);
+    let y;
+    if (hover){
+      const lo = vy0 + 20, hi = Math.min(vy1 - 20, skyBot);
+      if (hi <= lo) return;              // the ground fills the view — no sky to enter
+      y = clamp(rnd(lo + 20, hi) + i * rnd(10, 20), lo, hi);
+    } else {
+      y = rnd(vy0 - 70, vy0 - 20) + i * rnd(14, 26);
+    }
     this.ents.push({ kind: "bird",
       x: (fromLeft ? vx0 - 40 : vx1 + 40) - dir * i * rnd(34, 50),
       y,
@@ -49,13 +56,17 @@ export class World {
       vy: 0, r: rnd(38, 60), puffs, ph: 0, par: 0.6 });
   }
   /* aliens drift in from above like debris in a field — slow sinkers,
-     the ship's speed only nudges their sink a little */
+     the ship's speed only nudges their sink a little. `sink` is the base
+     sink and `dvx` the drift direction: the wake movement a floating ship
+     gets (see update) builds on both */
   spawnMonster(vx0, vx1, vy0, speedKms){
     const big = Math.random() < 0.18;
     const type = ["drift", "hunter", "zig"][Math.random() * 3 | 0];
+    const sink = rnd(15, 55) * (big ? 0.45 : 1) + speedKms * 5 * (big ? 0.5 : 1);
     this.ents.push({ kind: "mon", type, big,
       x: rnd(vx0, vx1), y: vy0 - 60,
-      vx: 0, vy: rnd(15, 55) + speedKms * 5 * (big ? 0.5 : 1),
+      vx: 0, vy: sink, sink,
+      dvx: (Math.random() < 0.5 ? -1 : 1) * rnd(40, 75),
       r: big ? 40 : 24, ph: Math.random() * 6.28, seed: Math.random() * 6.28,
       hue: MON_HUES[Math.random() * 4 | 0], par: 0.8 });
   }
@@ -64,14 +75,16 @@ export class World {
       warn: 0.7, seed: Math.random() * 10, ph: 0, par: 1 });
   }
 
-  /* climbPx: world scroll rate in px/s (downward streaming; 0 on the pad,
-     never negative). vx0/vx1, vy0/vy1: the visible view span in world
-     coordinates — the ship roams free and the camera follows with a dead
-     zone, so spawns and culling are always relative to the view. spawn:
-     false pauses bird/cloud spawning (docked). env supplies the rocket
-     and the hurt/poof callbacks. */
+  /* climbPx: world scroll rate in px/s (+ streams the world down while
+     climbing, − streams it up while falling, 0 docked or hovering).
+     vx0/vx1, vy0/vy1: the visible view span in world coordinates — the
+     ship roams free and the camera follows with a dead zone, so spawns
+     and culling are always relative to the view. groundY: the ground
+     line — birds are sky-only and never fly below it. spawn: false
+     pauses bird/cloud spawning (docked). env supplies the rocket and
+     the hurt/poof callbacks. */
   update(dt, env){
-    const { W, H, R, alt, climbPx, vx0, vx1, vy0, vy1 } = env;
+    const { W, H, R, alt, climbPx, vx0, vx1, vy0, vy1, groundY } = env;
     this.t += dt;
     this.cloudSlow = Math.max(0, this.cloudSlow - this.cloudSlow * 1.5 * dt);
 
@@ -86,6 +99,13 @@ export class World {
     }
 
     const speedKms = Math.hypot(R.vx, R.vy) / 60;
+    /* a ship floating still (no vertical or horizontal speed) wakes the
+       alien field: 1 at rest, fading out over 120 px/s of ship speed —
+       so stalling in space is neither safe nor possible */
+    const still = 1 - clamp(speedKms * 60 / 120, 0, 1);
+    /* the lowest a bird may fly: the ground line minus a margin — birds
+       belong to the sky, never to the ground strip */
+    const skyBot = groundY - 34;
     for (const e of this.ents){
       e.y += climbPx * dt * (e.par || 1);
       e.x += (e.vx || 0) * dt;
@@ -102,6 +122,8 @@ export class World {
         }
         e.bvx *= Math.exp(-1.6 * dt); e.bvy *= Math.exp(-1.6 * dt);
         e.x += e.bvx * dt; e.y += e.bvy * dt;
+        /* birds fly in the sky only: the ground is a floor they never cross */
+        if (e.y > skyBot){ e.y = skyBot; if (e.bvy > 0) e.bvy = 0; }
         if (dist2(e, R) < (e.r + 22) ** 2) env.onHurt("bird");
       } else if (e.kind === "cloud"){
         if (dist2(e, R) < (e.r + 24) ** 2){
@@ -116,13 +138,28 @@ export class World {
           this.cloudSlow = Math.min(180, this.cloudSlow + 600 * dt);
         }
       } else if (e.kind === "mon"){
-        /* space fauna drift like debris in a field: slow sink, gentle bob,
-           a whisper of lateral sway. They are static objects to fly around —
-           no pursuit, no weaving, no wake-chasing; the ship streams past */
+        /* space fauna drift like debris in a field while the ship flies:
+           slow sink, gentle bob, a whisper of lateral sway. But a floating
+           ship wakes them, each type moving its own way and speed — so a
+           stall is never safe: drifters cross the view, zigs swoop fast
+           and wide, hunters home in on the ship, bigs stay heavy and slow */
         const bob = Math.sin(e.ph * 0.5 + e.seed) * (e.big ? 14 : 24);
         e.y += ((e.vy || 0) + bob) * dt;
-        const sway = e.type === "zig" ? 46 : e.type === "drift" ? 34 : 16;
-        e.x += Math.sin(e.ph * 0.45 + e.seed) * sway * dt;
+        let sway = e.type === "zig" ? 46 : e.type === "drift" ? 34 : 16;
+        let freq = 0.45;
+        if (!e.big && still > 0){
+          if (e.type === "drift") e.x += e.dvx * still * dt;
+          else if (e.type === "zig"){ sway *= 1 + 1.6 * still; freq *= 1 + 0.8 * still; }
+        }
+        if (e.type === "hunter" && !e.big){
+          /* the hunt scales with the ship's stillness: full homing at
+             rest, pure debris again once the ship picks speed up */
+          const dx = R.x - e.x, dy = R.y - e.y, d = Math.hypot(dx, dy) || 1;
+          const hs = 115 * still;
+          e.vx = dx / d * hs;
+          e.vy = dy / d * hs + e.sink;
+        }
+        e.x += Math.sin(e.ph * freq + e.seed) * sway * dt;
         if (dist2(e, R) < (e.r + 20) ** 2) env.onHurt("mon");
       } else if (e.kind === "bolt"){
         if (e.warn > 0){ e.warn -= dt; }
@@ -157,7 +194,7 @@ export class World {
         const fromLeft = Math.random() < 0.5;
         const flock = 2 + (Math.random() * 3 | 0);
         for (let i = 0; i < flock && nb + i < 12; i++)
-          this.spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover);
+          this.spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover, skyBot);
       }
     }
     if (spawnOn && this.tCloud <= 0 && alt < CLOUD_ALT){

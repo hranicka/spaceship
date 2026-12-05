@@ -2,8 +2,9 @@
 
 A comic-style Phaser 3 arcade flight: launch a cartoon NAŠE rocket from
 the pad, climb through birds and clouds, meet a god on a cloud at 100 km,
-and survive a drifting alien field in deep space. Vertical motion is real —
-cut the throttle and you fall; the score weighs flown distance **and** flown
+and survive an alien field in deep space that drifts like debris while you
+fly and wakes up when you float still. Vertical motion is real — cut the
+throttle and you fall; the score weighs flown distance **and** flown
 time. No external assets: all art is vector-drawn, all sound synthesized
 in-page.
 

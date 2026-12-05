@@ -35,7 +35,8 @@ for (let i = 0; i < 60 * 60; i++){          // 60 s of flight
   const climbPx = -R.vy - world.cloudSlow;
   alt += climbPx * dt / KM_PX;
   maxSpd = Math.max(maxSpd, Math.hypot(R.vx, R.vy));
-  world.update(dt, { W, H, R, alt, climbPx, vx0: 0, vx1: W,
+  world.update(dt, { W, H, R, alt, climbPx, groundY: R.y + 76 + alt * KM_PX,
+                     vx0: 0, vx1: W,
                      vy0: R.y - H, vy1: R.y + H, onHurt(){}, onPoof(){} });
   if (alt >= 100) break;
 }
@@ -50,7 +51,8 @@ for (let i = 0; i < 60 * 10; i++){
   R.x += R.vx * dt; R.y += R.vy * dt;
   const climbPx = -R.vy - world.cloudSlow;
   alt += climbPx * dt / KM_PX;
-  world.update(dt, { W, H, R, alt, climbPx, vx0: 0, vx1: W,
+  world.update(dt, { W, H, R, alt, climbPx, groundY: R.y + 76 + alt * KM_PX,
+                     vx0: 0, vx1: W,
                      vy0: R.y - H, vy1: R.y + H, onHurt(){}, onPoof(){} });
 }
 ok(world.ents.some(e => e.kind === "mon"), "aliens spawn above 100 km");
@@ -107,11 +109,13 @@ ok(R3.vx < -60 && R4.vx < -100,
 const R9 = makeRocket(W, H);
 const w2 = new World();
 for (let i = 0; i < 60 * 30; i++)
-  w2.update(dt, { W, H, R: R9, alt: 0, climbPx: 0, vx0: 0, vx1: W,
+  w2.update(dt, { W, H, R: R9, alt: 0, climbPx: 0, groundY: H - 120,
+                  vx0: 0, vx1: W,
                   vy0: 0, vy1: H, spawn: false, onHurt(){}, onPoof(){} });
 ok(w2.ents.length === 0, "docked on the pad nothing spawns (no pad-side traffic jam)");
 for (let i = 0; i < 60 * 30; i++)
-  w2.update(dt, { W, H, R: R9, alt: 0, climbPx: 0, vx0: 0, vx1: W,
+  w2.update(dt, { W, H, R: R9, alt: 0, climbPx: 0, groundY: H - 120,
+                  vx0: 0, vx1: W,
                   vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
 const nb2 = w2.ents.filter(e => e.kind === "bird").length;
 const nc2 = w2.ents.filter(e => e.kind === "cloud").length;
@@ -123,7 +127,8 @@ ok(nb2 <= 12 && nc2 <= 10, "hovering low keeps bird/cloud populations capped (" 
 const Rlow = makeRocket(W, H);
 const w3 = new World();
 for (let i = 0; i < 60 * 4; i++)
-  w3.update(dt, { W, H, R: Rlow, alt: 2, climbPx: 380, vx0: 0, vx1: W,
+  w3.update(dt, { W, H, R: Rlow, alt: 2, climbPx: 380, groundY: H,
+                  vx0: 0, vx1: W,
                   vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
 const nb3 = w3.ents.filter(e => e.kind === "bird").length;
 const nc3 = w3.ents.filter(e => e.kind === "cloud").length;
@@ -134,12 +139,86 @@ ok(nb3 >= 4 && nc3 >= 2, "the low sky streams flocks and clouds past the ship ("
    span from the sides instead — a still sky is never empty either */
 const w4 = new World();
 for (let i = 0; i < 60 * 4; i++)
-  w4.update(dt, { W, H, R: Rlow, alt: 2, climbPx: 0, vx0: 0, vx1: W,
+  w4.update(dt, { W, H, R: Rlow, alt: 2, climbPx: 0, groundY: H,
+                  vx0: 0, vx1: W,
                   vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
 const nb4 = w4.ents.filter(e => e.kind === "bird").length;
 const nc4 = w4.ents.filter(e => e.kind === "cloud").length;
 ok(nb4 >= 3 && nc4 >= 1, "hovering low still fills the sky from the sides (" +
    nb4 + " birds / " + nc4 + " clouds)");
+
+/* birds are sky-only: with the ground strip inside the view, neither hover
+   spawns nor the evade veer ever put a bird over the ground */
+const Rg = makeRocket(W, H); Rg.y = 300;
+for (const climb of [0, 300]){
+  const w5 = new World();
+  const gy5 = Rg.y + 76 + 3 * KM_PX;          // the ground line, in view
+  let worst = -Infinity;
+  for (let i = 0; i < 60 * 20; i++){
+    w5.update(dt, { W, H, R: Rg, alt: 3, climbPx: climb, groundY: gy5,
+                    vx0: 0, vx1: W,
+                    vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
+    for (const e of w5.ents) if (e.kind === "bird") worst = Math.max(worst, e.y);
+  }
+  const nb5 = w5.ents.filter(e => e.kind === "bird").length;
+  ok(worst <= gy5 - 34 && nb5 > 0, "birds stay above the ground line (climb " +
+     climb + ": worst " + Math.round(worst) + " vs horizon " + gy5 + ", " +
+     nb5 + " birds)");
+}
+
+/* a floating ship wakes the field: hunters home in, drifters cross the
+   view, zigs swoop wide — stalling in space is never safe */
+const Rf = makeRocket(W, H); Rf.y = -6000;
+const wf = new World();
+const envF = { W, H, R: Rf, alt: 150, climbPx: 0, groundY: 1e9,
+               vx0: -80, vx1: W + 80,
+               vy0: -6000 - H / 2, vy1: -6000 + H / 2,
+               spawn: true, onHurt(){}, onPoof(){} };
+const first = new Map();
+let hunterMin = Infinity, driftMax = 0, zigMax = 0;
+for (let i = 0; i < 60 * 40; i++){
+  wf.update(dt, envF);
+  for (const e of wf.ents){
+    if (e.kind !== "mon") continue;
+    if (!first.has(e)) first.set(e, e.x);
+    const dx = Math.abs(e.x - first.get(e));
+    if (e.big) continue;
+    if (e.type === "hunter")
+      hunterMin = Math.min(hunterMin, Math.hypot(e.x - Rf.x, e.y - Rf.y));
+    else if (e.type === "drift") driftMax = Math.max(driftMax, dx);
+    else zigMax = Math.max(zigMax, dx);
+  }
+}
+ok(hunterMin < 200, "hunters home in on a floating ship (closest " +
+   Math.round(hunterMin) + " px)");
+ok(driftMax > 100, "drifters cross the view while the ship floats (" +
+   Math.round(driftMax) + " px)");
+ok(zigMax > 40, "zigs swoop wide while the ship floats (" +
+   Math.round(zigMax) + " px)");
+
+/* the same field stays debris while the ship flies: no homing, no crossing */
+const Rm = makeRocket(W, H); Rm.y = -6000; Rm.vx = 300;
+const wm = new World();
+let huntVx = 0, driftSpread = 0;
+const seen = new Map();
+for (let i = 0; i < 60 * 20; i++){
+  Rm.x += Rm.vx * dt;
+  wm.update(dt, { W, H, R: Rm, alt: 150, climbPx: 0, groundY: 1e9,
+                  vx0: Rm.x - W / 2 - 80, vx1: Rm.x + W / 2 + 80,
+                  vy0: -6000 - H / 2, vy1: -6000 + H / 2,
+                  spawn: true, onHurt(){}, onPoof(){} });
+  for (const e of wm.ents){
+    if (e.kind !== "mon" || e.big) continue;
+    huntVx = Math.max(huntVx, Math.abs(e.vx));
+    if (!seen.has(e)) seen.set(e, e.x);
+    if (e.type === "drift")
+      driftSpread = Math.max(driftSpread, Math.abs(e.x - seen.get(e)));
+  }
+}
+ok(huntVx < 1, "hunters do not home while the ship flies (|vx| = " +
+   huntVx.toFixed(2) + ")");
+ok(driftSpread <= 60, "drifters stay debris while the ship flies (" +
+   Math.round(driftSpread) + " px)");
 
 /* boost lifts the ceiling: a boosted climb out-runs the plain cap */
 const Rb = makeRocket(W, H), Rn = makeRocket(W, H);

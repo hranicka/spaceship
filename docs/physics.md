@@ -23,7 +23,7 @@ There is a single continuous flight: **altitude (km) is the only world state**.
 | Stars | hidden below 45 km | fade in 45→85 km, stream with climb |
 | Birds | below 4 km — real bird altitudes (flocks thicken near the ground) | never |
 | Clouds | below 12 km — the cloud deck | never |
-| Aliens | never | from 100 km, dropping in from above |
+| Aliens | never | from 100 km, dropping in from above — debris while the ship flies, awake movers (each type its own way) when it floats still |
 
 Scale: **1 km = 60 px** (`KM_PX`); the god judges at **100 km** (`GOD_ALT`).
 The freefall terminal speed is drag-limited (~190 px/s ≈ −3.1 km/s on the

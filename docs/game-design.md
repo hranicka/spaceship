@@ -6,16 +6,19 @@ How HOOMAN-1 plays, looks and feels. For the numbers behind the feel see
 ## 1. Premise
 
 Fly a cartoon NAŠE rocket from the launch pad to deep space and survive —
-**the score weighs both the flown distance and the flown time** (score =
-km + s). Birds and clouds guard the lower sky; at 100 km a human-like
-white-bearded **god on a cloud** judges you (lightning bolts or a blessing);
-in deep space you thread a **drifting field of aliens**. Vertical motion is
-**real**: the world scroll *is* the ship's vertical speed — climbing streams
-the world down, falling streams it up, hovering freezes it — and altitude
-integrates it, so cutting the throttle on Earth drops you toward the ground
-and sinking onto it at speed is a crash landing. The mission ends when the
-hearts run out. Best time, best distance, best score and the **leaderboard**
-(top 8 named flights) are kept in `localStorage`.
+the mission is **not to collide with the monsters**, and the score weighs
+both the flown distance and the flown time (score = km + s). Birds and
+clouds guard the lower sky — **in the sky only, never over the ground**;
+at 100 km a human-like white-bearded **god on a cloud** judges you
+(lightning bolts or a blessing); in deep space you thread a **field of
+aliens** that drifts like debris while you fly and **wakes up when you
+float still**. Vertical motion is **real**: the world scroll *is* the
+ship's vertical speed — climbing streams the world down, falling streams
+it up, hovering freezes it — and altitude integrates it, so cutting the
+throttle on Earth drops you toward the ground and sinking onto it at
+speed is a crash landing. The mission ends when the hearts run out. Best
+time, best distance, best score and the **leaderboard** (top 8 named
+flights) are kept in `localStorage`.
 
 ## 2. Phases
 
@@ -52,20 +55,27 @@ lightning bolt (damage), cloud (soft obstacle, no damage). 3 hearts; hit →
 a **one-time shove impulse** (160/60 px/s away from the puff centre) plus a
 capped climb penalty (≤ 180 px/s of scroll lost) while inside — never a
 continuous pin. Birds flap faster in the ship's airflow (climb rate) and
-**veer off** when the ship closes inside ~150 px. Aliens drift in from above
-**like debris in a field**: a slow sink, a gentle bob and a whisper of
-lateral sway — static objects the ship flies around, with no pursuit, no
-weaving and no wake-chasing; `drift`/`zig`/`hunter` differ only in sway
-width, `big` is slow and horned. Spawn rate ramps with altitude, **but
-spawning pauses while the rocket is docked** — and the low sky is busy:
-birds arrive in **flocks of 2–4** and the cloud deck is steady, so the
-climb through the atmosphere is full of life; on a still day (hovering,
-nothing streaming) birds and clouds instead **cross the visible span from
-the sides** — a still sky is never empty — while the populations stay
-capped (12 birds, 10 clouds), so density stays bounded and neither a long
-hover nor a long wait ever becomes an endless crowd. The
-launch-site furniture is solid too: the **flag pole and the tower legs
-bounce the ship**, and the launch table bounces shallow side skims (a
+**veer off** when the ship closes inside ~150 px — but **birds belong to the
+sky only**: their spawns and flight are bounded above the horizon (34 px over
+the ground line), so no bird ever appears over the green or the brown. Aliens
+drift in from above **like debris in a field** while the ship flies — a slow
+sink, a gentle bob, a whisper of lateral sway — but **a floating ship wakes
+them**: with no vertical or horizontal speed (the wake fading out over
+120 px/s of ship speed) each type moves its own way and speed — `drift`
+crossers slide across the view (40–75 px/s), `zig` swoopers zigzag fast and
+wide, `hunter` homes in on the ship (up to 115 px/s), `big` stays heavy and
+slow (under half the sink, no wake) — so stalling in space is neither safe
+nor possible; the whole mission is to **not get touched**. Spawn rate ramps
+with altitude, **but spawning pauses while the rocket is docked** — and the
+low sky is busy: birds arrive in **flocks of 2–4** and the cloud deck is
+steady, so the climb through the atmosphere is full of life; on a still day
+(hovering, nothing streaming) birds and clouds instead **cross the visible
+span from the sides — the sky part of it, never the ground strip** — a still
+sky is never empty — while the populations stay capped (12 birds, 10
+clouds), so density stays bounded and neither a long hover nor a long wait
+ever becomes an endless crowd. The launch-site furniture is solid too: the
+**flag pole and the tower legs bounce the ship**, and the launch table
+bounces shallow side skims (a
 touchdown on its top remains a crash landing), with a thud and a whisper of
 shake. All entities
 enter from beyond a screen edge (view-relative, camera-aware) and leave past
