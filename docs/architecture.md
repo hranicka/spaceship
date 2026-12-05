@@ -1,0 +1,109 @@
+# Architecture
+
+Stack, layout and the rules the code lives by. For gameplay see
+[game-design.md](game-design.md), for the simulation model
+[physics.md](physics.md).
+
+## 1. Stack & build
+
+- **Phaser 3.90 (pinned) + Vite.** `npm run dev` serves on :5173,
+  `npm run build` emits `dist/`, `npm run preview` serves the build.
+- **Canvas renderer** (`Phaser.CANVAS`): software-GL WebGL ran ~33 fps on the
+  test hardware; Canvas holds 60 fps everywhere. The game is immediate-mode
+  2D vector art drawn into a few `Phaser.GameObjects.Graphics` each frame.
+- The **HUD and overlays are DOM** (`index.html` + `src/ui/hud.js`); the
+  canvas draws the world.
+- **Every sound is synthesized in-page** (Web Audio, `src/audio/sfx.js`) —
+  no external assets anywhere.
+- Phaser `Scale.RESIZE` fills the window; the loop clamps dt to ≤ 33 ms.
+
+## 2. Layout
+
+```
+index.html            DOM stage: HUD, overlays, touch pad markup
+src/
+  main.js             Phaser game boot (Canvas, scenes, debug hooks)
+  config.js           shared tuning + palette (constants, SKY, CAM, FONT…)
+  state.js            meta state: best time / distance / score (localStorage)
+  sim/
+    physics.js        rocket integration — engine-agnostic
+    world.js          star field, entity pool, spawns/culling — engine-agnostic
+  scenes/
+    TitleScene.js     splash over the pad
+    FlightScene.js    the whole flight: run state, camera, god, rendering
+    OverScene.js      game-over card
+  render/art.js       all vector drawing (sky, stars, ground, ship, entities, god)
+  audio/sfx.js        synthesized engine + event sounds
+  ui/
+    hud.js            run state -> DOM HUD bridge, overlays
+    actions.js        one action bus (start/pause/mute/help/restart)
+    controls.js       on-screen touch pad state
+sim.test.mjs          headless simulation suite (npm test)
+classic/index.html    the original single-file prototype — historical artifact,
+                      intentionally frozen, do not touch
+```
+
+## 3. Scenes & run state
+
+`FlightScene` owns everything about a run in one plain object (`this.run`):
+phase, countdown, clock, distance, altitude, hearts, shield, god state, the
+rocket `R` and the derived `groundY`. It also owns the `World` instance and
+the camera offset (`this.camOff`, fed to `cameras.main.setScroll`). Per
+frame: input merge (keyboard + touch) → `stepLaunch` (physics, streaming,
+god, collisions, altitude) → `stepCamera` (dead-zone follow) → `render`
+(all vector layers) → `updateHud` (DOM bridge).
+
+`Title` and `Over` are thin: splash card and result card; both hand off to
+`Flight` via the shared action bus.
+
+## 4. Engine-agnostic sim layer
+
+`src/sim/physics.js` and `src/sim/world.js` import **no Phaser and no DOM** —
+just `config.js`. That is what makes the flight model, density ramp, speed
+caps, retro behaviour and world streaming testable headless:
+`npm test` runs `sim.test.mjs` (density model, climb-to-100-km, caps,
+fall-is-real, retro brake/dive, lateral brake, strafe in both media).
+When touching physics, extend the suite in the same change.
+
+## 5. Sound
+
+Brown-noise engine rumble + 44–60 Hz sub (pitch follows throttle) +
+band-passed jet crackle + band-passed wind, mixed against atmospheric
+density (silence in vacuum). Events: countdown beeps, ignition (also on
+liftoff), hit, cloud poof, thunder (bolts / impacts), blessing chime,
+game-over slide.
+Mute toggle (`M`); AudioContext created on the first user gesture (key or
+pointer), and resumed if the browser suspended it. **On failure the whole
+graph suspends — total silence, loops and one-shots alike** — and the next
+gesture resumes it, so a fresh run always starts from a clean, quiet state;
+restart rebuilds the run, world and HUD from scratch.
+
+## 6. UI wiring
+
+UI actions (start / pause / mute / help / restart) flow through
+`src/ui/actions.js`, so keyboard handlers, utility buttons and overlay taps
+share one handler per scene; subscribers unsubscribe on scene shutdown.
+Touch controls (`src/ui/controls.js`) expose a plain state object merged
+with the keyboard state each frame — both schemes are always equivalent.
+`src/ui/hud.js` bridges run state to the DOM once per frame and owns the
+overlays (title card, help, game-over card with distance/score/bests).
+
+## 7. Conventions
+
+- **No extensive comments.** Brief current-state descriptions only; never
+  changelog comments — the commit message carries the history.
+- **Nothing snaps**: every visual transition eases (flame, bubble, hearts,
+  shield tag, camera dead-zone follow, title hover).
+- Docs live in `docs/` and describe **how things work now**, not how they
+  got that way. The keep-alive rules are in [AGENTS.md](../AGENTS.md).
+
+## 8. Verification
+
+- `npm test` — headless sim suite; `npm run build` — must stay green.
+- Browser checks run against the dev server with headless Chromium
+  (`playwright-core`, `--no-sandbox`). The embedded/in-app browser throttles
+  rAF burstily, so run state lives on `window` and is polled with short
+  evals. Debug hooks: `__game` (the Phaser game; `.scene.getScene("Flight")`,
+  `.canvas`), `__err` (uncaught errors), `__sfx`.
+- Check desktop (1280×800) **and** mobile portrait + landscape, plus a 60 fps
+  pass per phase (title, countdown, climb, god, space).

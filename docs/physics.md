@@ -1,0 +1,109 @@
+# Physics & camera
+
+The simulation model: one altitude state, density-driven constants, real
+vertical motion, and the platformer dead-zone camera. All constants live in
+`src/config.js` and `src/sim/physics.js` — **when a value changes, update the
+tables here in the same commit** (see [AGENTS.md](../AGENTS.md)).
+
+## 1. One altitude, everything driven by it
+
+There is a single continuous flight: **altitude (km) is the only world state**.
+`density = clamp(1 − alt/100, 0, 1)` scales every physical and visual property:
+
+| Quantity | Ground (density 1) | Space (density 0) |
+|---|---|---|
+| Gravity | 380 px/s² | 0 (weightless coast) |
+| Air drag | `exp(−2·density·dt)` | none (frictionless) |
+| Main engine | 1300 px/s² (`420 + 880·d`, fast liftoff) | 420 px/s² (heavy ship) |
+| Speed cap | 800 px/s (`420 + 380·d`) | 420 px/s |
+| Side thrusters (RCS) | 420 px/s² | 420 px/s² (works in vacuum) |
+| Retro shove | 0.6× engine, nose-aft | same ratio |
+| Hull attitude | banks into the strafe | same bank (atmosphere-independent) |
+| Sky | daylight blue | star-field black |
+| Stars | hidden below 45 km | fade in 45→85 km, stream with climb |
+| Birds | below 4 km — real bird altitudes (flocks thicken near the ground) | never |
+| Clouds | below 12 km — the cloud deck | never |
+| Aliens | never | from 100 km, dropping in from above |
+
+Scale: **1 km = 60 px** (`KM_PX`); the god judges at **100 km** (`GOD_ALT`).
+The freefall terminal speed is drag-limited (~190 px/s ≈ −3.1 km/s on the
+telemetry): at this scale real 9.8 m/s² is not representable, the
+drag-limited terminal is its analogue.
+
+## 2. Real vertical motion
+
+The **ground is derived, not stored**: `groundY = shipY + 76 + alt·60 px` —
+the gap below the ship *is* the altitude, so background, V/S and ALT always
+agree. The world scroll **is the ship's vertical speed**:
+
+```
+climb = −R.vy − cloudSlow        // px/s, + = world streams down
+alt  += climb·dt / KM_PX         // km
+V/S  = −R.vy / 60                // km/s, signed (telemetry)
+```
+
+Climbing streams the world downward and raises altitude; falling streams it
+upward and drops altitude; hovering freezes stars, birds and clouds in place
+— like reality. A cloud penalty slows the climb from inside. Sinking onto the
+ground with speed is a **crash landing** (one heart, reflown from the pad).
+
+## 3. Flight model
+
+- **Side fly**: `←→`/`AD` **strafe the ship sideways in screen space** (gas
+  cones leave the nozzle opposite the push) while the **hull banks into the
+  push** (up to ~28°, `bank = clamp(vx/420)·0.5`) and the nose follows the
+  bank, so burning while strafing curves the thrust like a racing craft. The
+  reaction control is atmosphere-independent: **space flies sideways exactly
+  like Earth**. There is no attitude control — the ship flies free in every
+  direction and the camera keeps it framed. `↑`/`W` fires the main engine
+  **along the nose**; `Shift` = 1.7× boost.
+- **Retro**: `↓`/`S` fires front nozzles: an exponential air-brake
+  (`2.2/s`) that bleeds **climb (only while climbing) and lateral drift** —
+  never overshooting or locking — plus a strong nose-aft shove (0.6× engine).
+  The shove is unopposed while the ship sinks, so retro **dives deep**: V/S
+  goes strongly negative and altitude falls with it.
+- **Earth vs space physics** come from the density table above: on Earth
+  gravity is real — cut the throttle and the ship accelerates downward
+  toward a drag-limited freefall. In vacuum it coasts on pure inertia
+  (verified: a vacuum coast preserves velocity exactly).
+- **Lateral station-keeping (atmosphere only)**: with no lateral input the
+  flight computer eases the ship back to the **home column** (world centre,
+  the pad's spot) with a faint float, so it never parks off in the distance
+  while the world streams past; thrust and strafe override it. There is
+  **no vertical assist in any phase** — falling is the player's job.
+- **Free flight, no walls anywhere**: the ship strafes and climbs on pure
+  inertia in every direction; entity spawns and culling are view-relative on
+  both axes and the sky, stars and ground are drawn relative to the camera,
+  so the view never runs out of world.
+- **Speed cap per axis**: lateral and vertical never compete for one budget
+  (a soft cap: overshoot decays at `1.6/s` toward the limit), so a climb at
+  the cap never bleeds lateral inertia and sideways motion coasts exactly
+  like everything else in vacuum.
+
+## 4. Camera — platformer dead zone
+
+`stepCamera` in `FlightScene` keeps the ship framed the way platformers keep
+the player: a **dead zone** around the screen centre
+(`CAM` in `config.js`: x 30–70 %, y 30–66 % of the viewport).
+
+- **Inside the zone** the camera holds still — small movements never pan the
+  view, the ship roams freely within it.
+- **Outside the zone** the camera glides after the ship toward the position
+  that re-frames it at the zone edge: an exponential ease
+  (`1 − e^(−k·dt)`, k = 5/s lateral, k = max(4.5, 3600/H)/s vertical — the
+  viewport scaling keeps the steady-state lag `|v|/k` of a sustained climb or
+  dive on screen at any size). Approaching a corner is just both axes easing
+  at once: **no wall, no snap**, and the flight itself is never touched —
+  the ship's world position and velocity integrate undisturbed.
+- A small **velocity lead** (≤ 30 px) shifts the lateral zone so the view
+  looks where the ship is heading.
+- **Docked on the pad the camera holds** (scroll untouched), so the launch
+  framing matches the title screen; the countdown never re-frames.
+- A **crash landing cuts the camera** back to the pad framing (world origin)
+  under the flash/shake/boom — the pad is thousands of px up after a long
+  climb, and the cut is hidden by the effects.
+
+The background follows the camera: sky bands and stars are drawn screen-fixed
+(offset by scroll), the ground is a world object whose fade keys off its
+screen position, and entity spawns/culling use the view span
+(`vx0/vx1`, `vy0/vy1`).

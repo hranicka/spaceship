@@ -1,0 +1,148 @@
+# Game design
+
+How HOOMAN-1 plays, looks and feels. For the numbers behind the feel see
+[physics.md](physics.md); for the code layout see [architecture.md](architecture.md).
+
+## 1. Premise
+
+Fly a cartoon NASA rocket from the pad to deep space and survive —
+**the score weighs both the flown distance and the flown time** (score =
+km + s). Birds and clouds guard the lower sky; at 100 km a human-like
+white-bearded **god on a cloud** judges you (lightning bolts or a blessing);
+in deep space you thread a **drifting field of aliens**. Vertical motion is
+**real**: the world scroll *is* the ship's vertical speed — climbing streams
+the world down, falling streams it up, hovering freezes it — and altitude
+integrates it, so cutting the throttle on Earth drops you toward the ground
+and sinking onto it at speed is a crash landing. The mission ends when the
+hearts run out. Best time, best distance and best score are kept in
+`localStorage`.
+
+## 2. Phases
+
+Only three: `title`, `launch`, `over`. The god is an **event inside `launch`**,
+never a separate phase — the flight never freezes.
+
+| Phase | What happens |
+|---|---|
+| `title` | splash card over the pad scene; `Space` starts the flight with a **real 5-second T-minus countdown** (animated digits + progress bar); liftoff is impossible until T-0 |
+| `launch` | the whole flight: climb, dodge birds/clouds/aliens, cross the atmosphere into space, meet the god, keep climbing into deep space. HUD phase chip shows the live altitude (`ASCENT — 42 KM`, `DEEP SPACE — SURVIVE!`) |
+| `over` | GAME OVER / NEW BEST card with flown distance, score (km + s) and the bests; `Space`/`R` restarts |
+
+### Liftoff and crash rules
+
+Liftoff rules on the pad: pad friction and hold-down clamps lock the ship in
+place during the countdown and keep it **vertical** afterwards — a docked
+rocket cannot slide or lean, and it only releases straight up once thrust
+beats gravity (in flight the hull only banks into the strafe). After release
+the pad is gone — but the sky is not forgiving: sink onto the ground with
+speed and it is a **crash landing** (one heart, the ship is reflown from the
+pad; a shield bounces it off instead, and the camera cuts back to the pad
+framing under the flash). The only other way out is the last heart.
+
+## 3. Entities & collisions
+
+Circle collisions on squared distances: bird (damage), alien (damage),
+lightning bolt (damage), cloud (soft obstacle, no damage). 3 hearts; hit →
+2 s invulnerability pulse + shake; shield absorbs one hit. Cloud contact gives
+a **one-time shove impulse** (160/60 px/s away from the puff centre) plus a
+capped climb penalty (≤ 180 px/s of scroll lost) while inside — never a
+continuous pin. Birds flap faster in the ship's airflow (climb rate) and
+**veer off** when the ship closes inside ~150 px. Aliens drift in from above
+**like debris in a field**: a slow sink, a gentle bob and a whisper of
+lateral sway — static objects the ship flies around, with no pursuit, no
+weaving and no wake-chasing; `drift`/`zig`/`hunter` differ only in sway
+width, `big` is slow and horned. Spawn rate ramps with altitude. All entities
+enter from beyond a screen edge (view-relative, camera-aware) and leave past
+the opposite one — nothing pops in or out mid-screen. Particles are Phaser
+emitters: strafe/retro gas cones, cloud poofs and explosion debris (with
+gravity).
+
+## 4. The god (event at 100 km, once per run)
+
+Human-like old man: face with eyes, nose, mustache and beard, halo, cloud
+throne, lightning bolt in a raised hand. He **descends to 16 % of the view**
+and stays there for ~5 s while the flight continues around him:
+
+- **Divine ceiling** a throne-width (`god.y + 300`) below him: above it the
+  climb bleeds off (exponential damping) and the ship eases back — a **soft
+  press, never a slam** — so the ship always keeps a clear distance under
+  the throne instead of hovering at the god; the flight stays under your
+  control either way.
+- Speech bubble under the cloud throne (ink border + upward tail), lines
+  cycling every 1.5 s ("MORTAL CHILD…", "THIS SKY IS MINE.", "BEHOLD:",
+  "DODGE MY BOLTS!" / "BE BLESSED, SMALL ONE.").
+- **The storm always comes**: three shots at 2.2 / 3.0 / 3.8 s, each with a
+  0.7 s warning column, then falling at 800 px/s, aimed with lead on the
+  ship; **half the visits also carry a blessing** — an 8 s shield with a
+  white camera flash.
+- At 5.2 s he **departs upward and fades** while the flight simply continues;
+  the mission clock never stops for him.
+
+## 5. Controls
+
+| Key | Action |
+|---|---|
+| `←` `→` / `A` `D` | strafe sideways (hull banks into it) |
+| `↑` / `W` | main engine (nose direction) |
+| `↓` / `S` | retro (brakes climb/drift, dives aft) |
+| `Shift` | boost |
+| `Space` | start / restart |
+| `P` | pause (launch phase) |
+| `M` | mute |
+| `H` | help card |
+| `R` | restart |
+
+Touch devices fly the same model through an on-screen pad (`src/ui/controls.js`):
+round buttons in the bottom corners — `◀` `▶` strafe,
+`▲` main engine, `▼` retro, `BST` boost. The pad appears when the device
+reports a coarse pointer or the first touch arrives; multi-touch works
+(thrust + strafe together) and a held button releases on pointer cancel or
+capture loss. Tapping the title or game-over card starts / restarts a run,
+and four utility buttons (pause, sound, help, restart) sit under the hearts
+for mouse and touch users. Keyboard and touch states merge into one input
+each frame, so both schemes are always equivalent.
+
+## 6. HUD
+
+DOM layer over the canvas: mission chip + phase label with **live altitude**
+(top-left), big **mission clock** `T+12.3s` with best time (top-center), three
+hearts + shield tag (top-right), controls hint bar (bottom), help card
+(bottom-right) — all on one consistent scale with a shared gutter and 4px ink
+borders. The **telemetry panel** (top-left, under the chip) reads ALT (km),
+SPD, V/S and HS in km/s on the game scale (1 km = 60 px). V/S is the ship's
+**signed vertical speed** (climb positive, freefall negative) and HS the
+signed lateral speed — both with signed center-origin bars; values never
+print `-0.0`.
+"press SPACE to launch" is a high-contrast chip under the title card (on
+touch devices it reads "tap anywhere to launch"). The clock only runs after
+liftoff.
+
+The HUD rescales at ≤900 px: compact chips, the phase chip moves under the
+clock so long status lines never collide with it, the keyboard hint bar is
+replaced by the touch pad, and at ≤420 px the mission chip yields space to
+the clock. Short landscape screens drop the telemetry panel. `touch-action:
+none`, `100dvh` and safe-area insets keep the stage inside mobile browser
+chrome without pinch/scroll gestures fighting the controls.
+
+## 7. Visual style
+
+Simpsons-like: thick dark ink outlines (`#2b1d0e`), flat saturated fills,
+one simple comic typeface (`--comic` in `index.html`, `FONT` in `config.js`)
+shared by the DOM HUD, the canvas text and the overlays, puffy clouds,
+chunky shapes. Sky gradient stops by altitude
+(`SKY` in `config.js`), drawn as stacked colour bands so Canvas and WebGL
+render it identically, stars fade in over 45→85 km, and the ground with its
+pad **fades out** over the last stretch as it recedes. Rocket: white body, red
+nose & fins, porthole, and the **authentic NASA "meatball" insignia**
+(`drawMeatball`): blue sphere (a planet), white stars (space), red chevron
+wing (aeronautics, tip past the rim), white orbital ellipse (space travel),
+white NASA lettering — sphere-centered per NASA brand guidelines. Graphics
+layers are depth-ordered (sky < entities < ship < particles < countdown/bubble
+text); the puff texture is generated at runtime.
+
+Hit feedback is a **soft sine pulse** on ship alpha plus camera shake —
+never a square-wave strobe. Shield break, blessing and wrecks use the
+camera flash. Nothing snaps: flame length eases with throttle, the god's
+speech bubble pops on each new line, lost hearts bump and the shield tag pops
+in as CSS events, the camera's dead-zone follow eases, and the title rocket
+idles with a breathing hover.
