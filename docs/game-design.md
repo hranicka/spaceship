@@ -212,7 +212,8 @@ red **ogive nose cone** rising from a full-width joint to **one sharp tip**,
 red fins, porthole, and the **meatball insignia lettered NAŠE**
 (`drawMeatball`): blue sphere (a planet), white stars (space), red chevron
 wing (aeronautics, tip past the rim), white orbital ellipse (space travel)
-and white NAŠE lettering — the same meatball style, lettering swapped. Graphics
+and white NAŠE lettering. The mission chip carries the same meatball as
+inline SVG, lettered the same way. Graphics
 layers are depth-ordered (sky < entities < ship < particles < countdown/bubble
 text); the puff texture is generated at runtime.
 
