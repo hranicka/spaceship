@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NASA — HOOMAN-1: Survive &amp; Fly (Simpsons Style)</title>
+<style>
+  :root{ --ink:#2b1d0e; --yellow:#ffd23f; --red:#e63329; }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000;
+    font-family:"Comic Sans MS","Chalkboard SE","Segoe Print",cursive,sans-serif;}
+  #stage{position:relative;width:100vw;height:100vh;overflow:hidden;}
+  canvas{position:absolute;inset:0;display:block;}
+
+  /* ---------- HUD: consistent 16px gutter, 4px ink borders, one scale ---------- */
+  #hud{position:absolute;inset:0;pointer-events:none;z-index:10;user-select:none;
+    --gutter:18px;}
+  #mission{position:absolute;top:var(--gutter);left:var(--gutter);background:var(--yellow);
+    border:4px solid var(--ink);border-radius:12px;padding:8px 18px;
+    font-weight:bold;font-size:20px;box-shadow:4px 4px 0 rgba(43,29,14,.4);}
+  #phase{position:absolute;top:calc(var(--gutter) + 58px);left:var(--gutter);
+    background:#fff;border:4px solid var(--ink);border-radius:12px;padding:6px 14px;
+    font-weight:bold;font-size:16px;}
+  #timeBox{position:absolute;top:var(--gutter);left:50%;transform:translateX(-50%);
+    text-align:center;background:rgba(0,0,0,.35);border:4px solid var(--ink);
+    border-radius:16px;padding:6px 26px;}
+  #time{font-size:52px;line-height:1.1;font-weight:bold;color:#fff;
+    text-shadow:3px 3px 0 var(--ink);letter-spacing:1px;
+    font-family:"Courier New",monospace;}
+  #best{font-size:17px;color:#ffe9a8;text-shadow:2px 2px 0 var(--ink);
+    font-family:"Courier New",monospace;}
+  #hearts{position:absolute;top:var(--gutter);right:var(--gutter);font-size:40px;
+    letter-spacing:6px;text-shadow:3px 3px 0 var(--ink);line-height:1;}
+  #hearts .h{color:#ff4747;} #hearts .h.off{color:#555;}
+  #shieldTag{position:absolute;top:calc(var(--gutter) + 62px);right:var(--gutter);
+    background:#7ec8ff;border:4px solid var(--ink);border-radius:12px;
+    padding:5px 14px;font-weight:bold;font-size:17px;display:none;}
+  #hint{position:absolute;bottom:var(--gutter);left:50%;transform:translateX(-50%);
+    background:rgba(0,0,0,.6);color:#fff;border-radius:12px;padding:8px 18px;
+    font-size:15px;white-space:nowrap;}
+  #hint kbd{background:var(--ink);color:var(--yellow);border-radius:5px;
+    padding:0 6px;font-family:"Courier New",monospace;}
+
+  /* ---------- overlays ---------- */
+  .overlay{position:absolute;inset:0;z-index:20;display:none;align-items:center;
+    justify-content:center;flex-direction:column;background:rgba(5,6,15,.6);}
+  .overlay.show{display:flex;animation:fadeIn .5s ease-out;}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .card{background:var(--yellow);border:8px solid var(--ink);border-radius:24px;
+    padding:26px 50px;text-align:center;color:var(--ink);transform:rotate(-3deg);
+    box-shadow:8px 8px 0 rgba(0,0,0,.5);animation:pop .7s cubic-bezier(.2,2.2,.4,1);}
+  @keyframes pop{from{transform:rotate(-3deg) scale(0)}to{transform:rotate(-3deg) scale(1)}}
+  .card h1{font-size:46px;margin-bottom:6px;}
+  .card p{font-size:19px;margin:4px 0;}
+  .overlay .hint{margin-top:22px;color:#fff;font-size:22px;font-weight:bold;
+    background:rgba(0,0,0,.55);border:4px solid var(--ink);border-radius:14px;
+    padding:10px 26px;text-shadow:2px 2px 0 var(--ink);
+    animation:blink 1.2s step-end infinite;}
+  @keyframes blink{50%{opacity:.45}}
+  #help{position:absolute;bottom:52px;right:14px;z-index:15;max-width:250px;
+    background:rgba(255,255,255,.94);border:5px solid var(--ink);border-radius:14px;
+    padding:10px 14px;font-size:13px;line-height:1.6;box-shadow:4px 4px 0 rgba(0,0,0,.35);}
+  #help kbd{background:var(--ink);color:var(--yellow);border-radius:5px;padding:0 6px;
+    font-family:"Courier New",monospace;font-size:12px;}
+  #help.hidden{display:none;}
+</style>
+</head><body>
+<div id="stage">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="mission">NASA &middot; HOOMAN&#8209;1</div>
+    <div id="phase">SYSTEMS HOLD</div>
+    <div id="timeBox"><div id="time">T+0.0</div><div id="best">BEST T+0.0</div></div>
+    <div id="hearts"><span class="h">&#9829;</span><span class="h">&#9829;</span><span class="h">&#9829;</span></div>
+    <div id="shieldTag">&#128737; SHIELD</div>
+    <div id="hint"><kbd>&#8592;</kbd><kbd>&#8594;</kbd> rotate + auto side thrusters &nbsp;
+      <kbd>&#8593;</kbd>/<kbd>W</kbd> thrust &nbsp; <kbd>&#8595;</kbd>/<kbd>S</kbd> retro &nbsp;
+      <kbd>Shift</kbd> boost &nbsp;
+      <kbd>P</kbd> pause &nbsp; <kbd>M</kbd> sound &nbsp; <kbd>H</kbd> help &nbsp; <kbd>R</kbd> restart</div>
+  </div>
+
+  <div id="help">
+    <b>How to fly</b><br>
+    <kbd>&#8592;</kbd><kbd>&#8594;</kbd> rotate &amp; fire side thrusters<br>
+    <kbd>&#8593;</kbd>/<kbd>W</kbd> main engine (nose direction)<br>
+    <kbd>&#8595;</kbd>/<kbd>S</kbd> retro rockets (brake)<br>
+    <kbd>Shift</kbd> boost<br>
+    <kbd>Space</kbd> start / restart<br>
+    Earth has gravity &amp; air drag —<br>
+    space has neither. Survive for time!
+  </div>
+
+  <div id="start" class="overlay show">
+    <div class="card">
+      <h1>HOOMAN&#8209;1</h1>
+      <p>launch &middot; survive &middot; race for time</p>
+      <p style="font-size:15px">rotate &amp; thrust &middot; birds below &middot; a god above &middot; monsters in space</p>
+    </div>
+    <div class="hint">press SPACE to launch</div>
+  </div>
+
+  <div id="over" class="overlay">
+    <div class="card">
+      <h1 id="overTitle">GAME OVER</h1>
+      <p id="overKm">you flew for T+0.0s</p>
+      <p id="overBest">best: T+0.0s</p>
+    </div>
+    <div class="hint">press SPACE or R to fly again</div>
+  </div>
+</div>
+<script>
+"use strict";
+/* HOOMAN-1 — cartoon space game. Canvas-rendered, Simpsons-ish ink style.
+   Phases: title -> launch (birds/clouds) -> god (100 km) -> space (monsters).
+   Goal: survive and fly the most kilometers. All sound synthesized in-page. */
+(() => {
+const cv = document.getElementById("game");
+const ctx = cv.getContext("2d");
+const $ = id => document.getElementById(id);
+const phaseEl = $("phase"), timeEl = $("time"), bestEl = $("best");
+const heartsEl = $("hearts"), shieldEl = $("shieldTag");
+const startEl = $("start"), overEl = $("over"), helpEl = $("help");
+const overKmEl = $("overKm"), overBestEl = $("overBest"), overTitleEl = $("overTitle");
+
+const INK = "#2b1d0e", YELLOW = "#ffd23f", RED = "#e63329";
+let W = 0, H = 0, DPR = 1, booted = false;
+function resize(){
+  const oldH = H;
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (booted) { G.groundY += H - oldH; skyCache.key = ""; }
+}
+resize(); addEventListener("resize", resize);
+
+/* ---------------- input ---------------- */
+const keys = new Set();
+function keyId(e){
+  if (e.code) return e.code;
+  const k = e.key;
+  if (k === " " || k === "Spacebar") return "Space";
+  if (/^[a-z]$/i.test(k)) return "Key" + k.toUpperCase();
+  if (/^[0-9]$/.test(k)) return "Digit" + k;
+  return k;
+}
+const held = c => keys.has(c);
+addEventListener("keydown", e => {
+  const c = keyId(e);
+  if (["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(c)) e.preventDefault();
+  SFX.ensure();
+  if (!e.repeat){
+    if (c === "Space"){
+      if (G.phase === "title" || G.phase === "over") startGame();
+    }
+    if (c === "KeyP" && (G.phase === "launch" || G.phase === "god"))
+      G.paused = !G.paused;
+    if (c === "KeyM") SFX.toggleMute();
+    if (c === "KeyH") helpEl.classList.toggle("hidden");
+    if (c === "KeyR") startGame();
+  }
+  keys.add(c);
+});
+addEventListener("keyup", e => {
+  keys.delete(keyId(e));
+});
+addEventListener("blur", () => { keys.clear(); });
+
+/* ---------------- synthesized sound ---------------- */
+const SFX = (() => {
+  let ctxA = null, master, rumbleG, rumbleF, subG, windG, noiseBuf, brownBuf, muted = false;
+  function makeNoise(brown){
+    const len = ctxA.sampleRate * 2, b = ctxA.createBuffer(1, len, ctxA.sampleRate);
+    const d = b.getChannelData(0); let last = 0;
+    for (let i = 0; i < len; i++){
+      const w = Math.random() * 2 - 1;
+      if (brown){ last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
+    }
+    return b;
+  }
+  function ensure(){
+    if (ctxA){ if (ctxA.state === "suspended") ctxA.resume(); return true; }
+    try { ctxA = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch (e){ return false; }
+    master = ctxA.createGain(); master.gain.value = muted ? 0 : 0.5;
+    master.connect(ctxA.destination);
+    noiseBuf = makeNoise(false); brownBuf = makeNoise(true);
+    const rs = ctxA.createBufferSource(); rs.buffer = brownBuf; rs.loop = true;
+    rumbleF = ctxA.createBiquadFilter(); rumbleF.type = "lowpass"; rumbleF.frequency.value = 200;
+    rumbleG = ctxA.createGain(); rumbleG.gain.value = 0;
+    rs.connect(rumbleF); rumbleF.connect(rumbleG); rumbleG.connect(master); rs.start();
+    const sub = ctxA.createOscillator(); sub.type = "sine"; sub.frequency.value = 44;
+    subG = ctxA.createGain(); subG.gain.value = 0;
+    sub.connect(subG); subG.connect(master); sub.start();
+    const ws = ctxA.createBufferSource(); ws.buffer = noiseBuf; ws.loop = true;
+    const wf = ctxA.createBiquadFilter(); wf.type = "bandpass"; wf.frequency.value = 600; wf.Q.value = 0.8;
+    windG = ctxA.createGain(); windG.gain.value = 0;
+    ws.connect(wf); wf.connect(windG); windG.connect(master); ws.start();
+    return true;
+  }
+  function blip(freq, dur, type, vol){
+    if (!ctxA) return;
+    const o = ctxA.createOscillator(), g = ctxA.createGain();
+    o.type = type; o.frequency.value = freq; o.connect(g); g.connect(master);
+    const t = ctxA.currentTime;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function burst(vol, dur, hp){
+    if (!ctxA) return;
+    const s = ctxA.createBufferSource(); s.buffer = noiseBuf;
+    const f = ctxA.createBiquadFilter(); f.type = "highpass"; f.frequency.value = hp;
+    const g = ctxA.createGain(); s.connect(f); f.connect(g); g.connect(master);
+    const t = ctxA.currentTime;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.start(t); s.stop(t + dur);
+  }
+  return {
+    ensure,
+    toggleMute(){ muted = !muted;
+      if (ctxA) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctxA.currentTime, 0.05);
+      return muted; },
+    beep(hi){ blip(hi ? 990 : 660, 0.07, "square", 0.18); },
+    ignition(){ burst(0.5, 0.6, 250); blip(65, 0.7, "sine", 0.5); },
+    hit(){ burst(0.45, 0.3, 500); blip(110, 0.3, "sawtooth", 0.4); },
+    poof(){ burst(0.25, 0.25, 900); },
+    thunder(){ burst(0.6, 0.7, 120); blip(55, 0.6, "sawtooth", 0.45); },
+    bless(){ blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16); },
+    over(){ blip(220, 0.4, "sawtooth", 0.3); blip(160, 0.6, "sawtooth", 0.3); },
+    /* engine + wind mix scaled by atmosphere density */
+    update(thrust, altKm, vel, airborne){
+      if (!ctxA) return;
+      const den = Math.exp(-altKm * 1000 / 8500), denR = Math.max(0.10, den);
+      const t = ctxA.currentTime;
+      rumbleG.gain.setTargetAtTime(thrust * (0.25 + 0.75 * denR) * 0.5, t, 0.1);
+      rumbleF.frequency.setTargetAtTime(140 + 700 * denR + 250 * thrust, t, 0.1);
+      subG.gain.setTargetAtTime(thrust * denR * 0.35, t, 0.1);
+      windG.gain.setTargetAtTime(Math.min(0.35, vel / 4000) * den * (airborne ? 1 : 0), t, 0.15);
+    },
+  };
+})();
+
+/* ---------------- game state ---------------- */
+const KM_PX = 60;              // pixels per km in launch phase
+const G = {};
+let BEST = 0;
+try { BEST = +localStorage.getItem("hooman-besttime") || 0; } catch (e){}
+
+function resetGame(){
+  Object.assign(G, {
+    phase: "title",            // title | launch | god | over
+    paused: false,
+    t: 0, countdown: 5,
+    time: 0, alt: 0,           // time: score (s flown); alt: altitude km
+    hearts: 3, shield: 0, invuln: 0,
+    climb: 420,                // px/s upward in launch
+    cloudSlow: 0,              // decaying climb penalty from cloud shoves
+    speedKms: 3,               // space phase km/s
+    shake: 0, impactT: 0,
+    godSpent: false,
+    parts: [],                 // fire/explosion particles
+    groundY: H - 120,
+    rocket: { x: W / 2, y: H - 196, vx: 0, vy: 0, ang: 0, rv: 0 },
+    onPad: true, lifted: false,
+    ents: [],                  // birds, clouds, monsters, bolts
+    god: null,
+    spawnBird: 1.2, spawnCloud: 2.0, spawnMon: 1.6,
+    godStep: 0, godTimer: 0, godPlan: null,
+    flash: 0,
+  });
+  if (!G.stars || !G.stars.length){
+    G.stars = [];
+    for (let i = 0; i < 140; i++)
+      G.stars.push({ x: Math.random(), y: Math.random(), z: 0.3 + Math.random() * 0.7,
+                     tw: Math.random() < 0.4, s: 1 + Math.random() * 2.4 });
+  }
+}
+resetGame();
+booted = true;
+window.__G = G; // debug hooks
+window.__hurt = () => hurt("debug");
+
+/* ---------------- simulation ---------------- */
+const rnd = (a, b) => a + Math.random() * (b - a);
+const dist2 = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return dx*dx + dy*dy; };
+
+function hurt(why){
+  if (G.invuln > 0 || G.phase === "over") return;
+  if (G.shield > 0){
+    G.shield = 0; G.invuln = 1.2; SFX.bless();
+    G.flash = 0.35;
+    return;
+  }
+  G.hearts--; G.invuln = 2; G.shake = 1;
+  SFX.hit();
+  if (G.hearts <= 0) gameOver();
+}
+function gameOver(msg){
+  G.phase = "over";
+  SFX.over();
+  const secs = G.time;
+  const newBest = secs > BEST;
+  if (newBest){ BEST = secs; try { localStorage.setItem("hooman-besttime", BEST); } catch (e){} }
+  overTitleEl.textContent = msg || (newBest ? "NEW BEST!" : "GAME OVER");
+  overKmEl.textContent = "you flew for " + fmtTime(secs);
+  overBestEl.textContent = "best: " + fmtTime(BEST);
+  overEl.classList.add("show");
+}
+function startGame(){
+  resetGame();
+  G.phase = "launch";
+  startEl.classList.remove("show");
+  overEl.classList.remove("show");
+  SFX.ignition();
+}
+
+function fmtTime(s){ return "T+" + s.toFixed(1) + "s"; }
+
+/* particles: fire trails + explosion debris */
+function addPart(x, y, vx, vy, size, col, g){
+  if (G.parts.length > 220) return;
+  G.parts.push({ x, y, vx, vy, size, col, g: g || 0, life: 0, max: rnd(0.4, 1.1) });
+}
+function updateParts(dt){
+  for (let i = G.parts.length - 1; i >= 0; i--){
+    const p = G.parts[i];
+    p.life += dt;
+    if (p.life >= p.max){ G.parts.splice(i, 1); continue; }
+    p.vy += p.g * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+  }
+}
+function drawParts(){
+  for (const p of G.parts){
+    ctx.globalAlpha = Math.max(0, 1 - p.life / p.max);
+    circle(p.x, p.y, p.size * (1 + p.life), p.col, 0);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* entity spawners */
+function spawnBird(){
+  const fromLeft = Math.random() < 0.5;
+  G.ents.push({ kind: "bird", x: fromLeft ? -40 : W + 40, y: rnd(-60, H * 0.5),
+    vx: (fromLeft ? 1 : -1) * rnd(120, 220), vy: 0, r: 15, flap: Math.random() * 6 });
+}
+function spawnCloud(){
+  G.ents.push({ kind: "cloud", x: rnd(-80, W), y: -120, vx: rnd(-25, 25),
+    vy: 0, r: rnd(38, 60), puffs: makePuffs() });
+}
+function makePuffs(){
+  const n = 3 + (Math.random() * 3 | 0), p = [];
+  for (let i = 0; i < n; i++)
+    p.push({ dx: rnd(-40, 40), dy: rnd(-16, 16), r: rnd(20, 34) });
+  return p;
+}
+function spawnMonster(){
+  const big = Math.random() < 0.18;
+  const type = ["drift", "hunter", "zig"][Math.random() * 3 | 0];
+  /* aliens drop in from above (the ship climbs) and close faster
+     the faster the ship flies */
+  G.ents.push({ kind: "mon", type, big,
+    x: rnd(W * 0.32, W * 0.68), y: -60,
+    vx: 0, vy: rnd(40, 120) + G.speedKms * 4 * (big ? 0.5 : 1),
+    r: big ? 40 : 24,
+    ph: Math.random() * 6.28, hue: [280, 120, 20, 340][Math.random() * 4 | 0] });
+}
+function spawnBolt(x){
+  G.ents.push({ kind: "bolt", x, y: -40, vy: 900, r: 12, warn: 0.6,
+                seed: Math.random() * 10 });
+  SFX.thunder();
+}
+
+/* per-phase update */
+function update(dt){
+  G.t += dt;
+  G.shake = Math.max(0, G.shake - dt * 2.2);
+  G.flash = Math.max(0, G.flash - dt * 2);
+  G.invuln = Math.max(0, G.invuln - dt);
+  G.shield = Math.max(0, G.shield - dt);
+
+  const R = G.rocket;
+  /* the score is flown time: starts at liftoff, not on the pad */
+  if (!G.onPad && G.countdown <= 0) G.time += dt;
+  /* orientational flight: rotate, then burn along the nose.
+     Side thrusters fire automatically while rotating. */
+  /* altitude drives everything: density 1 at the ground (gravity, air drag,
+     strong engines), 0 in space (weightless, frictionless, weak thrusters) */
+  const density = Math.max(0, Math.min(1, 1 - G.alt / 100));
+  const ACC = 300 + 850 * density, RCS = 110 + 130 * density,
+        RETRO = 150 + 170 * density, MAXV = 300 + 320 * density,
+        G_PX = 380 * density, ROT = 6 + 9 * density;
+  let rot = 0;
+  if (held("ArrowLeft")) rot -= 1;
+  if (held("ArrowRight")) rot += 1;
+  R.rv = (R.rv + rot * ROT * dt) * Math.exp(-3.5 * dt);
+  R.ang += R.rv * dt;
+  const nx = Math.sin(R.ang), ny = -Math.cos(R.ang);   // nose direction
+  const rx = Math.cos(R.ang), ry = Math.sin(R.ang);    // starboard direction
+  let ax = 0, ay = 0;
+  const upKey = held("ArrowUp") || held("KeyW");
+  const boost = held("ShiftLeft") || held("ShiftRight");
+  if (upKey){
+    const b = boost ? 1.7 : 1;
+    ax += nx * ACC * b; ay += ny * ACC * b;
+  }
+  if (held("ArrowDown") || held("KeyS")){       // retro: brake vs velocity
+    const v = Math.hypot(R.vx, R.vy);
+    if (v > 1){ ax -= R.vx / v * RETRO; ay -= R.vy / v * RETRO; }
+  }
+  if (rot < 0){ ax -= rx * RCS; ay -= ry * RCS; rcsPuff(R, rx, ry, 1); }
+  if (rot > 0){ ax += rx * RCS; ay += ry * RCS; rcsPuff(R, rx, ry, -1); }
+  ay += G_PX;                                // gravity fades out with altitude
+  /* air drag while dense; pure vacuum above */
+  const drag = Math.exp(-2.0 * density * dt);
+  R.vx = (R.vx + ax * dt) * drag;
+  R.vy = (R.vy + ay * dt) * drag;
+  const sp = Math.hypot(R.vx, R.vy);
+  /* ease down to the cap instead of snapping (entering space keeps momentum) */
+  if (sp > MAXV){ const k = Math.max(MAXV / sp, 1 - 1.6 * dt); R.vx *= k; R.vy *= k; }
+  /* the ground is drawn at its true distance below the ship */
+  G.groundY = (G.onPad ? H - 196 : R.y) + 76 + G.alt * KM_PX;
+  if (G.onPad){
+    /* pad friction: the ship cannot slide or fly while docked */
+    R.vx = 0;
+    R.x = Math.max(50, Math.min(W - 50, R.x));
+    R.y = G.groundY - 76; R.vy = 0;
+  } else if (G.phase === "launch"){
+    /* real Earth flight inside the central box: climb while burning, sink
+       back when you cut the throttle, land (or wreck) when the ground
+       reaches the ship */
+    R.x += R.vx * dt;
+    R.y += R.vy * dt;
+    /* the box only takes over once the ship has cleared the pad, so
+       liftoff doesn't pop */
+    if (!G.lifted && R.y < G.groundY - 140) G.lifted = true;
+    if (G.lifted) holdInBox(R, dt, H * 0.22, H * 0.78);
+    if (!G.onPad && R.y >= G.groundY - 76.5){
+      if (G.lifted) missionFail();          // cleared the pad: grounding fails
+      else { R.vy = 0; G.onPad = true; }    // hop back down: soft re-dock
+    }
+  } else if (G.phase === "god"){
+    /* stopped for the speech: the ship holds station, world stands still */
+    R.vx = 0; R.vy = 0; R.rv = 0;
+  }
+
+  if (G.phase === "launch"){
+    if (G.countdown > 0){
+      /* real 5-second launch sequence; liftoff only at T-0 */
+      const prev = Math.ceil(G.countdown);
+      G.countdown -= dt;
+      const c = Math.ceil(G.countdown);
+      if (c !== prev) SFX.beep(c <= 3);
+      SFX.update(0.6, 0, 0, false);
+      return;
+    }
+    /* wrecked on the pad? smoking crater, then a fresh countdown */
+    if (G.impactT > 0){
+      G.impactT -= dt;
+      if (G.impactT <= 0) relaunch();
+      return;
+    }
+    /* liftoff only when the nose is near-up and thrust beats gravity;
+       trying to launch on your side or nose-down wrecks the ship */
+    if (G.onPad){
+      if (upKey && Math.cos(R.ang) < 0.8){
+        wreck();
+      } else {
+        const lift = upKey ? ACC * (boost ? 1.7 : 1) * Math.cos(R.ang) : 0;
+        if (lift > G_PX * 1.02){ G.onPad = false; }
+        else { R.vy = 0; R.y = G.groundY - 76; }
+      }
+    }
+    /* cloud drag accumulates and decays; it actually slows the climb */
+    G.cloudSlow = Math.max(0, G.cloudSlow - G.cloudSlow * 1.5 * dt);
+    /* signed scroll: climbing streams the world down, falling reverts it —
+       the screen travels back up toward the pad */
+    const climbPx = R.vy < 0 ? -R.vy - G.cloudSlow : -R.vy;
+    G.climb = climbPx;
+    G.alt = Math.max(0, G.alt + climbPx * dt / KM_PX);
+    /* stars follow the scroll in both directions */
+    for (const s of G.stars){
+      s.y += climbPx * s.z * 0.12 / H * dt;
+      if (s.y > 1){ s.y -= 1; s.x = Math.random(); }
+      if (s.y < 0){ s.y += 1; s.x = Math.random(); }
+    }
+    /* the box takes over once the ship is really airborne */
+    if (G.alt > 0.4) G.lifted = true;
+    if (G.lifted) holdInBox(R, dt, H * 0.22, H * 0.78);
+    if (G.lifted && G.alt <= 0){
+      missionFail();                     // once lifted, grounding ends it
+      return;
+    }
+    /* the god departs and fades while the climb continues */
+    if (G.god){
+      G.god.y -= 240 * dt; G.god.alpha -= dt * 0.7;
+      if (G.god.alpha <= 0) G.god = null;
+    }
+    G.ents = G.ents.filter(e => e.kind !== "cloud" || G.alt < 45);
+    G.speedKms = Math.min(30, 3 + Math.max(0, G.alt - 100) * 0.2);
+    /* entities stream with the camera */
+    for (const e of G.ents){
+      e.y += climbPx * dt;
+      e.x += (e.vx || 0) * dt;
+      e.ph += dt * 3;
+      if (e.kind === "bird") e.flap += dt * 10;
+      else if (e.kind === "mon"){
+        e.y += (e.vy || 0) * dt;
+        if (e.type === "drift") e.x += Math.sin(e.ph) * (70 + G.speedKms * 3) * dt;
+        else if (e.type === "zig") e.x += (Math.sin(e.ph * 2) > 0 ? 1 : -1) * (130 + G.speedKms * 2) * dt;
+        else e.vx = Math.max(-220, Math.min(220,
+              e.vx + Math.sign(R.x - e.x) * 160 * dt));   // hunter steers at you
+        if (dist2(e, R) < (e.r + 20) ** 2) hurt("mon");
+      }
+      else if (e.kind === "cloud"){
+        if (dist2(e, R) < (e.r + 24) ** 2){
+          /* soft obstacle: shove + slow climb, no damage */
+          const dx = R.x - e.x, dy = R.y - e.y, d = Math.hypot(dx, dy) || 1;
+          R.vx += dx / d * 500 * dt * 8; R.vy += dy / d * 500 * dt * 8;
+          G.cloudSlow = Math.min(240, G.cloudSlow + 600 * dt);
+          if (!e.poofed){ e.poofed = true; SFX.poof(); }
+        }
+      }
+      else if (e.kind === "bolt") hurtCheckBolt(e, R, dt);
+    }
+    G.ents = G.ents.filter(e => e.y < H + 160 && e.x > -160 && e.x < W + 160);
+    G.spawnBird -= dt; G.spawnCloud -= dt; G.spawnMon -= dt;
+    /* birds live in the atmosphere only — never in space */
+    if (G.spawnBird <= 0 && G.alt < 80){
+      G.spawnBird = rnd(0.7, 1.5);
+      spawnBird();
+      if (G.alt > 25 && Math.random() < 0.6) spawnBird();
+    }
+    if (G.spawnCloud <= 0 && G.alt < 40){ G.spawnCloud = rnd(1.6, 3.2); spawnCloud(); }
+    /* aliens appear once you are in space, dropping in from above */
+    if (G.alt >= 100 && G.spawnMon <= 0){
+      G.spawnMon = Math.max(0.45, 1.5 - Math.max(0, G.alt - 100) * 0.004);
+      spawnMonster();
+    }
+    for (const e of G.ents)
+      if (e.kind === "bird" && dist2(e, R) < (e.r + 22) ** 2) hurt("bird");
+    SFX.update(1, G.alt, climbPx, density > 0.05);
+    if (G.alt >= 100 && !G.godSpent){ G.godSpent = true; beginGod(); }
+  }
+  else if (G.phase === "god"){
+    updateGod(dt);
+    updateBolts(R, dt);
+    SFX.update(0.3, 100, 0, true);
+  }
+  updateParts(dt);
+}
+/* side-thuster puffs: visible gas on the opposite side of the burn */
+function rcsPuff(R, rx, ry, side){
+  if (Math.random() < 0.7)
+    addPart(R.x + rx * 26 * side, R.y + ry * 26 * side,
+            rx * side * 150 + rnd(-20, 20), ry * side * 150 + rnd(-20, 20),
+            rnd(3, 6), "#dfe8ee", 0);
+}
+/* engines fire into the ground: explosion, heart lost, fresh countdown */
+function wreck(){
+  G.shake = 1.6; G.flash = 0.5;
+  SFX.thunder(); SFX.hit();
+  for (let i = 0; i < 42; i++)
+    addPart(G.rocket.x + rnd(-10, 10), G.rocket.y + rnd(-20, 20),
+            rnd(-420, 420), rnd(-560, -60), rnd(6, 18),
+            ["#ff8c1a", "#ffd23f", "#9a9a9a", "#e8e8e8"][i % 4], 500);
+  G.hearts--; G.invuln = 2;
+  G.rocket.vx = 0; G.rocket.vy = 0; G.rocket.ang = 0; G.rocket.rv = 0;
+  G.onPad = true;
+  if (G.hearts <= 0) gameOver();
+  else G.impactT = 1.4;
+}
+/* once lifted, touching back down ends the mission */
+function missionFail(){
+  G.shake = 1.8; G.flash = 0.6;
+  SFX.thunder(); SFX.hit();
+  for (let i = 0; i < 50; i++)
+    addPart(G.rocket.x + rnd(-12, 12), G.rocket.y + rnd(-24, 24),
+            rnd(-460, 460), rnd(-600, -60), rnd(6, 20),
+            ["#ff8c1a", "#ffd23f", "#9a9a9a", "#e8e8e8"][i % 4], 500);
+  gameOver("MISSION FAILED");
+}
+function relaunch(){
+  G.rocket = { x: W / 2, y: H - 196, vx: 0, vy: 0, ang: 0, rv: 0 };
+  G.onPad = true;
+  G.lifted = false;
+  G.groundY = H - 120;
+  G.ents = [];
+  G.alt = 0;
+  G.countdown = 5;
+  G.phase = "launch";
+  SFX.ignition();
+}
+/* bolts: warn column, then a falling column — hit the whole visible column */
+function updateBolts(R, dt){
+  for (const e of G.ents)
+    if (e.kind === "bolt") hurtCheckBolt(e, R, dt);
+}
+function hurtCheckBolt(e, R, dt){
+  if (e.warn > 0){ if (dt) e.warn -= dt; return; }
+  if (dt) e.y += e.vy * dt;
+  if (R.y > e.y - 20 && R.y < e.y + 270 && Math.abs(R.x - e.x) < 30) hurt("bolt");
+}
+/* ---------------- the god (old white-beard man on a cloud) -------------- */
+const GOD_LINES = ["MORTAL CHILD…", "THIS SKY IS MINE.", "BEHOLD:",
+                   "DODGE MY BOLTS!", "BE BLESSED, SMALL ONE."];
+function beginGod(){
+  G.phase = "god";
+  G.godStep = 0; G.godTimer = 0;
+  G.godPlan = Math.random() < 0.5 ? "bolts" : "bless";
+  G.god = { x: W * 0.5, y: -170, alpha: 1, fired: 0 };
+  G.ents = G.ents.filter(e => e.kind === "cloud");
+}
+function updateGod(dt){
+  const g = G.god;
+  g.y += (H * 0.26 - g.y) * Math.min(1, dt * 1.6);
+  G.godTimer += dt;
+  const line = Math.min(GOD_LINES.length - 1, Math.floor(G.godTimer / 1.5));
+  if (G.godPlan === "bolts"){
+    const shots = [2.2, 3.0, 3.8];
+    while (g.fired < shots.length && G.godTimer >= shots[g.fired]){
+      spawnBolt(G.rocket.x + rnd(-70, 70));
+      g.fired++;
+    }
+  } else if (G.godTimer >= 2.2 && G.godStep === 0){
+    G.godStep = 1; G.shield = 8; SFX.bless(); G.flash = 0.3;
+  }
+  if (G.godTimer >= 5.2){
+    G.phase = "launch";        // flight simply resumes where it left off
+  }
+}
+
+/* ---------------- drawing ---------------- */
+const SKY = [
+  [0,   [142,214,255], [201,236,255]],
+  [12,  [96,165,235],  [150,200,245]],
+  [30,  [58,95,180],   [120,140,210]],
+  [55,  [30,35,90],    [80,60,130]],
+  [75,  [10,10,35],    [35,20,60]],
+  [110, [5,6,15],      [12,10,28]],
+];
+function skyColors(altKm){
+  if (altKm <= 0) return { top: SKY[0][1], bot: SKY[0][2] };
+  for (let i = 0; i < SKY.length - 1; i++){
+    const [a0, t0, b0] = SKY[i], [a1, t1, b1] = SKY[i + 1];
+    if (altKm <= a1){
+      const t = (altKm - a0) / (a1 - a0);
+      return { top: t0.map((v, j) => Math.round(v + (t1[j] - v) * t)),
+               bot: b0.map((v, j) => Math.round(v + (b1[j] - v) * t)) };
+    }
+  }
+  const l = SKY[SKY.length - 1];
+  return { top: l[1], bot: l[2] };
+}
+function inkStroke(w){ ctx.strokeStyle = INK; ctx.lineWidth = w; ctx.lineJoin = "round"; }
+function circle(x, y, r, fill, w){
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832);
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (w){ inkStroke(w); ctx.stroke(); }
+}
+let skyCache = { key: "", g: null };
+function drawSky(altKm){
+  const { top, bot } = skyColors(altKm);
+  const key = top.join() + "|" + bot.join();
+  if (skyCache.key !== key){
+    skyCache.key = key;
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, `rgb(${top})`); g.addColorStop(1, `rgb(${bot})`);
+    skyCache.g = g;
+  }
+  ctx.fillStyle = skyCache.g; ctx.fillRect(0, 0, W, H);
+}
+function drawStars(alpha){
+  if (alpha <= 0) return;
+  for (const s of G.stars){
+    const a = alpha * s.z * (s.tw ? 0.6 + 0.4 * Math.sin(G.t * 4 + s.x * 40) : 1);
+    ctx.fillStyle = `rgba(255,255,255,${a.toFixed(2)})`;
+    ctx.fillRect(s.x * W, s.y * H, s.s, s.s);
+  }
+}
+function drawGround(){
+  const y = G.groundY;
+  if (y > H + 40) return;
+  ctx.fillStyle = "#7ec850"; ctx.fillRect(0, y, W, H - y + 200);
+  inkStroke(8); ctx.strokeRect(-10, y, W + 20, 10);
+  // pad + tower
+  ctx.fillStyle = "#9a9a9a"; ctx.fillRect(W / 2 - 170, y - 26, 340, 26);
+  inkStroke(6); ctx.strokeRect(W / 2 - 170, y - 26, 340, 26);
+  ctx.fillStyle = "#c0392b"; ctx.fillRect(W / 2 + 90, y - 326, 12, 300);
+  ctx.fillRect(W / 2 + 140, y - 326, 12, 300);
+  inkStroke(4);
+  ctx.strokeRect(W / 2 + 90, y - 326, 12, 300); ctx.strokeRect(W / 2 + 140, y - 326, 12, 300);
+  ctx.fillStyle = "#e67e22";
+  for (const by of [0.2, 0.45, 0.7]) ctx.fillRect(W / 2 + 90, y - 326 + 300 * by, 62, 10);
+}
+/* the real NASA "meatball" insignia: blue sphere (a planet), white stars
+   (space), red chevron wing (aeronautics), white orbit (space travel),
+   NASA lettering — sphere-centered, chevron tip past the rim */
+function drawMeatball(x, y, r){
+  ctx.save(); ctx.translate(x, y);
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.2832);
+  ctx.fillStyle = "#0b3d91"; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = "#fff";                       // stars
+  for (const [sx, sy] of [[-0.6,-0.42],[0.42,-0.58],[0.62,0.28],[-0.52,0.5],[0.05,-0.12]])
+    ctx.fillRect(sx * r - 0.8, sy * r - 0.8, 1.6, 1.6);
+  ctx.beginPath();                              // red vector wing
+  ctx.moveTo(-0.95 * r, 0.6 * r); ctx.lineTo(0.1 * r, -0.2 * r);
+  ctx.lineTo(1.08 * r, -0.78 * r); ctx.lineTo(1.08 * r, -0.34 * r);
+  ctx.lineTo(0.1 * r, 0.24 * r); ctx.lineTo(-0.78 * r, 0.92 * r);
+  ctx.closePath(); ctx.fillStyle = RED; ctx.fill();
+  ctx.save(); ctx.rotate(-0.35);                // orbit
+  ctx.beginPath(); ctx.ellipse(0, 0, 1.16 * r, 0.44 * r, 0, 0, 6.2832);
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = "#fff";                       // lettering
+  ctx.font = `bold ${Math.max(7, Math.round(r * 0.62))}px Arial`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("NASA", 0, 0.36 * r);
+  ctx.restore();
+}
+function drawRocket(){
+  const R = G.rocket;
+  ctx.save();
+  ctx.translate(R.x, R.y);
+  ctx.rotate(R.ang);            // ship points where it is aimed
+  if (G.invuln > 0 && Math.floor(G.t * 12) % 2) ctx.globalAlpha = 0.35;
+  // flame: main engine burn, or a gentle idle plume in flight
+  const burn = held("ArrowUp") || held("KeyW");
+  const boost = held("ShiftLeft") || held("ShiftRight");
+  let thrust = 0;
+  if (G.phase !== "title" && G.phase !== "over"){
+    thrust = burn ? (boost ? 1.6 : 1.15) : (G.onPad ? 0.3 : 0.45);
+    if (G.phase === "launch" && G.countdown > 0) thrust = 0.6;
+  }
+  if (thrust > 0){
+    const f = 1 + Math.sin(G.t * 40) * 0.15;
+    ctx.beginPath();
+    ctx.moveTo(-14, 46); ctx.quadraticCurveTo(0, 46 + 46 * thrust * f, 14, 46);
+    ctx.closePath(); ctx.fillStyle = "#ff8c1a"; ctx.fill(); inkStroke(4); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-7, 46); ctx.quadraticCurveTo(0, 46 + 26 * thrust * f, 7, 46);
+    ctx.closePath(); ctx.fillStyle = "#ffd23f"; ctx.fill();
+  }
+  // body
+  ctx.beginPath();
+  ctx.moveTo(0, -52);
+  ctx.quadraticCurveTo(24, -20, 24, 10);
+  ctx.lineTo(24, 44); ctx.lineTo(-24, 44); ctx.lineTo(-24, 10);
+  ctx.quadraticCurveTo(-24, -20, 0, -52);
+  ctx.closePath(); ctx.fillStyle = "#f4f4f4"; ctx.fill(); inkStroke(6); ctx.stroke();
+  // nose
+  ctx.beginPath();
+  ctx.moveTo(0, -52); ctx.quadraticCurveTo(16, -30, 20, -12);
+  ctx.lineTo(-20, -12); ctx.quadraticCurveTo(-16, -30, 0, -52);
+  ctx.closePath(); ctx.fillStyle = RED; ctx.fill(); inkStroke(5); ctx.stroke();
+  // fins
+  ctx.fillStyle = RED;
+  ctx.beginPath(); ctx.moveTo(-24, 18); ctx.lineTo(-40, 50); ctx.lineTo(-24, 44);
+  ctx.closePath(); ctx.fill(); inkStroke(5); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(24, 18); ctx.lineTo(40, 50); ctx.lineTo(24, 44);
+  ctx.closePath(); ctx.fill(); inkStroke(5); ctx.stroke();
+  // porthole + NASA meatball insignia
+  circle(0, -6, 7, "#7ec8ff", 4);
+  drawMeatball(0, 24, 15);
+  // shield aura
+  if (G.shield > 0){
+    ctx.beginPath(); ctx.arc(0, 0, 52 + Math.sin(G.t * 6) * 4, 0, 6.2832);
+    ctx.strokeStyle = `rgba(126,200,255,${0.5 + 0.3 * Math.sin(G.t * 6)})`;
+    ctx.lineWidth = 5; ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawEnt(e){
+  if (e.kind === "bird"){
+    ctx.save(); ctx.translate(e.x, e.y);
+    const dir = Math.sign(e.vx) || 1; ctx.scale(dir, 1);
+    const w = Math.sin(e.flap) * 0.9;
+    ctx.fillStyle = "#8d6e63";
+    ctx.beginPath(); ctx.ellipse(0, 0, 14, 9, 0, 0, 6.2832); ctx.fill();
+    inkStroke(4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-2, -2);
+    ctx.quadraticCurveTo(-14, -14 - w * 10, -22, -6 - w * 12);
+    ctx.quadraticCurveTo(-12, 2, -2, 2);
+    ctx.fillStyle = "#a1887f"; ctx.fill(); inkStroke(4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(13, -2); ctx.lineTo(22, 1); ctx.lineTo(13, 4);
+    ctx.closePath(); ctx.fillStyle = "#ff9800"; ctx.fill(); inkStroke(3); ctx.stroke();
+    circle(7, -3, 2, INK, 0);
+    ctx.restore();
+  }
+  else if (e.kind === "cloud"){
+    ctx.save(); ctx.translate(e.x, e.y); ctx.globalAlpha = 0.95;
+    for (const p of e.puffs) circle(p.dx, p.dy, p.r, "#fff", 5);
+    ctx.restore();
+  }
+  else if (e.kind === "mon"){
+    ctx.save(); ctx.translate(e.x, e.y);
+    const col = `hsl(${e.hue},70%,58%)`;
+    // tentacles
+    ctx.strokeStyle = col; ctx.lineWidth = 6; ctx.lineCap = "round";
+    for (let i = -1; i <= 1; i++){
+      ctx.beginPath(); ctx.moveTo(i * 10, e.r * 0.6);
+      ctx.quadraticCurveTo(i * 10 + Math.sin(e.ph + i) * 10, e.r * 1.2,
+                           i * 12 + Math.sin(e.ph * 1.3 + i) * 14, e.r * 1.7);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    // body
+    ctx.beginPath(); ctx.ellipse(0, 0, e.r, e.r * 0.85, 0, 0, 6.2832);
+    ctx.fillStyle = col; ctx.fill(); inkStroke(5); ctx.stroke();
+    // horns
+    if (e.big){
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.moveTo(-e.r * 0.5, -e.r * 0.7); ctx.lineTo(-e.r * 0.7, -e.r * 1.3);
+      ctx.lineTo(-e.r * 0.2, -e.r * 0.85); ctx.closePath(); ctx.fill(); inkStroke(4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(e.r * 0.5, -e.r * 0.7); ctx.lineTo(e.r * 0.7, -e.r * 1.3);
+      ctx.lineTo(e.r * 0.2, -e.r * 0.85); ctx.closePath(); ctx.fill(); inkStroke(4); ctx.stroke();
+    }
+    // eye looking at rocket
+    const dx = G.rocket.x - e.x, dy = G.rocket.y - e.y;
+    const d = Math.hypot(dx, dy) || 1;
+    circle(0, -e.r * 0.15, e.r * 0.45, "#fff", 4);
+    circle(dx / d * e.r * 0.18, -e.r * 0.15 + dy / d * e.r * 0.18, e.r * 0.18, INK, 0);
+    // grin
+    ctx.beginPath(); ctx.moveTo(-e.r * 0.35, e.r * 0.4);
+    for (let i = 0; i < 4; i++)
+      ctx.lineTo(-e.r * 0.35 + (i + 0.5) * e.r * 0.18, e.r * (i % 2 ? 0.4 : 0.55));
+    ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    ctx.restore();
+  }
+  else if (e.kind === "bolt"){
+    if (e.warn > 0){
+      ctx.fillStyle = `rgba(255,210,63,${0.25 + 0.2 * Math.sin(G.t * 20)})`;
+      ctx.fillRect(e.x - 14, 0, 28, H);
+    } else {
+      ctx.beginPath();
+      let y = e.y, x = e.x;
+      ctx.moveTo(x, y);
+      while (y < e.y + 260){
+        y += 26; x += Math.sin(y * 0.35 + e.seed) * 16;
+        ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = 7; ctx.stroke();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.stroke();
+    }
+  }
+}
+function drawGod(){
+  const g = G.god;
+  if (!g || g.alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha = g.alpha;
+  ctx.translate(g.x, g.y + Math.sin(G.t * 2) * 3);
+  // halo
+  circle(0, -52, 38 + Math.sin(G.t * 3) * 3, "rgba(255,225,77,.35)", 0);
+  // cloud throne
+  circle(-34, 30, 26, "#fff", 5); circle(0, 38, 30, "#fff", 5); circle(34, 30, 26, "#fff", 5);
+  // robed torso with shoulders
+  ctx.beginPath();
+  ctx.moveTo(-24, 30);
+  ctx.quadraticCurveTo(-26, -6, -14, -14);
+  ctx.quadraticCurveTo(0, -20, 14, -14);
+  ctx.quadraticCurveTo(26, -6, 24, 30);
+  ctx.closePath(); ctx.fillStyle = "#e8e4d8"; ctx.fill(); inkStroke(5); ctx.stroke();
+  // arms (ink under-stroke for the cartoon outline)
+  const arm = (x1, y1, x2, y2) => {
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo((x1 + x2) / 2 - 6, (y1 + y2) / 2 + 8, x2, y2);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = INK; ctx.lineWidth = 13; ctx.stroke();
+    ctx.strokeStyle = "#e8e4d8"; ctx.lineWidth = 8; ctx.stroke();
+  };
+  arm(-14, -8, -26, 10);
+  arm(14, -8, 28, -20);
+  circle(-26, 12, 6, "#fcd7b0", 3);       // hands
+  circle(29, -22, 6, "#fcd7b0", 3);
+  // head + face
+  circle(0, -40, 17, "#fcd7b0", 5);
+  circle(-15, -42, 7, "#fff", 3); circle(15, -42, 7, "#fff", 3);   // side hair
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-10, -49); ctx.lineTo(-3, -47); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(10, -49); ctx.lineTo(3, -47); ctx.stroke();
+  circle(-6, -41, 3.4, "#fff", 2); circle(6, -41, 3.4, "#fff", 2); // eyes
+  circle(-6, -41, 1.6, INK, 0); circle(6, -41, 1.6, INK, 0);
+  ctx.beginPath(); ctx.arc(0, -36, 3.4, 0.2, Math.PI - 0.2);       // nose
+  ctx.strokeStyle = "#d99b6c"; ctx.lineWidth = 3; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-9, -31);                            // mustache
+  ctx.quadraticCurveTo(0, -26, 9, -31);
+  ctx.quadraticCurveTo(0, -34, -9, -31);
+  ctx.closePath(); ctx.fillStyle = "#fff"; ctx.fill(); inkStroke(3); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-14, -32);                           // beard
+  ctx.quadraticCurveTo(-16, 4, 0, 10);
+  ctx.quadraticCurveTo(16, 4, 14, -32);
+  ctx.quadraticCurveTo(0, -24, -14, -32);
+  ctx.closePath(); ctx.fillStyle = "#fff"; ctx.fill(); inkStroke(4); ctx.stroke();
+  // lightning bolt in raised hand
+  ctx.beginPath(); ctx.moveTo(30, -34); ctx.lineTo(24, -20);
+  ctx.lineTo(31, -20); ctx.lineTo(22, -6);
+  ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = 6; ctx.stroke();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.restore();
+  // speech bubble
+  if (G.phase === "god"){
+    const line = GOD_LINES[Math.min(GOD_LINES.length - 1, Math.floor(G.godTimer / 1.5))];
+    ctx.font = "bold 17px 'Comic Sans MS', cursive";
+    const w = ctx.measureText(line).width + 26;
+    const bx = g.x - w / 2, by = g.y - 130;
+    ctx.fillStyle = "#fff"; inkStroke(5);
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(bx, by, w, 36, 12) : ctx.rect(bx, by, w, 36);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(g.x - 8, by + 36); ctx.lineTo(g.x, by + 52);
+    ctx.lineTo(g.x + 8, by + 36); ctx.closePath(); ctx.fillStyle = "#fff"; ctx.fill();
+    ctx.fillStyle = INK; ctx.textAlign = "center";
+    ctx.fillText(line, g.x, by + 24);
+  }
+}
+
+/* ---------------- HUD + main loop ---------------- */
+const PHASE_LABEL = {
+  title: "SYSTEMS HOLD — PRESS SPACE", god: "THE GOD SPEAKS", over: "GAME OVER",
+};
+function hud(){
+  timeEl.textContent = fmtTime(G.time);
+  bestEl.textContent = "BEST " + fmtTime(BEST);
+  const hs = heartsEl.children;
+  for (let i = 0; i < 3; i++) hs[i].className = "h" + (i < G.hearts ? "" : " off");
+  shieldEl.style.display = G.shield > 0 ? "block" : "none";
+  phaseEl.textContent = G.paused ? "PAUSED" :
+    (G.phase === "launch" && G.countdown > 0
+      ? "LAUNCH IN T-" + Math.ceil(G.countdown)
+      : PHASE_LABEL[G.phase] ||
+        (G.alt >= 100 ? "DEEP SPACE — SURVIVE!"
+                      : "ASCENT — " + Math.round(G.alt) + " KM"));
+}
+/* big animated T-minus countdown over the pad */
+function drawCountdown(){
+  const c = Math.max(1, Math.ceil(G.countdown));
+  const frac = G.countdown - Math.floor(G.countdown);
+  const pop = 1 + Math.max(0, frac - 0.8) * 1.2;   // tick pop right after a change
+  ctx.save();
+  ctx.translate(W / 2, H * 0.34);
+  ctx.scale(pop, pop);
+  ctx.textAlign = "center";
+  ctx.font = "bold 120px 'Courier New',monospace";
+  ctx.lineWidth = 10; ctx.strokeStyle = INK; ctx.lineJoin = "round";
+  ctx.strokeText("T-" + c, 0, 0);
+  ctx.fillStyle = c <= 10 ? RED : "#fff";
+  ctx.fillText("T-" + c, 0, 0);
+  ctx.restore();
+  const p = 1 - Math.max(0, G.countdown) / 5;
+  ctx.fillStyle = "rgba(0,0,0,.45)";
+  ctx.fillRect(W / 2 - 180, H * 0.40, 360, 16);
+  ctx.fillStyle = "#ffd23f";
+  ctx.fillRect(W / 2 - 176, H * 0.40 + 4, 352 * p, 8);
+  inkStroke(4); ctx.strokeRect(W / 2 - 180, H * 0.40, 360, 16);
+  ctx.textAlign = "center";
+  ctx.font = "bold 20px 'Comic Sans MS',sans-serif";
+  ctx.lineWidth = 5; ctx.strokeStyle = INK;
+  ctx.strokeText("HOLD FOR LAUNCH SEQUENCE", W / 2, H * 0.40 + 48);
+  ctx.fillStyle = "#fff";
+  ctx.fillText("HOLD FOR LAUNCH SEQUENCE", W / 2, H * 0.40 + 48);
+}
+/* the ship lives in a central box — edges are out of bounds; motion eases
+   back in instead of teleporting, and the box is a hard boundary */
+function holdInBox(R, dt, yLo, yHi){
+  const x0 = W * 0.3, x1 = W * 0.7, k = Math.min(1, 6 * dt);
+  if (R.x < x0) R.x += (x0 - R.x) * k;
+  else if (R.x > x1) R.x -= (R.x - x1) * k;
+  if (R.y < yLo) R.y += (yLo - R.y) * k;
+  else if (R.y > yHi) R.y -= (R.y - yHi) * k;
+  R.x = Math.max(x0, Math.min(x1, R.x));
+  R.y = Math.max(yLo, Math.min(yHi, R.y));
+}
+function draw(){
+  const altKm = G.alt;
+  ctx.save();
+  if (G.shake > 0) ctx.translate(rnd(-1, 1) * 9 * G.shake, rnd(-1, 1) * 9 * G.shake);
+  drawSky(altKm);
+  drawStars(Math.max(0, Math.min(1, (altKm - 45) / 40)));
+  if (G.groundY < H + 60) drawGround();   // ground drawn only while on screen
+  for (const e of G.ents) drawEnt(e);
+  drawParts();
+  drawGod();
+  drawRocket();
+  ctx.restore();
+  if (G.phase === "launch" && G.countdown > 0) drawCountdown();
+  if (G.flash > 0){
+    ctx.fillStyle = `rgba(255,255,255,${G.flash})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.033, (now - last) / 1000);
+  last = now;
+  if (!G.paused && G.phase !== "title" && G.phase !== "over") update(dt);
+  else SFX.update(0, 0, 0, false);
+  draw();
+  hud();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

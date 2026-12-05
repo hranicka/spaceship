@@ -1,0 +1,269 @@
+import { INK, RED, YELLOW, WHITE, SKY } from "../config.js";
+
+/* sample a quadratic bezier into points (Phaser Graphics has no curves) */
+function q(ax, ay, cx, cy, bx, by, n = 10){
+  const pts = [];
+  for (let i = 0; i <= n; i++){
+    const t = i / n, u = 1 - t;
+    pts.push({ x: u * u * ax + 2 * u * t * cx + t * t * bx,
+               y: u * u * ay + 2 * u * t * cy + t * t * by });
+  }
+  return pts;
+}
+const ink = (g, w) => g.lineStyle(w, INK, 1);
+const fill = (g, c) => g.fillStyle(c, 1);
+
+function lerpC(a, b, t){
+  const r = Math.round(a[0] + (b[0] - a[0]) * t);
+  const g2 = Math.round(a[1] + (b[1] - a[1]) * t);
+  const b2 = Math.round(a[2] + (b[2] - a[2]) * t);
+  return (r << 16) | (g2 << 8) | b2;
+}
+export function skyColors(alt){
+  let i = 0;
+  while (i < SKY.length - 1 && SKY[i + 1][0] < alt) i++;
+  const a = SKY[i], b = SKY[Math.min(i + 1, SKY.length - 1)];
+  const t = b[0] === a[0] ? 0 : Math.max(0, Math.min(1, (alt - a[0]) / (b[0] - a[0])));
+  return [lerpC(a[1], b[1], t), lerpC(a[2], b[2], t)];
+}
+
+/* ---------------- background layers ---------------- */
+export function drawSky(g, W, H, alt){
+  const [top, bot] = skyColors(alt);
+  g.clear();
+  g.fillGradientStyle(top, top, bot, bot, 1);
+  g.fillRect(0, 0, W, H);
+}
+export function drawStars(g, stars, W, H, alpha, t){
+  if (alpha <= 0) return;
+  for (const s of stars){
+    const tw = s.tw ? 0.6 + 0.4 * Math.sin(t * 4 + s.x * 40) : 1;
+    g.fillStyle(WHITE, alpha * s.z * tw);
+    g.fillRect(s.x * W, s.y * H, s.s, s.s);
+  }
+}
+export function drawGround(g, W, H, y){
+  if (y > H + 40) return;
+  fill(g, 0x7ec850);
+  g.fillRect(-200, y, W + 400, H - y + 240);
+  ink(g, 8); g.strokeRect(-200, y, W + 400, 10);
+  const px = W / 2;
+  fill(g, 0x9a9a9a); g.fillRect(px - 170, y - 26, 340, 26);
+  ink(g, 6); g.strokeRect(px - 170, y - 26, 340, 26);
+  fill(g, 0xc0392b);
+  g.fillRect(px + 90, y - 326, 12, 300); g.fillRect(px + 140, y - 326, 12, 300);
+  ink(g, 4);
+  g.strokeRect(px + 90, y - 326, 12, 300); g.strokeRect(px + 140, y - 326, 12, 300);
+  fill(g, 0xe67e22);
+  for (const by of [0.2, 0.45, 0.7]) g.fillRect(px + 90, y - 326 + 300 * by, 62, 10);
+}
+
+/* ---------------- the ship (drawn in local space) ---------------- */
+/* authentic NASA "meatball": blue sphere, stars, red chevron wing,
+   white orbit, NASA lettering (lettering is a Text object in the scene) */
+export function drawMeatball(g, x, y, r){
+  g.fillStyle(0x0b3d91, 1); g.fillCircle(x, y, r);
+  ink(g, 2); g.strokeCircle(x, y, r);
+  g.fillStyle(WHITE, 1);
+  for (const [sx, sy] of [[-0.6,-0.42],[0.42,-0.58],[0.62,0.28],[-0.52,0.5],[0.05,-0.12]])
+    g.fillRect(x + sx * r - 0.8, y + sy * r - 0.8, 1.6, 1.6);
+  const pts = [[-0.95,0.6],[0.1,-0.2],[1.08,-0.78],[1.08,-0.34],[0.1,0.24],[-0.78,0.92]]
+    .map(([px, py]) => ({ x: x + px * r, y: y + py * r }));
+  fill(g, RED); g.fillPoints(pts, true);
+  const orb = [];
+  for (let i = 0; i <= 24; i++){
+    const a = i / 24 * Math.PI * 2;
+    const ex = Math.cos(a) * 1.16 * r, ey = Math.sin(a) * 0.44 * r;
+    const ca = Math.cos(-0.35), sa = Math.sin(-0.35);
+    orb.push({ x: x + ex * ca - ey * sa, y: y + ex * sa + ey * ca });
+  }
+  g.lineStyle(1.8, WHITE, 1); g.strokePoints(orb, true);
+}
+export function drawShip(g, thrust, t){
+  /* flame behind the body */
+  if (thrust > 0){
+    const f = 1 + Math.sin(t * 40) * 0.15;
+    const len = 46 * thrust * f;
+    const outer = q(-14, 46, 0, 46 + len, 14, 46, 8);
+    fill(g, 0xff8c1a); g.fillPoints(outer, true);
+    ink(g, 4); g.strokePoints(outer, true);
+    const inner = q(-7, 46, 0, 46 + len * 0.55, 7, 46, 8);
+    fill(g, YELLOW); g.fillPoints(inner, true);
+  }
+  /* body */
+  const body = [
+    ...q(0, -52, 24, -20, 24, 10, 8), { x: 24, y: 44 }, { x: -24, y: 44 },
+    ...q(-24, 10, -24, -20, 0, -52, 8),
+  ];
+  fill(g, 0xf4f4f4); g.fillPoints(body, true);
+  ink(g, 6); g.strokePoints(body, true);
+  /* nose */
+  const nose = [...q(0, -52, 16, -30, 20, -12, 8), { x: -20, y: -12 },
+                ...q(-20, -12, -16, -30, 0, -52, 8)];
+  fill(g, RED); g.fillPoints(nose, true);
+  ink(g, 5); g.strokePoints(nose, true);
+  /* fins */
+  for (const s of [-1, 1]){
+    const fin = [{ x: s * 24, y: 18 }, { x: s * 40, y: 50 }, { x: s * 24, y: 44 }];
+    fill(g, RED); g.fillPoints(fin, true);
+    ink(g, 5); g.strokePoints(fin, true);
+  }
+  /* porthole + insignia */
+  fill(g, 0x7ec8ff); g.fillCircle(0, -6, 7);
+  ink(g, 4); g.strokeCircle(0, -6, 7);
+  drawMeatball(g, 0, 24, 15);
+}
+export function drawShield(g, t){
+  g.lineStyle(5, 0x7ec8ff, 0.5 + 0.3 * Math.sin(t * 6));
+  g.strokeCircle(0, 0, 52 + Math.sin(t * 6) * 4);
+}
+
+/* ---------------- entities ---------------- */
+export function drawBird(g, e){
+  const dir = Math.sign(e.vx) || 1;
+  const w = Math.sin(e.flap) * 0.9;
+  fill(g, 0x8d6e63); g.fillEllipse(e.x, e.y, 28, 18);
+  ink(g, 4); g.strokeEllipse(e.x, e.y, 28, 18);
+  const wing = [
+    ...q(e.x - 2 * dir, e.y - 2, e.x - 14 * dir, e.y - 14 - w * 10, e.x - 22 * dir, e.y - 6 - w * 12, 6),
+    ...q(e.x - 22 * dir, e.y - 6 - w * 12, e.x - 12 * dir, e.y + 2, e.x - 2 * dir, e.y + 2, 6),
+  ];
+  fill(g, 0xa1887f); g.fillPoints(wing, true);
+  ink(g, 4); g.strokePoints(wing, true);
+  const beak = [{ x: e.x + 13 * dir, y: e.y - 2 }, { x: e.x + 22 * dir, y: e.y + 1 },
+                { x: e.x + 13 * dir, y: e.y + 4 }];
+  fill(g, 0xff9800); g.fillPoints(beak, true);
+  ink(g, 3); g.strokePoints(beak, true);
+  fill(g, INK); g.fillCircle(e.x + 7 * dir, e.y - 3, 2);
+}
+export function drawCloud(g, e){
+  for (const p of e.puffs){
+    fill(g, WHITE); g.fillCircle(e.x + p.dx, e.y + p.dy, p.r);
+    ink(g, 5); g.strokeCircle(e.x + p.dx, e.y + p.dy, p.r);
+  }
+}
+export function drawMonster(g, e, rx, ry, t){
+  const c = hslToHex(e.hue, 70, 58);
+  /* tentacles */
+  g.lineStyle(6, c, 1);
+  for (let i = -1; i <= 1; i++){
+    const pts = q(e.x + i * 10, e.y + e.r * 0.6,
+                  e.x + i * 10 + Math.sin(e.ph + i) * 10, e.y + e.r * 1.2,
+                  e.x + i * 12 + Math.sin(e.ph * 1.3 + i) * 14, e.y + e.r * 1.7, 6);
+    g.strokePoints(pts, false);
+  }
+  /* body */
+  fill(g, c); g.fillEllipse(e.x, e.y, e.r * 2, e.r * 1.7);
+  ink(g, 5); g.strokeEllipse(e.x, e.y, e.r * 2, e.r * 1.7);
+  /* horns */
+  if (e.big){
+    for (const s of [-1, 1]){
+      const horn = [{ x: e.x + s * e.r * 0.5, y: e.y - e.r * 0.7 },
+                    { x: e.x + s * e.r * 0.7, y: e.y - e.r * 1.3 },
+                    { x: e.x + s * e.r * 0.2, y: e.y - e.r * 0.85 }];
+      fill(g, WHITE); g.fillPoints(horn, true);
+      ink(g, 4); g.strokePoints(horn, true);
+    }
+  }
+  /* eye looking at the rocket */
+  const dx = rx - e.x, dy = ry - e.y, d = Math.hypot(dx, dy) || 1;
+  fill(g, WHITE); g.fillCircle(e.x, e.y - e.r * 0.15, e.r * 0.45);
+  ink(g, 4); g.strokeCircle(e.x, e.y - e.r * 0.15, e.r * 0.45);
+  fill(g, INK);
+  g.fillCircle(e.x + dx / d * e.r * 0.18, e.y - e.r * 0.15 + dy / d * e.r * 0.18, e.r * 0.18);
+  /* grin */
+  const grin = [];
+  for (let i = 0; i < 4; i++)
+    grin.push({ x: e.x - e.r * 0.35 + (i + 0.5) * e.r * 0.18,
+                y: e.y + e.r * (i % 2 ? 0.4 : 0.55) });
+  g.lineStyle(3, INK, 1); g.strokePoints(grin, false);
+}
+export function drawBolt(g, e, t, H){
+  if (e.warn > 0){
+    g.fillStyle(YELLOW, 0.25 + 0.2 * Math.sin(t * 20));
+    g.fillRect(e.x - 14, 0, 28, H);
+    return;
+  }
+  const pts = [];
+  let y = e.y, x = e.x;
+  pts.push({ x, y });
+  while (y < e.y + 260){
+    y += 26; x += Math.sin(y * 0.35 + e.seed) * 16;
+    pts.push({ x, y });
+  }
+  g.lineStyle(7, YELLOW, 1); g.strokePoints(pts, false);
+  g.lineStyle(3, WHITE, 1); g.strokePoints(pts, false);
+}
+
+/* ---------------- the god ---------------- */
+export function drawGod(g, god, t){
+  const a = god.alpha;
+  const F = (c, al = 1) => g.fillStyle(c, al * a);
+  const S = (c, w, al = 1) => g.lineStyle(w, c, al * a);
+  const gy = god.y + Math.sin(t * 2) * 3;
+  /* halo */
+  F(0xffe14d, 0.35); g.fillCircle(god.x, gy - 52, 38 + Math.sin(t * 3) * 3);
+  /* cloud throne */
+  F(WHITE); g.fillCircle(god.x - 34, gy + 30, 26); S(INK, 5); g.strokeCircle(god.x - 34, gy + 30, 26);
+  F(WHITE); g.fillCircle(god.x, gy + 38, 30); S(INK, 5); g.strokeCircle(god.x, gy + 38, 30);
+  F(WHITE); g.fillCircle(god.x + 34, gy + 30, 26); S(INK, 5); g.strokeCircle(god.x + 34, gy + 30, 26);
+  /* robed torso */
+  const robe = [
+    ...q(god.x - 24, gy + 30, god.x - 26, gy - 6, god.x - 14, gy - 14, 6),
+    ...q(god.x - 14, gy - 14, god.x, gy - 20, god.x + 14, gy - 14, 6),
+    ...q(god.x + 14, gy - 14, god.x + 26, gy - 6, god.x + 24, gy + 30, 6),
+  ];
+  F(0xe8e4d8); g.fillPoints(robe, true);
+  S(INK, 5); g.strokePoints(robe, true);
+  /* arms: ink under-stroke then robe colour */
+  const arm = (x1, y1, x2, y2) => {
+    const pts = q(god.x + x1, gy + y1, god.x + (x1 + x2) / 2 - 6, gy + (y1 + y2) / 2 + 8,
+                  god.x + x2, gy + y2, 6);
+    S(INK, 13); g.strokePoints(pts, false);
+    S(0xe8e4d8, 8); g.strokePoints(pts, false);
+  };
+  arm(-14, -8, -26, 10);
+  arm(14, -8, 28, -20);
+  F(0xfcd7b0); g.fillCircle(god.x - 26, gy + 12, 6); S(INK, 3); g.strokeCircle(god.x - 26, gy + 12, 6);
+  F(0xfcd7b0); g.fillCircle(god.x + 29, gy - 22, 6); S(INK, 3); g.strokeCircle(god.x + 29, gy - 22, 6);
+  /* head + face */
+  F(0xfcd7b0); g.fillCircle(god.x, gy - 40, 17); S(INK, 5); g.strokeCircle(god.x, gy - 40, 17);
+  F(WHITE); g.fillCircle(god.x - 15, gy - 42, 7); S(INK, 3); g.strokeCircle(god.x - 15, gy - 42, 7);
+  F(WHITE); g.fillCircle(god.x + 15, gy - 42, 7); S(INK, 3); g.strokeCircle(god.x + 15, gy - 42, 7);
+  S(WHITE, 4);
+  g.lineBetween(god.x - 10, gy - 49, god.x - 3, gy - 47);
+  g.lineBetween(god.x + 10, gy - 49, god.x + 3, gy - 47);
+  F(WHITE); g.fillCircle(god.x - 6, gy - 41, 3.4); S(INK, 2); g.strokeCircle(god.x - 6, gy - 41, 3.4);
+  F(WHITE); g.fillCircle(god.x + 6, gy - 41, 3.4); S(INK, 2); g.strokeCircle(god.x + 6, gy - 41, 3.4);
+  F(INK); g.fillCircle(god.x - 6, gy - 41, 1.6); g.fillCircle(god.x + 6, gy - 41, 1.6);
+  const nose = [];
+  for (let i = 0; i <= 8; i++){
+    const an = 0.2 + (Math.PI - 0.4) * i / 8;
+    nose.push({ x: god.x + Math.cos(an) * 3.4, y: gy - 36 + Math.sin(an) * 3.4 });
+  }
+  S(0xd99b6c, 3); g.strokePoints(nose, false);
+  /* mustache */
+  const mus = [...q(god.x - 9, gy - 31, god.x, gy - 26, god.x + 9, gy - 31, 6),
+               ...q(god.x + 9, gy - 31, god.x, gy - 34, god.x - 9, gy - 31, 6)];
+  F(WHITE); g.fillPoints(mus, true); S(INK, 3); g.strokePoints(mus, true);
+  /* beard */
+  const beard = [...q(god.x - 14, gy - 32, god.x - 16, gy + 4, god.x, gy + 10, 6),
+                 ...q(god.x, gy + 10, god.x + 16, gy + 4, god.x + 14, gy - 32, 6),
+                 ...q(god.x + 14, gy - 32, god.x, gy - 24, god.x - 14, gy - 32, 6)];
+  F(WHITE); g.fillPoints(beard, true); S(INK, 4); g.strokePoints(beard, true);
+  /* lightning bolt in the raised hand */
+  const boltPts = [{ x: god.x + 30, y: gy - 34 }, { x: god.x + 24, y: gy - 20 },
+                   { x: god.x + 31, y: gy - 20 }, { x: god.x + 22, y: gy - 6 }];
+  S(YELLOW, 6); g.strokePoints(boltPts, false);
+  S(WHITE, 2.5); g.strokePoints(boltPts, false);
+}
+
+/* small hsl→rgb hex helper for monster hues */
+export function hslToHex(h, s, l){
+  s /= 100; l /= 100;
+  const k = n => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const to = v => Math.round(v * 255);
+  return (to(f(0)) << 16) | (to(f(8)) << 8) | to(f(4));
+}
