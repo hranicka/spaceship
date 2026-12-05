@@ -8,6 +8,9 @@ export const WHITE = 0xffffff;
 export const KM_PX = 60;
 /* the god judges you at this altitude (km) */
 export const GOD_ALT = 100;
+/* boost lifts the per-axis speed ceiling by this factor: a boosted climb
+   out-runs a plain one even after the plain ceiling is reached */
+export const BOOST_CAP = 1.35;
 /* camera dead zone, fractions of the viewport: the ship roams freely inside
    it while the camera holds still; outside it the camera glides after the
    ship (platformer-style), so there are no walls anywhere */

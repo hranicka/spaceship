@@ -1,4 +1,4 @@
-import { constsAt, clamp } from "../config.js";
+import { constsAt, clamp, BOOST_CAP } from "../config.js";
 
 export function makeRocket(W, H){
   return { x: W / 2, y: H - 196, vx: 0, vy: 0, ang: 0, rv: 0 };
@@ -38,11 +38,14 @@ export function stepRocket(R, input, alt, dt){
   R.vy = (R.vy + ay * dt) * drag;
   /* speed cap per axis: lateral and vertical speed are capped
      independently, so a climb at the cap never steals lateral inertia —
-     sideways motion coasts exactly like everything else in vacuum */
-  if (Math.abs(R.vx) > C.MAXV)
-    R.vx *= Math.max(C.MAXV / Math.abs(R.vx), 1 - 1.6 * dt);
-  if (Math.abs(R.vy) > C.MAXV)
-    R.vy *= Math.max(C.MAXV / Math.abs(R.vy), 1 - 1.6 * dt);
+     sideways motion coasts exactly like everything else in vacuum. Boost
+     lifts the ceiling (BOOST_CAP), so a boosted climb keeps out-climbing a
+     plain one after the plain cap is reached */
+  const cap = C.MAXV * (input.boost ? BOOST_CAP : 1);
+  if (Math.abs(R.vx) > cap)
+    R.vx *= Math.max(cap / Math.abs(R.vx), 1 - 1.6 * dt);
+  if (Math.abs(R.vy) > cap)
+    R.vy *= Math.max(cap / Math.abs(R.vy), 1 - 1.6 * dt);
   /* bank: the hull tilts into the strafe (up to ~28 deg) and the nose
      follows, so thrust curves with lateral speed */
   const bank = clamp(R.vx / 420, -1, 1) * 0.5;

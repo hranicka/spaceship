@@ -15,7 +15,7 @@ There is a single continuous flight: **altitude (km) is the only world state**.
 | Gravity | 380 px/s² | 0 (weightless coast) |
 | Air drag | `exp(−2·density·dt)` | none (frictionless) |
 | Main engine | 1300 px/s² (`420 + 880·d`, fast liftoff) | 420 px/s² (heavy ship) |
-| Speed cap | 800 px/s (`420 + 380·d`) | 420 px/s |
+| Speed cap | 800 px/s (`420 + 380·d`; **×1.35 with Shift**) | 420 px/s (×1.35 with Shift) |
 | Side thrusters (RCS) | 420 px/s² | 420 px/s² (works in vacuum) |
 | Retro shove | 0.6× engine, nose-aft | same ratio |
 | Hull attitude | banks into the strafe | same bank (atmosphere-independent) |
@@ -84,7 +84,10 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
 - **Speed cap per axis**: lateral and vertical never compete for one budget
   (a soft cap: overshoot decays at `1.6/s` toward the limit), so a climb at
   the cap never bleeds lateral inertia and sideways motion coasts exactly
-  like everything else in vacuum.
+  like everything else in vacuum. **Shift lifts the ceiling** (`BOOST_CAP`,
+  ×1.35), so boost keeps paying off after the plain cap is reached — a
+  boosted climb out-climbs a plain one at steady state, not just while
+  accelerating.
 
 ## 4. Camera — platformer dead zone
 

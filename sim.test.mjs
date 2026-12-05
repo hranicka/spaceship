@@ -118,5 +118,15 @@ const nc2 = w2.ents.filter(e => e.kind === "cloud").length;
 ok(nb2 <= 7 && nc2 <= 5, "hovering low keeps bird/cloud populations capped (" +
    nb2 + " birds / " + nc2 + " clouds)");
 
+/* boost lifts the ceiling: a boosted climb out-runs the plain cap */
+const Rb = makeRocket(W, H), Rn = makeRocket(W, H);
+for (let i = 0; i < 60 * 3; i++){
+  stepRocket(Rb, { burn: true, reverse: false, left: false, right: false, boost: true }, 120, dt);
+  stepRocket(Rn, { burn: true, reverse: false, left: false, right: false, boost: false }, 120, dt);
+}
+ok(Math.abs(Rb.vy) > Math.abs(Rn.vy) + 80 && Math.abs(Rb.vy) > 500,
+   "boost lifts the speed ceiling in vacuum (" + Math.round(Math.abs(Rb.vy)) +
+   " vs " + Math.round(Math.abs(Rn.vy)) + " px/s)");
+
 console.log(fails === 0 ? "ALL SIM TESTS PASSED" : fails + " SIM TESTS FAILED");
 process.exit(fails === 0 ? 0 : 1);

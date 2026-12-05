@@ -96,7 +96,7 @@ and stays there for ~5 s while the flight continues around him:
 | `←` `→` / `A` `D` | strafe sideways (hull banks into it) |
 | `↑` / `W` | main engine (nose direction) |
 | `↓` / `S` | retro (brakes climb/drift, dives aft) |
-| `Shift` | boost |
+| `Shift` | boost — 1.7× thrust **and ×1.35 speed cap**, so a boosted climb out-runs a plain one even at the old ceiling |
 | `Space` | start / restart |
 | `P` | pause (launch phase) |
 | `M` | mute |
