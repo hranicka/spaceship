@@ -45,17 +45,21 @@ but the sky is not forgiving:
 sink onto the ground with speed and it is a **crash landing** (one heart, the
 ship is reflown from the pad; a shield bounces it off instead, and the camera
 cuts back to the pad framing under the flash). The only other way out is the
-last heart — and it goes out with a bang: the ship **explodes** (a deep boom,
-a white flash, a shake and a burst of debris), the hull disappears, and the
+last heart — and it goes out with a bang: the ship **explodes** (a big blast:
+a bright crack over a deep rolling boom, a long white flash, a hard shake and
+a wide spray of 90 debris particles), the hull disappears, and the
 GAME OVER card comes up **only after the explosion has played out** (~1.4 s).
 
 ## 3. Entities & collisions
 
-Circle collisions on squared distances: bird (damage), alien (damage),
-lightning bolt (damage), cloud (soft obstacle, no damage). **A bird or alien
-the ship touches dies on impact** — its cry (a squawk, an alien squeal) and a
-burst in its place (feathers for birds, debris for aliens) — and the hurt
-still lands. 3 hearts; hit →
+The ship is a **silhouette of five circles** (nose cone, mid body, tail, both
+fins) rotated with its hull, so **any part of the ship touching anything is a
+collision** — clipping the tip or a fin hurts like a mid-body hit. Entities
+are circles on squared distances against those: bird (damage), alien
+(damage), lightning bolt (damage column), cloud (soft obstacle, no damage).
+**A bird or alien the ship touches dies on impact** — its cry (a squawk, an
+alien squeal) and a burst in its place (a spray of feathers for birds, a
+splatter of green blood for aliens) — and the hurt still lands. 3 hearts; hit →
 2 s invulnerability pulse + shake; shield absorbs one hit. Cloud contact gives
 a **one-time shove impulse** (160/60 px/s away from the puff centre) plus a
 capped climb penalty (≤ 180 px/s of scroll lost) while inside — never a
@@ -94,8 +98,8 @@ bounces shallow side skims (a touchdown on its top remains a crash landing),
 with a thud and a whisper of shake. All entities enter from beyond a screen
 edge (view-relative, camera-aware) and leave past the opposite one — nothing
 pops in or out mid-screen. Particles are Phaser emitters: strafe/retro gas
-cones, cloud poofs, explosion debris (with gravity), bird feathers and the
-crushed side's leak stream.
+cones, cloud poofs, explosion debris (with gravity), the bird's feather
+spray, the alien's green blood goo and the crushed side's leak stream.
 
 ### Hull damage
 
@@ -203,8 +207,9 @@ texture, repainted only when the altitude-quantised colour pair or the
 viewport changes, stars fade in over 45→85 km, and the ground with its
 **launch complex** — Czech pad flag, launch table with a flame trench and the
 lattice **service tower** (decks, crew arm, top-deck beacon) — **fades out**
-over the last stretch as it recedes. Rocket: white body, red
-nose & fins, porthole, and the **meatball insignia lettered NAŠE**
+over the last stretch as it recedes. Rocket: white body with rounded
+shoulders capped by a red **nose cone with one clean ogive tip**, red
+fins, porthole, and the **meatball insignia lettered NAŠE**
 (`drawMeatball`): blue sphere (a planet), white stars (space), red chevron
 wing (aeronautics, tip past the rim), white orbital ellipse (space travel)
 and white NAŠE lettering — the same meatball style, lettering swapped. Graphics

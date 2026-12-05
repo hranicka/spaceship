@@ -45,6 +45,14 @@ export class FlightScene extends Phaser.Scene {
       g.fillStyle(0xffffff, 1); g.fillCircle(8, 8, 8);
       g.generateTexture("puff", 16, 16); g.destroy();
     }
+    /* alien blood: a green goo blob (the Canvas renderer never tints, so
+       the colour lives in the texture itself) */
+    if (!this.textures.exists("goo")){
+      const g = this.add.graphics();
+      g.fillStyle(0x2e7d32, 1); g.fillCircle(8, 8, 8);
+      g.fillStyle(0x66bb6a, 1); g.fillCircle(6, 6, 4);
+      g.generateTexture("goo", 16, 16); g.destroy();
+    }
     this.ePuff = this.add.particles(0, 0, "puff", {
       speed: { min: 60, max: 170 }, lifespan: 380,
       scale: { start: 0.5, end: 0 }, alpha: { start: 0.85, end: 0 },
@@ -56,7 +64,7 @@ export class FlightScene extends Phaser.Scene {
       emitting: false,
     }).setDepth(4);
     this.eBoom = this.add.particles(0, 0, "puff", {
-      speed: { min: 80, max: 520 }, lifespan: 900, gravityY: 240,
+      speed: { min: 80, max: 640 }, lifespan: 900, gravityY: 240,
       /* constant size range: the Canvas renderer drops bursts whose scale
          interpolates from a min/max range, and it never tints — so debris
          is grey smoke that keeps its size and fades out via alpha */
@@ -69,12 +77,19 @@ export class FlightScene extends Phaser.Scene {
       scale: { start: 0.35, end: 0 }, alpha: { start: 0.55, end: 0 },
       tint: 0xb9c0c6, emitting: false,
     }).setDepth(4);
-    /* feathers: a bird struck out of the sky bursts into a falling puff */
+    /* feathers: a bird struck out of the sky bursts into a spray of falling
+       feathers */
     this.eFeather = this.add.particles(0, 0, "puff", {
-      speed: { min: 40, max: 150 }, lifespan: 600, gravityY: 150,
+      speed: { min: 60, max: 230 }, lifespan: 700, gravityY: 150,
       scale: { start: 0.45, end: 0 }, alpha: { start: 0.9, end: 0 },
       tint: 0xf4f4f4, emitting: false,
     }).setDepth(4);
+    /* alien blood: a struck monster bursts into green goo */
+    this.eGoo = this.add.particles(0, 0, "goo", {
+      speed: { min: 60, max: 320 }, lifespan: 800, gravityY: 300,
+      scale: { min: 0.5, max: 1.1 }, alpha: { start: 1, end: 0 },
+      emitting: false,
+    }).setDepth(5);
     this.shipLabel = this.add.text(0, 0, "NAŠE", {
       fontFamily: FONT, fontSize: "9px", fontStyle: "bold",
       color: "#ffffff",
@@ -227,8 +242,8 @@ export class FlightScene extends Phaser.Scene {
       onPoof: (x, y) => { SFX.poof(); this.ePoof.explode(8, x, y); },
       /* a struck bird or monster dies: its cry and a burst in its place */
       onDie: e => {
-        if (e.kind === "bird"){ SFX.cheep(); this.eFeather.explode(7, e.x, e.y); }
-        else { SFX.squeal(); this.eBoom.explode(e.big ? 16 : 10, e.x, e.y); }
+        if (e.kind === "bird"){ SFX.cheep(); this.eFeather.explode(16, e.x, e.y); }
+        else { SFX.squeal(); this.eGoo.explode(e.big ? 26 : 16, e.x, e.y); }
       },
     });
     run.alt += run.climb * dt / KM_PX;
@@ -443,9 +458,9 @@ export class FlightScene extends Phaser.Scene {
     run.dieT = 1.4; run.dieMsg = msg;
     SFX.boom();
     SFX.update(0, 0, 0, false);    // engine and wind fade under the boom
-    this.eBoom.explode(54, run.R.x, run.R.y);
-    this.cameras.main.flash(260, 255, 255, 255);
-    this.cameras.main.shake(350, 0.024);
+    this.eBoom.explode(90, run.R.x, run.R.y);
+    this.cameras.main.flash(420, 255, 255, 255);
+    this.cameras.main.shake(450, 0.032);
     this.bubble.setVisible(false);
     this.gBub.clear();
   }

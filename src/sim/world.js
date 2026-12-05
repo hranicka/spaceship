@@ -3,6 +3,20 @@ import { rnd, clamp, MON_HUES, GOD_ALT, BIRD_ALT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_
 /* squared distance — compare against squared radii */
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 
+/* the ship's silhouette as a few circles in local space — nose cone, mid
+   body, tail and both fins: any of them touching an entity counts as a hit,
+   so clipping the tip or a fin is a collision like any other */
+const SHIP_PARTS = [[0, -46, 13], [0, -4, 22], [0, 34, 22], [-34, 42, 9], [34, 42, 9]];
+export function shipHits(e, R){
+  const ca = Math.cos(R.ang), sa = Math.sin(R.ang);
+  for (const [px, py, pr] of SHIP_PARTS){
+    const x = R.x + px * ca - py * sa, y = R.y + px * sa + py * ca;
+    const rr = pr + e.r;
+    if ((e.x - x) ** 2 + (e.y - y) ** 2 < rr * rr) return true;
+  }
+  return false;
+}
+
 /* world state: star field, entity pool, spawn timers. Everything streams
    with the ship's vertical speed — the world down while climbing, up while
    falling, still while hovering — so the background always agrees with the
@@ -130,7 +144,7 @@ export class World {
         if (e.y > skyBot - 90){ e.bvy -= 420 * dt; e.flap += dt * 10; }
         if (e.y > skyBot + 30) e.gone = true;
         /* a bird the ship touches dies on impact */
-        if (!e.dead && dist2(e, R) < (e.r + 22) ** 2){
+        if (!e.dead && shipHits(e, R)){
           e.dead = true;
           env.onDie && env.onDie(e);
           env.onHurt("bird");
@@ -174,7 +188,7 @@ export class World {
         e.vy = dy / d * seek + e.sink;
         e.x += Math.sin(e.ph * freq + e.seed) * sway * dt;
         /* a monster the ship touches dies on impact */
-        if (!e.dead && dist2(e, R) < (e.r + 20) ** 2){
+        if (!e.dead && shipHits(e, R)){
           e.dead = true;
           env.onDie && env.onDie(e);
           env.onHurt("mon");

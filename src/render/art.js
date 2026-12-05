@@ -137,16 +137,17 @@ export function drawShip(g, thrust, t, dmg){
     const inner = q(-7, 46, 0, 46 + len * 0.55, 7, 46, 8);
     fill(g, YELLOW); g.fillPoints(inner, true);
   }
-  /* body */
+  /* body: shoulders at (±17,-40) — the nose cone caps them, so the rocket
+     gets one clean ogive tip instead of two overlapping cusps */
   const body = [
-    ...q(0, -52, 24, -20, 24, 10, 8), { x: 24, y: 44 }, { x: -24, y: 44 },
-    ...q(-24, 10, -24, -20, 0, -52, 8),
+    ...q(17, -40, 22, -28, 24, -6, 8), { x: 24, y: 44 }, { x: -24, y: 44 },
+    ...q(-24, -6, -22, -28, -17, -40, 8),
   ];
   fill(g, 0xf4f4f4); g.fillPoints(body, true);
   ink(g, 6); g.strokePoints(body, true);
-  /* nose */
-  const nose = [...q(0, -52, 16, -30, 20, -12, 8), { x: -20, y: -12 },
-                ...q(-20, -12, -16, -30, 0, -52, 8)];
+  /* nose cone: a single sharp tip at (0,-58), its base meeting the shoulders */
+  const nose = [...q(0, -58, 8, -50, 17, -40, 8), { x: -17, y: -40 },
+                ...q(-17, -40, -8, -50, 0, -58, 8)];
   fill(g, RED); g.fillPoints(nose, true);
   ink(g, 5); g.strokePoints(nose, true);
   /* fins */

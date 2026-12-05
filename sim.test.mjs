@@ -284,6 +284,20 @@ ok(died.length === 2 && died.includes("bird") && died.includes("mon"),
 ok(hurtK.length === 2 && hurtK.includes("bird") && hurtK.includes("mon"),
    "the impact still hurts the ship (" + hurtK.join(", ") + ")");
 
+/* collisions read the whole silhouette: the nose tip and both fins are
+   ship too — a touch there counts even though a centre circle misses it */
+const Rs = makeRocket(W, H);
+const ws = new World();
+let hits = 0;
+for (const [dx, dy] of [[0, -58], [0, -46], [34, 42], [-34, 42]])
+  ws.ents.push({ kind: "bird", x: Rs.x + dx, y: Rs.y + dy, vx: 0, vy: 0, r: 15,
+                 bvx: 0, bvy: 0, flap: 0, ph: 0, par: 0.9 });
+ws.update(dt, { W, H, R: Rs, alt: 3, climbPx: 0, groundY: 1e9,
+                vx0: 0, vx1: W, vy0: Rs.y - H, vy1: Rs.y + H, spawn: false,
+                onHurt: () => hits++, onPoof(){}, onDie(){} });
+ok(hits === 4, "nose tip, cone and both fins register as ship touches (" +
+   hits + "/4)");
+
 /* boost lifts the ceiling: a boosted climb out-runs the plain cap */
 const Rb = makeRocket(W, H), Rn = makeRocket(W, H);
 for (let i = 0; i < 60 * 3; i++){

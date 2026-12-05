@@ -72,7 +72,8 @@ caps, retro behaviour and world streaming testable headless:
 fall-is-real, retro brake/dive, lateral brake, strafe in both media,
 pad-idle quietness, population caps, the sky-band rule for birds and clouds,
 the floating-ship monster wake (hunters, drifters, zigs and side entries),
-impact deaths, the hull-damage leak). When
+impact deaths, the ship-silhouette collision (nose tip, cone, both fins),
+the hull-damage leak). When
 touching physics, extend the suite in
 the same change. World spawns also pause on a docked ship
 (`env.spawn`) and cap bird/cloud populations, so the pad never accumulates

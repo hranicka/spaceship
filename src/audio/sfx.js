@@ -88,8 +88,9 @@ export const SFX = {
   cheep(){ blip(1250, 0.06, "square", 0.16); blip(830, 0.09, "square", 0.13); burst(0.12, 0.08, 1500); },
   /* a struck monster's squeal: a falling groan over a burst */
   squeal(){ blip(340, 0.2, "sawtooth", 0.26); blip(170, 0.28, "sawtooth", 0.2); burst(0.18, 0.16, 500); },
-  /* the ship coming apart: a wide burst under a deep double thump */
-  boom(){ burst(0.6, 0.55, 130); blip(70, 0.5, "sawtooth", 0.4); blip(44, 0.8, "sine", 0.45); },
+  /* the ship coming apart: a bright crack over a wide blast and a deep
+     rolling double thump */
+  boom(){ burst(0.5, 0.35, 2500); burst(0.9, 0.7, 110); blip(60, 0.7, "sawtooth", 0.5); blip(38, 1.0, "sine", 0.55); },
   /* the god's bolt: a bright crack over a diving sawtooth zap */
   bolt(){
     if (!ctxA) return;
