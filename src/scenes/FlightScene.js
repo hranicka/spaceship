@@ -60,7 +60,7 @@ export class FlightScene extends Phaser.Scene {
       scale: { start: { min: 0.5, max: 1.2 }, end: 0 }, alpha: { start: 1, end: 0 },
       tint: [0xff8c1a, 0xffd23f, 0x9a9a9a, 0xe8e8e8], emitting: false,
     }).setDepth(5);
-    this.shipLabel = this.add.text(0, 0, "NASA", {
+    this.shipLabel = this.add.text(0, 0, "NAŠE", {
       fontFamily: FONT, fontSize: "9px", fontStyle: "bold",
       color: "#ffffff",
     }).setOrigin(0.5).setDepth(7);

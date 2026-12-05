@@ -5,7 +5,7 @@ How HOOMAN-1 plays, looks and feels. For the numbers behind the feel see
 
 ## 1. Premise
 
-Fly a cartoon NASA rocket from the pad to deep space and survive —
+Fly a cartoon NAŠE rocket from the launch pad to deep space and survive —
 **the score weighs both the flown distance and the flown time** (score =
 km + s). Birds and clouds guard the lower sky; at 100 km a human-like
 white-bearded **god on a cloud** judges you (lightning bolts or a blessing);
@@ -134,20 +134,20 @@ chrome without pinch/scroll gestures fighting the controls.
 
 ## 7. Visual style
 
-Simpsons-like: thick dark ink outlines (`#2b1d0e`), flat saturated fills,
+Comic-book style: thick dark ink outlines (`#2b1d0e`), flat saturated fills,
 one simple comic typeface (`--comic` in `index.html`, `FONT` in `config.js`)
 shared by the DOM HUD, the canvas text and the overlays, puffy clouds,
 chunky shapes. Sky gradient stops by altitude
 (`SKY` in `config.js`) and is blitted from one cached screen-fixed gradient
 texture, repainted only when the altitude-quantised colour pair or the
 viewport changes, stars fade in over 45→85 km, and the ground with its
-**launch complex** — pad flag, launch table with a flame trench and the
+**launch complex** — Czech pad flag, launch table with a flame trench and the
 lattice **service tower** (decks, crew arm, top-deck beacon) — **fades out**
 over the last stretch as it recedes. Rocket: white body, red
-nose & fins, porthole, and the **authentic NASA "meatball" insignia**
+nose & fins, porthole, and the **meatball insignia lettered NAŠE**
 (`drawMeatball`): blue sphere (a planet), white stars (space), red chevron
-wing (aeronautics, tip past the rim), white orbital ellipse (space travel),
-white NASA lettering — sphere-centered per NASA brand guidelines. Graphics
+wing (aeronautics, tip past the rim), white orbital ellipse (space travel)
+and white NAŠE lettering — the same meatball style, lettering swapped. Graphics
 layers are depth-ordered (sky < entities < ship < particles < countdown/bubble
 text); the puff texture is generated at runtime.
 

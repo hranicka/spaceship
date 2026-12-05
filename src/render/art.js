@@ -53,17 +53,16 @@ export function drawGround(g, W, H, y, sc, scy){
   F(0x7ec850);
   g.fillRect(sc - 400, y, W + 800, scy + H + 240 - y);
   S(INK, 8); g.strokeRect(sc - 400, y, W + 800, 10);
-  /* the launch complex at the home column: pad flag, launch table with a
-     flame trench, and the lattice service tower the rocket clears at
-     liftoff (the flag needs room: narrow portrait screens skip it) */
+  /* the launch complex at the home column: Czech pad flag, launch table
+     with a flame trench, and the lattice service tower the rocket clears
+     at liftoff (the flag needs room: narrow portrait screens skip it) */
   const px = W / 2;
   if (W >= 640){
     F(0x9a9a9a); g.fillRect(px - 218, y - 150, 5, 150);
     S(INK, 3); g.strokeRect(px - 218, y - 150, 5, 150);
     F(WHITE); g.fillRect(px - 213, y - 152, 48, 28);
-    F(0xc0392b);
-    for (let i = 0; i < 3; i++) g.fillRect(px - 213, y - 148 + i * 9, 48, 5);
-    F(0x0b3d91); g.fillRect(px - 213, y - 152, 20, 14);
+    F(0xc0392b); g.fillRect(px - 213, y - 138, 48, 14);
+    F(0x143f8c); g.fillTriangle(px - 213, y - 152, px - 213, y - 124, px - 189, y - 138);
     S(INK, 3); g.strokeRect(px - 213, y - 152, 48, 28);
   }
   F(0x9a9a9a); g.fillRect(px - 170, y - 26, 340, 26);
@@ -104,8 +103,8 @@ export function drawCrewArm(g, cx, cy, ang, alpha){
 }
 
 /* ---------------- the ship (drawn in local space) ---------------- */
-/* authentic NASA "meatball": blue sphere, stars, red chevron wing,
-   white orbit, NASA lettering (lettering is a Text object in the scene) */
+/* meatball-style insignia: blue sphere, stars, red chevron wing, white
+   orbit; the lettering (a Text object in the scene) reads NAŠE */
 export function drawMeatball(g, x, y, r){
   g.fillStyle(0x0b3d91, 1); g.fillCircle(x, y, r);
   ink(g, 2); g.strokeCircle(x, y, r);
