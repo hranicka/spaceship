@@ -115,8 +115,31 @@ for (let i = 0; i < 60 * 30; i++)
                   vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
 const nb2 = w2.ents.filter(e => e.kind === "bird").length;
 const nc2 = w2.ents.filter(e => e.kind === "cloud").length;
-ok(nb2 <= 7 && nc2 <= 5, "hovering low keeps bird/cloud populations capped (" +
+ok(nb2 <= 12 && nc2 <= 10, "hovering low keeps bird/cloud populations capped (" +
    nb2 + " birds / " + nc2 + " clouds)");
+
+/* the low sky is busy: climbing through it streams flocks and a cloud deck
+   past the ship, not an empty sky */
+const Rlow = makeRocket(W, H);
+const w3 = new World();
+for (let i = 0; i < 60 * 4; i++)
+  w3.update(dt, { W, H, R: Rlow, alt: 2, climbPx: 380, vx0: 0, vx1: W,
+                  vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
+const nb3 = w3.ents.filter(e => e.kind === "bird").length;
+const nc3 = w3.ents.filter(e => e.kind === "cloud").length;
+ok(nb3 >= 4 && nc3 >= 2, "the low sky streams flocks and clouds past the ship (" +
+   nb3 + " birds / " + nc3 + " clouds)");
+
+/* hovering low: nothing streams, so birds and clouds cross the visible
+   span from the sides instead — a still sky is never empty either */
+const w4 = new World();
+for (let i = 0; i < 60 * 4; i++)
+  w4.update(dt, { W, H, R: Rlow, alt: 2, climbPx: 0, vx0: 0, vx1: W,
+                  vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
+const nb4 = w4.ents.filter(e => e.kind === "bird").length;
+const nc4 = w4.ents.filter(e => e.kind === "cloud").length;
+ok(nb4 >= 3 && nc4 >= 1, "hovering low still fills the sky from the sides (" +
+   nb4 + " birds / " + nc4 + " clouds)");
 
 /* boost lifts the ceiling: a boosted climb out-runs the plain cap */
 const Rb = makeRocket(W, H), Rn = makeRocket(W, H);

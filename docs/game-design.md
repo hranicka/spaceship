@@ -56,9 +56,13 @@ continuous pin. Birds flap faster in the ship's airflow (climb rate) and
 lateral sway — static objects the ship flies around, with no pursuit, no
 weaving and no wake-chasing; `drift`/`zig`/`hunter` differ only in sway
 width, `big` is slow and horned. Spawn rate ramps with altitude, **but
-spawning pauses while the rocket is docked** and the low-atmosphere
-populations are capped (7 birds, 5 clouds) — idling or hovering near the
-pad never stacks traffic above it. The
+spawning pauses while the rocket is docked** — and the low sky is busy:
+birds arrive in **flocks of 2–4** and the cloud deck is steady, so the
+climb through the atmosphere is full of life; on a still day (hovering,
+nothing streaming) birds and clouds instead **cross the visible span from
+the sides** — a still sky is never empty — while the populations stay
+capped (12 birds, 10 clouds), so density stays bounded and neither a long
+hover nor a long wait ever becomes an endless crowd. The
 launch-site furniture is solid too: the **flag pole and the tower legs
 bounce the ship**, and the launch table bounces shallow side skims (a
 touchdown on its top remains a crash landing), with a thud and a whisper of

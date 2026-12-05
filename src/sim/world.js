@@ -1,4 +1,4 @@
-import { rnd, MON_HUES, GOD_ALT, BIRD_ALT, CLOUD_ALT } from "../config.js";
+import { rnd, clamp, MON_HUES, GOD_ALT, BIRD_ALT, CLOUD_ALT } from "../config.js";
 
 /* squared distance — compare against squared radii */
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
@@ -20,18 +20,32 @@ export class World {
   }
 
   /* birds enter from the sides just above the view top and stream into
-     view with the climb — never popping into existence mid-screen */
-  spawnBird(vx0, vx1, vy0){
-    const fromLeft = Math.random() < 0.5;
-    this.ents.push({ kind: "bird", x: fromLeft ? vx0 - 40 : vx1 + 40, y: rnd(vy0 - 70, vy0 - 20),
-      vx: (fromLeft ? 1 : -1) * rnd(120, 220), vy: 0, r: 15,
+     view with the climb — never popping into existence mid-screen. A whole
+     flock arrives together on one side, staggered along the entry. Hovering
+     (no climb) changes the geometry: nothing streams, so birds instead fly
+     across the visible span from off-screen sides, like a calm day */
+  spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover){
+    const dir = fromLeft ? 1 : -1;
+    const y = hover
+      ? clamp(rnd(vy0 + 40, vy1 - 40) + i * rnd(10, 20), vy0 + 20, vy1 - 20)
+      : rnd(vy0 - 70, vy0 - 20) + i * rnd(14, 26);
+    this.ents.push({ kind: "bird",
+      x: (fromLeft ? vx0 - 40 : vx1 + 40) - dir * i * rnd(34, 50),
+      y,
+      vx: dir * rnd(120, 220), vy: 0, r: 15,
       bvx: 0, bvy: 0, flap: Math.random() * 6, ph: 0, par: 0.9 });
   }
-  spawnCloud(vx0, vx1, vy0){
+  /* clouds ride the climb from above the view; hovering drifts them across
+     the visible span from one side, so a still sky is never empty */
+  spawnCloud(vx0, vx1, vy0, vy1, hover){
     const puffs = [];
     const n = 3 + (Math.random() * 3 | 0);
     for (let i = 0; i < n; i++) puffs.push({ dx: rnd(-40, 40), dy: rnd(-16, 16), r: rnd(20, 34) });
-    this.ents.push({ kind: "cloud", x: rnd(vx0, vx1), y: vy0 - 120, vx: rnd(-25, 25),
+    const fromLeft = Math.random() < 0.5;
+    this.ents.push({ kind: "cloud",
+      x: hover ? (fromLeft ? vx0 - 20 : vx1 + 20) : rnd(vx0, vx1),
+      y: hover ? rnd(vy0 + 60, vy1 - 60) : vy0 - 120,
+      vx: hover ? (fromLeft ? rnd(30, 55) : -rnd(30, 55)) : rnd(-25, 25),
       vy: 0, r: rnd(38, 60), puffs, ph: 0, par: 0.6 });
   }
   /* aliens drift in from above like debris in a field — slow sinkers,
@@ -126,26 +140,31 @@ export class World {
     }
 
     /* spawns gated by altitude: birds only where real birds fly, clouds up
-       to the cloud deck, aliens only in space. `spawn: false` pauses bird
-       and cloud spawns — the docked pad stays quiet, so idling there never
-       stacks a traffic jam above it — and the low-atmosphere populations
-       are capped so hovering can never accumulate them either */
+       to the cloud deck, aliens only in space. The low sky is busy — flocks
+       of birds and a steady cloud deck — but `spawn: false` pauses bird and
+       cloud spawning entirely (the docked pad stays quiet, so idling there
+       never stacks a traffic jam above it) and the populations are capped
+       (12 birds, 10 clouds) so hovering can never accumulate them either */
     this.tBird -= dt; this.tCloud -= dt; this.tMon -= dt;
     const spawnOn = env.spawn !== false;
+    /* hover (no climb): nothing streams into view, so spawns cross the
+       visible span from the sides instead of parking above the view top */
+    const hover = Math.abs(climbPx) < 60;
     if (spawnOn && this.tBird <= 0 && alt < BIRD_ALT){
       let nb = 0; for (const e of this.ents) if (e.kind === "bird") nb++;
-      if (nb < 7){
-        this.tBird = rnd(0.7, 1.5);
-        this.spawnBird(vx0, vx1, vy0);
-        if (alt < BIRD_ALT * 0.5 && nb < 6 && Math.random() < 0.6)
-          this.spawnBird(vx0, vx1, vy0);
+      if (nb < 12){
+        this.tBird = rnd(0.35, 0.8);
+        const fromLeft = Math.random() < 0.5;
+        const flock = 2 + (Math.random() * 3 | 0);
+        for (let i = 0; i < flock && nb + i < 12; i++)
+          this.spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover);
       }
     }
     if (spawnOn && this.tCloud <= 0 && alt < CLOUD_ALT){
       let nc = 0; for (const e of this.ents) if (e.kind === "cloud") nc++;
-      if (nc < 5){
-        this.tCloud = rnd(1.6, 3.2);
-        this.spawnCloud(vx0, vx1, vy0);
+      if (nc < 10){
+        this.tCloud = rnd(0.7, 1.6);
+        this.spawnCloud(vx0, vx1, vy0, vy1, hover);
       }
     }
     if (alt >= GOD_ALT && this.tMon <= 0){
