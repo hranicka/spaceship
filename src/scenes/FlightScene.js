@@ -57,14 +57,23 @@ export class FlightScene extends Phaser.Scene {
     }).setDepth(4);
     this.eBoom = this.add.particles(0, 0, "puff", {
       speed: { min: 80, max: 520 }, lifespan: 900, gravityY: 240,
-      scale: { start: { min: 0.5, max: 1.2 }, end: 0 }, alpha: { start: 1, end: 0 },
-      tint: [0xff8c1a, 0xffd23f, 0x9a9a9a, 0xe8e8e8], emitting: false,
+      /* constant size range: the Canvas renderer drops bursts whose scale
+         interpolates from a min/max range, and it never tints — so debris
+         is grey smoke that keeps its size and fades out via alpha */
+      scale: { min: 0.5, max: 1.2 }, alpha: { start: 1, end: 0 },
+      emitting: false,
     }).setDepth(5);
     /* the crushed side leaks: a thin grey stream from the cracked pod */
     this.eLeak = this.add.particles(0, 0, "puff", {
       speed: { min: 30, max: 85 }, lifespan: 260,
       scale: { start: 0.35, end: 0 }, alpha: { start: 0.55, end: 0 },
       tint: 0xb9c0c6, emitting: false,
+    }).setDepth(4);
+    /* feathers: a bird struck out of the sky bursts into a falling puff */
+    this.eFeather = this.add.particles(0, 0, "puff", {
+      speed: { min: 40, max: 150 }, lifespan: 600, gravityY: 150,
+      scale: { start: 0.45, end: 0 }, alpha: { start: 0.9, end: 0 },
+      tint: 0xf4f4f4, emitting: false,
     }).setDepth(4);
     this.shipLabel = this.add.text(0, 0, "NAŠE", {
       fontFamily: FONT, fontSize: "9px", fontStyle: "bold",
@@ -114,24 +123,30 @@ export class FlightScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     const run = this.run, R = run.R;
     if (!run.paused && run.phase !== "over"){
-      run.invuln = Math.max(0, run.invuln - dt);
-      run.shield = Math.max(0, run.shield - dt);
-      run.t += dt;
-      /* the score is flown time and flown distance: not on the pad, not
-         during the countdown */
-      if (!run.onPad && run.countdown <= 0){
-        run.time += dt;
-        run.dist += Math.hypot(R.vx, R.vy) / 60 * dt;   // km on the game scale
+      if (run.phase === "dying"){
+        /* the wreck's explosion plays out before the card comes up */
+        run.dieT -= dt;
+        if (run.dieT <= 0) this.gameOver(run.dieMsg);
+      } else {
+        run.invuln = Math.max(0, run.invuln - dt);
+        run.shield = Math.max(0, run.shield - dt);
+        run.t += dt;
+        /* the score is flown time and flown distance: not on the pad, not
+           during the countdown */
+        if (!run.onPad && run.countdown <= 0){
+          run.time += dt;
+          run.dist += Math.hypot(R.vx, R.vy) / 60 * dt;   // km on the game scale
+        }
+        /* keyboard and on-screen touch controls merge into one input state
+           (reused object: no per-frame allocation) */
+        const input = this.lastInput;
+        input.left = this.keys.LEFT.isDown || this.keys.A.isDown || touch.left;
+        input.right = this.keys.RIGHT.isDown || this.keys.D.isDown || touch.right;
+        input.burn = this.keys.UP.isDown || this.keys.W.isDown || touch.burn;
+        input.reverse = this.keys.DOWN.isDown || this.keys.S.isDown || touch.reverse;
+        input.boost = this.keys.SHIFT.isDown || touch.boost;
+        this.stepLaunch(dt, W, H, input);
       }
-      /* keyboard and on-screen touch controls merge into one input state
-         (reused object: no per-frame allocation) */
-      const input = this.lastInput;
-      input.left = this.keys.LEFT.isDown || this.keys.A.isDown || touch.left;
-      input.right = this.keys.RIGHT.isDown || this.keys.D.isDown || touch.right;
-      input.burn = this.keys.UP.isDown || this.keys.W.isDown || touch.burn;
-      input.reverse = this.keys.DOWN.isDown || this.keys.S.isDown || touch.reverse;
-      input.boost = this.keys.SHIFT.isDown || touch.boost;
-      this.stepLaunch(dt, W, H, input);
     }
     /* camera: platformer dead-zone follow — the ship roams a central zone
        while the camera holds still, and glides after it outside the zone */
@@ -210,6 +225,11 @@ export class FlightScene extends Phaser.Scene {
       spawn: !run.onPad,
       onHurt: kind => this.hurt(kind),
       onPoof: (x, y) => { SFX.poof(); this.ePoof.explode(8, x, y); },
+      /* a struck bird or monster dies: its cry and a burst in its place */
+      onDie: e => {
+        if (e.kind === "bird"){ SFX.cheep(); this.eFeather.explode(7, e.x, e.y); }
+        else { SFX.squeal(); this.eBoom.explode(e.big ? 16 : 10, e.x, e.y); }
+      },
     });
     run.alt += run.climb * dt / KM_PX;
     /* the ground is real: sink onto it with speed and the run ends as a
@@ -223,7 +243,7 @@ export class FlightScene extends Phaser.Scene {
        from the airspeed-driven wind layer; boost raises both */
     const thrust = input.burn ? (input.boost ? 1.6 : 1.15) : 0;
     SFX.update(thrust, density, Math.hypot(R.vx, R.vy), !run.onPad);
-    if (run.alt >= GOD_ALT && !run.godSpent){ run.godSpent = true; this.beginGod(W); }
+    if (run.alt >= GOD_ALT && !run.godSpent){ run.godSpent = true; this.beginGod(); }
   }
 
   /* strafe gas: cone from the nozzle opposite the strafe, sprayed away from
@@ -314,14 +334,23 @@ export class FlightScene extends Phaser.Scene {
   }
 
   /* the god encounter: he descends, holds the climb below his cloud throne
-     (the ship stays fully controllable the whole time), speaks, throws
-     dodgeable bolts or blesses, then departs upward — flight resumes */
+     and follows the ship across the sky, speaks, throws dodgeable bolts the
+     moment the speech is done — and a blessed visit crowns the volley with
+     the blessing line — then departs upward; flight resumes */
   stepGod(dt, H){
     const run = this.run, g = run.god;
     if (!g) return;
     const R = run.R;
-    if (run.godTimer < 5.2){
+    /* the act: four speech lines (1.5 s each), the warned volley right after
+       the speech, the blessing line + shield after the volley on blessed
+       visits, then departure */
+    const blessAt = 7.8;
+    const end = run.godBless ? blessAt + 2 : 8.8;
+    if (run.godTimer < end){
       run.godTimer += dt;
+      /* he follows the ship: the throne eases horizontally onto the rocket,
+         so wherever the ship roams the god keeps its place above it */
+      g.x += (R.x - g.x) * Math.min(1, dt * 3);
       /* he holds his throne at 16 % of the *view*, so he stays framed while
          the camera glides; the divine ceiling a throne-width below him keeps
          the ship at a clear distance — eased down, a soft press, never a
@@ -333,8 +362,10 @@ export class FlightScene extends Phaser.Scene {
         R.vy *= Math.exp(-6 * dt);
         R.y += (ceil - R.y) * Math.min(1, 4 * dt);
       }
-      const line = GOD_LINES[Math.min(GOD_LINES.length - 1,
-                                       Math.floor(run.godTimer / 1.5))];
+      /* the speech: the four opening lines, then — on a blessed visit — the
+         blessing line once the volley is loose */
+      const line = GOD_LINES[run.godBless && run.godTimer >= blessAt ? 4
+        : Math.min(3, Math.floor(run.godTimer / 1.5))];
       /* bubble under the cloud throne, tail pointing up at the god;
          hidden until he has descended into view (screen space) */
       const vis = g.y - this.cameras.main.scrollY > 40;
@@ -353,15 +384,15 @@ export class FlightScene extends Phaser.Scene {
         this.gBub.fillStyle(WHITE, 1);
         this.gBub.fillTriangle(b.x - 9, b.y + 3, b.x + 9, b.y + 3, b.x, b.y - 15);
       }
-      /* the storm always comes: three warned shots with lead on the ship */
-      const shots = [2.2, 3.0, 3.8];
+      /* the storm always comes — and only once the speech is done: three
+         warned shots with lead on the ship */
+      const shots = [6.0, 6.8, 7.6];
       while (run.godFired < shots.length && run.godTimer >= shots[run.godFired]){
         this.world.spawnBolt(R.x + R.vx * 0.35 + rnd(-40, 40),
                              this.cameras.main.scrollY);
         run.godFired++;
       }
-      /* half the visits also carry a blessing */
-      if (run.godBless && run.godTimer >= 2.6 && run.godStep === 0){
+      if (run.godBless && run.godTimer >= blessAt && run.godStep === 0){
         run.godStep = 1; run.shield = 8;
         SFX.bless(); this.cameras.main.flash(200, 255, 255, 255);
       }
@@ -374,20 +405,20 @@ export class FlightScene extends Phaser.Scene {
     }
   }
 
-  beginGod(W){
+  beginGod(){
     const run = this.run;
     run.godStep = 0; run.godTimer = 0; run.godFired = 0;
     run.godBless = Math.random() < 0.5;
     run.godPlan = run.godBless ? "bolts+bless" : "bolts";
-    run.god = { x: this.cameras.main.scrollX + W * 0.5,
-                y: this.cameras.main.scrollY - 170, alpha: 1 };
+    /* he appears straight above the ship, not above the view */
+    run.god = { x: run.R.x, y: this.cameras.main.scrollY - 170, alpha: 1 };
     this.world.ents = this.world.ents.filter(e => e.kind === "cloud");
     this.world.tMon = 6;      // no alien drops while the god holds the stage
   }
 
   hurt(kind){
     const run = this.run;
-    if (run.invuln > 0 || run.phase === "over") return;
+    if (run.invuln > 0 || run.phase === "over" || run.phase === "dying") return;
     if (run.shield > 0){
       run.shield = 0; run.invuln = 1.2;
       SFX.bless(); this.cameras.main.flash(180, 255, 255, 255);
@@ -396,7 +427,23 @@ export class FlightScene extends Phaser.Scene {
     run.hearts--; run.invuln = 2;
     SFX.hit();
     this.cameras.main.shake(200, 0.012);
-    if (run.hearts <= 0) this.gameOver();
+    if (run.hearts <= 0) this.die();
+  }
+
+  /* the last heart: the ship comes apart — boom, flash and shake — and the
+     game-over card follows only once the explosion has played out */
+  die(msg){
+    const run = this.run;
+    if (run.phase === "dying" || run.phase === "over") return;
+    run.phase = "dying";
+    run.dieT = 1.4; run.dieMsg = msg;
+    SFX.boom();
+    SFX.update(0, 0, 0, false);    // engine and wind fade under the boom
+    this.eBoom.explode(54, run.R.x, run.R.y);
+    this.cameras.main.flash(260, 255, 255, 255);
+    this.cameras.main.shake(350, 0.024);
+    this.bubble.setVisible(false);
+    this.gBub.clear();
   }
 
   /* touching the ground with sink speed: a crash landing — one heart and the
@@ -413,7 +460,7 @@ export class FlightScene extends Phaser.Scene {
     SFX.hit();
     this.cameras.main.shake(300, 0.02);
     this.eBoom.explode(30, R.x, R.y);
-    if (run.hearts <= 0){ this.gameOver("CRASH LANDING"); return; }
+    if (run.hearts <= 0){ this.die("CRASH LANDING"); return; }
     const W = this.scale.width, H = this.scale.height;
     run.onPad = true;
     R.x = W / 2; R.vx = 0; R.vy = 0; R.rv = 0; R.ang = 0;
@@ -490,10 +537,6 @@ export class FlightScene extends Phaser.Scene {
     const run = this.run;
     run.phase = "over";
     run.god = null;                       // no frozen god behind the card
-    /* the last heart is the crash: blow the ship apart behind the card */
-    this.eBoom.explode(54, run.R.x, run.R.y);
-    this.cameras.main.flash(260, 255, 255, 255);
-    this.cameras.main.shake(350, 0.024);
     this.bubble.setVisible(false);
     this.gBub.clear();
     /* failure goes fully silent: loops and one-shots alike stop dead */
@@ -533,6 +576,10 @@ export class FlightScene extends Phaser.Scene {
 
     const sx = R.x, sy = R.y;
     const thrust = this.thrustSm === undefined ? 0 : this.thrustSm;
+    /* the wreck is gone: once the ship has exploded, only the debris shows */
+    const wreck = run.phase === "dying";
+    this.gShip.setVisible(!wreck);
+    this.shipLabel.setVisible(!wreck);
     this.gShip.clear();
     this.gShip.setPosition(sx, sy).setRotation(R.ang);
     /* hit feedback: a soft pulse, not a square-wave strobe */

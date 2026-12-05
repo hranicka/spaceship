@@ -1,4 +1,4 @@
-import { rnd, clamp, MON_HUES, GOD_ALT, BIRD_ALT, CLOUD_ALT } from "../config.js";
+import { rnd, clamp, MON_HUES, GOD_ALT, BIRD_ALT, CLOUD_ALT, CLOUD_LOW_ALT } from "../config.js";
 
 /* squared distance — compare against squared radii */
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
@@ -124,7 +124,12 @@ export class World {
         e.x += e.bvx * dt; e.y += e.bvy * dt;
         /* birds fly in the sky only: the ground is a floor they never cross */
         if (e.y > skyBot){ e.y = skyBot; if (e.bvy > 0) e.bvy = 0; }
-        if (dist2(e, R) < (e.r + 22) ** 2) env.onHurt("bird");
+        /* a bird the ship touches dies on impact */
+        if (!e.dead && dist2(e, R) < (e.r + 22) ** 2){
+          e.dead = true;
+          env.onDie && env.onDie(e);
+          env.onHurt("bird");
+        }
       } else if (e.kind === "cloud"){
         if (dist2(e, R) < (e.r + 24) ** 2){
           /* soft obstacle: one shove impulse on first touch plus a climb
@@ -160,7 +165,12 @@ export class World {
         e.vx = dx / d * seek;
         e.vy = dy / d * seek + e.sink;
         e.x += Math.sin(e.ph * freq + e.seed) * sway * dt;
-        if (dist2(e, R) < (e.r + 20) ** 2) env.onHurt("mon");
+        /* a monster the ship touches dies on impact */
+        if (!e.dead && dist2(e, R) < (e.r + 20) ** 2){
+          e.dead = true;
+          env.onDie && env.onDie(e);
+          env.onHurt("mon");
+        }
       } else if (e.kind === "bolt"){
         if (e.warn > 0){ e.warn -= dt; }
         else {
@@ -170,18 +180,20 @@ export class World {
         }
       }
     }
-    /* cull in place: no per-frame array allocations */
+    /* cull in place: no per-frame array allocations; struck entities go too */
     for (let i = this.ents.length - 1; i >= 0; i--){
       const e = this.ents[i];
-      if (!(e.y < vy1 + 160 && e.y > vy0 - 400 && e.x > vx0 - 160 && e.x < vx1 + 160)) this.ents.splice(i, 1);
+      if (e.dead || !(e.y < vy1 + 160 && e.y > vy0 - 400 && e.x > vx0 - 160 && e.x < vx1 + 160))
+        this.ents.splice(i, 1);
     }
 
     /* spawns gated by altitude: birds only where real birds fly, clouds up
-       to the cloud deck, aliens only in space. The low sky is busy — flocks
-       of birds and a steady cloud deck — but `spawn: false` pauses bird and
-       cloud spawning entirely (the docked pad stays quiet, so idling there
-       never stacks a traffic jam above it) and the populations are capped
-       (12 birds, 10 clouds) so hovering can never accumulate them either */
+       to the cloud deck (denser below CLOUD_LOW_ALT), aliens only in space.
+       The low sky is busy — flocks of birds and a cloud deck — but
+       `spawn: false` pauses bird and cloud spawning entirely (the docked pad
+       stays quiet, so idling there never stacks a traffic jam above it) and
+       the populations are capped (12 birds, 10 clouds — 16 in the launch
+       deck) so hovering can never accumulate them either */
     this.tBird -= dt; this.tCloud -= dt; this.tMon -= dt;
     const spawnOn = env.spawn !== false;
     /* hover (no climb): nothing streams into view, so spawns cross the
@@ -199,8 +211,11 @@ export class World {
     }
     if (spawnOn && this.tCloud <= 0 && alt < CLOUD_ALT){
       let nc = 0; for (const e of this.ents) if (e.kind === "cloud") nc++;
-      if (nc < 10){
-        this.tCloud = rnd(0.7, 1.6);
+      /* the launch sky is cloudier: a denser deck (faster arrivals, higher
+         cap) up to CLOUD_LOW_ALT, thinning to the steady deck above */
+      const low = alt < CLOUD_LOW_ALT;
+      if (nc < (low ? 16 : 10)){
+        this.tCloud = low ? rnd(0.3, 0.65) : rnd(0.7, 1.6);
         this.spawnCloud(vx0, vx1, vy0, vy1, hover);
       }
     }

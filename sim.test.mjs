@@ -105,12 +105,13 @@ for (let i = 0; i < 60; i++){
 ok(R3.vx < -60 && R4.vx < -100,
    "strafe works in atmosphere and vacuum (" + Math.round(R3.vx) + " / " + Math.round(R4.vx) + ")");
 
-/* hull damage at the last heart: the crushed side leaks (a constant push
-   toward it) and its strafe reacts weak; a clean hull leaks nothing */
+/* hull damage at the last heart: the crushed side leaks — the escaping gas
+   acts like a small thruster on that side, pushing the ship away from the
+   damage — and its strafe reacts weak; a clean hull leaks nothing */
 const Rd = makeRocket(W, H);
 for (let i = 0; i < 60; i++)
   stepRocket(Rd, { burn: false, reverse: false, left: false, right: false, boost: false }, 120, dt, { side: -1 });
-ok(Rd.vx < -40, "the leak pushes the ship toward the damaged side (" +
+ok(Rd.vx > 40, "the leak pushes the ship away from the damaged side (" +
    Math.round(Rd.vx) + " px/s after 1 s)");
 const Rw = makeRocket(W, H);
 for (let i = 0; i < 60; i++)
@@ -140,7 +141,7 @@ for (let i = 0; i < 60 * 30; i++)
                   vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
 const nb2 = w2.ents.filter(e => e.kind === "bird").length;
 const nc2 = w2.ents.filter(e => e.kind === "cloud").length;
-ok(nb2 <= 12 && nc2 <= 10, "hovering low keeps bird/cloud populations capped (" +
+ok(nb2 <= 12 && nc2 <= 16, "hovering low keeps bird/cloud populations capped (" +
    nb2 + " birds / " + nc2 + " clouds)");
 
 /* the low sky is busy: climbing through it streams flocks and a cloud deck
@@ -153,7 +154,7 @@ for (let i = 0; i < 60 * 4; i++)
                   vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
 const nb3 = w3.ents.filter(e => e.kind === "bird").length;
 const nc3 = w3.ents.filter(e => e.kind === "cloud").length;
-ok(nb3 >= 4 && nc3 >= 2, "the low sky streams flocks and clouds past the ship (" +
+ok(nb3 >= 4 && nc3 >= 3, "the low sky streams flocks and a cloudier deck past the ship (" +
    nb3 + " birds / " + nc3 + " clouds)");
 
 /* hovering low: nothing streams, so birds and clouds cross the visible
@@ -243,6 +244,26 @@ ok(huntVx <= 45, "pursuit stays gentle while the ship flies (max |vx| " +
    huntVx.toFixed(0) + ")");
 ok(total > 0 && towards === total,
    "every monster steers its pursuit toward the ship");
+
+/* birds and monsters the ship touches die on impact: gone from the field,
+   one death event each, and the hurt still lands */
+const Rx = makeRocket(W, H); Rx.y = 300;
+const wd = new World();
+const died = [], hurtK = [];
+wd.ents.push({ kind: "bird", x: Rx.x + 10, y: Rx.y, vx: 0, vy: 0, r: 15,
+                bvx: 0, bvy: 0, flap: 0, ph: 0, par: 0.9 });
+wd.ents.push({ kind: "mon", type: "hunter", big: false, x: Rx.x - 10, y: Rx.y,
+               vx: 0, vy: 20, sink: 20, dvx: 40, r: 24, ph: 0, seed: 0,
+               hue: 120, par: 0.8 });
+wd.update(dt, { W, H, R: Rx, alt: 3, climbPx: 0, groundY: 1e9,
+                vx0: 0, vx1: W, vy0: 0, vy1: H,
+                spawn: false, onHurt: k => hurtK.push(k), onPoof(){},
+                onDie: e => died.push(e.kind) });
+ok(wd.ents.length === 0, "struck birds and monsters leave the field");
+ok(died.length === 2 && died.includes("bird") && died.includes("mon"),
+   "each struck creature reports its death (" + died.join(", ") + ")");
+ok(hurtK.length === 2 && hurtK.includes("bird") && hurtK.includes("mon"),
+   "the impact still hurts the ship (" + hurtK.join(", ") + ")");
 
 /* boost lifts the ceiling: a boosted climb out-runs the plain cap */
 const Rb = makeRocket(W, H), Rn = makeRocket(W, H);

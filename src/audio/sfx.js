@@ -84,6 +84,12 @@ export const SFX = {
     s.start(t); s.stop(t + 0.3);
   },
   poof(){ burst(0.25, 0.25, 900); },
+  /* a struck bird's squawk: two falling chirps over a flutter */
+  cheep(){ blip(1250, 0.06, "square", 0.16); blip(830, 0.09, "square", 0.13); burst(0.12, 0.08, 1500); },
+  /* a struck monster's squeal: a falling groan over a burst */
+  squeal(){ blip(340, 0.2, "sawtooth", 0.26); blip(170, 0.28, "sawtooth", 0.2); burst(0.18, 0.16, 500); },
+  /* the ship coming apart: a wide burst under a deep double thump */
+  boom(){ burst(0.6, 0.55, 130); blip(70, 0.5, "sawtooth", 0.4); blip(44, 0.8, "sine", 0.45); },
   thunder(){ burst(0.6, 0.7, 120); blip(55, 0.6, "sawtooth", 0.45); },
   bless(){ blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16); },
   over(){ blip(220, 0.4, "sawtooth", 0.3); blip(160, 0.6, "sawtooth", 0.3); },

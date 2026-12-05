@@ -45,12 +45,17 @@ but the sky is not forgiving:
 sink onto the ground with speed and it is a **crash landing** (one heart, the
 ship is reflown from the pad; a shield bounces it off instead, and the camera
 cuts back to the pad framing under the flash). The only other way out is the
-last heart.
+last heart — and it goes out with a bang: the ship **explodes** (a deep boom,
+a white flash, a shake and a burst of debris), the hull disappears, and the
+GAME OVER card comes up **only after the explosion has played out** (~1.4 s).
 
 ## 3. Entities & collisions
 
 Circle collisions on squared distances: bird (damage), alien (damage),
-lightning bolt (damage), cloud (soft obstacle, no damage). 3 hearts; hit →
+lightning bolt (damage), cloud (soft obstacle, no damage). **A bird or alien
+the ship touches dies on impact** — its cry (a squawk, an alien squeal) and a
+burst in its place (feathers for birds, debris for aliens) — and the hurt
+still lands. 3 hearts; hit →
 2 s invulnerability pulse + shake; shield absorbs one hit. Cloud contact gives
 a **one-time shove impulse** (160/60 px/s away from the puff centre) plus a
 capped climb penalty (≤ 180 px/s of scroll lost) while inside — never a
@@ -68,19 +73,23 @@ wide, `hunter` homes in on the ship (up to 115 px/s), `big` stays heavy and
 slow (under half the sink) — so stalling in space is neither safe nor
 possible; the whole mission is to **not get touched**. Spawn rate ramps
 with altitude, **but spawning pauses while the rocket is docked** — and the
-low sky is busy: birds arrive in **flocks of 2–4** and the cloud deck is
-steady, so the climb through the atmosphere is full of life; on a still day
+low sky is busy: birds arrive in **flocks of 2–4** and the **launch sky
+(ground up to 8 km) carries a cloudier deck** — faster arrivals and a higher
+cap — thinning to the steady deck above, so the climb through the atmosphere
+is full of life; on a still day
 (hovering, nothing streaming) birds and clouds instead **cross the visible
 span from the sides — the sky part of it, never the ground strip** — a still
 sky is never empty — while the populations stay capped (12 birds, 10
-clouds), so density stays bounded and neither a long hover nor a long wait
-ever becomes an endless crowd. The launch-site furniture is solid too: the
+clouds — 16 in the launch deck), so density stays bounded and neither a long
+hover nor a long wait ever becomes an endless crowd. The launch-site
+furniture is solid too: the
 **flag pole and the tower legs bounce the ship**, and the launch table
 bounces shallow side skims (a touchdown on its top remains a crash landing),
 with a thud and a whisper of shake. All entities enter from beyond a screen
 edge (view-relative, camera-aware) and leave past the opposite one — nothing
 pops in or out mid-screen. Particles are Phaser emitters: strafe/retro gas
-cones, cloud poofs and explosion debris (with gravity).
+cones, cloud poofs, explosion debris (with gravity), bird feathers and the
+crushed side's leak stream.
 
 ### Hull damage
 
@@ -89,8 +98,9 @@ pristine**, **two hearts scratches** (ink nicks and scorch smudges), **one
 heart a crushed side** — picked once, left or right: a jagged bite out of
 the plating with exposed ribs, a bent and cracked fin, scorch trailing aft
 and the side thruster pod cracked. The crushed side's thruster **leaks,
-always**: a constant 50 px/s² push toward the damaged side, so the ship's
-horizontal speed grows that way until you counter it, while that side's
+always**: the escaping gas acts like a small thruster firing on that side,
+so a constant 50 px/s² pushes the ship **away from the damaged side** — the
+horizontal speed grows that way until you counter it — while that side's
 strafe reacts at 35 % power with a misfire flicker instead of normally —
 and grey leak gas streams from the cracked pod the whole time.
 
@@ -98,7 +108,9 @@ and grey leak gas streams from the cracked pod the whole time.
 
 Human-like old man: face with eyes, nose, mustache and beard, halo, cloud
 throne, lightning bolt in a raised hand. He **descends to 16 % of the view**
-and stays there for ~5 s while the flight continues around him:
+straight above the ship and **follows it** — the throne eases horizontally
+onto the rocket, so wherever the ship roams the god keeps its place above it
+while the flight continues around him:
 
 - **Divine ceiling** a throne-width (`god.y + 300`) below him: above it the
   climb bleeds off (exponential damping) and the ship eases back — a **soft
@@ -107,13 +119,17 @@ and stays there for ~5 s while the flight continues around him:
   control either way.
 - Speech bubble under the cloud throne (ink border + upward tail), lines
   cycling every 1.5 s ("MORTAL CHILD…", "THIS SKY IS MINE.", "BEHOLD:",
-  "DODGE MY BOLTS!" / "BE BLESSED, SMALL ONE.").
-- **The storm always comes**: three shots at 2.2 / 3.0 / 3.8 s, each with a
-  0.7 s warning column, then falling at 800 px/s, aimed with lead on the
-  ship; **half the visits also carry a blessing** — an 8 s shield with a
-  white camera flash.
-- At 5.2 s he **departs upward and fades** while the flight simply continues;
-  the mission clock never stops for him.
+  "DODGE MY BOLTS!").
+- **The storm always comes — and only once the speech is done**: the moment
+  "DODGE MY BOLTS!" is out, the volley starts — three shots at 6.0 / 6.8 /
+  7.6 s, each with a 0.7 s warning column, then falling at 800 px/s, aimed
+  with lead on the ship.
+- **Half the visits also carry a blessing**: once the volley is loose the
+  "BE BLESSED, SMALL ONE." line pops and an 8 s shield lands with a white
+  camera flash.
+- When the act is done (8.8 s, or 9.8 s on a blessed visit) he **departs
+  upward and fades** while the flight simply continues; the mission clock
+  never stops for him.
 
 ## 5. Controls
 

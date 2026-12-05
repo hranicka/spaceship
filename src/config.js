@@ -40,14 +40,16 @@ export const constsAt = alt => {
    and altitude integrates it — V/S, ALT and the background always agree */
 
 /* real-world ceilings: birds live in the lower kilometres (typical flocks
-   below ~2 km, records around 10), clouds top out at the high cloud deck */
+   below ~2 km, records around 10), clouds top out at the high cloud deck —
+   but the launch sky below CLOUD_LOW_ALT carries a denser deck */
 export const BIRD_ALT = 4;
 export const CLOUD_ALT = 12;
+export const CLOUD_LOW_ALT = 8;
 
-/* hull damage at the last heart: the crushed side's thruster leaks —
-   a constant push toward the damaged side — and its strafe reacts weak
-   and jittery instead of normally */
-export const DMG_LEAK = 50;          // px/s^2, toward the damaged side
+/* hull damage at the last heart: the crushed side's thruster leaks — the
+   escaping gas acts like a small thruster firing on that side, pushing the
+   ship away from the damage — and its strafe reacts weak and jittery */
+export const DMG_LEAK = 50;          // px/s^2, away from the damaged side
 export const DMG_SIDE_POWER = 0.35;  // strafe power left on the damaged side
 export const DMG_SIDE_JITTER = 90;   // px/s^2 of flicker on that strafe
 

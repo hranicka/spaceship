@@ -11,9 +11,10 @@ export function makeRocket(W, H){
    plus a nose-aft shove. No attitude control — the ship flies free in
    every direction and the camera keeps it framed. Every force scales with
    atmospheric density except the reaction control. `dmg` ({ side: -1|0|1 })
-   is the crushed-side damage of the last heart: its thruster leaks (a
-   constant push toward the damaged side) and its strafe reacts weak and
-   jittery. Mutates R; returns the constant set. */
+   is the crushed-side damage of the last heart: its thruster leaks — the
+   escaping gas acts like a small thruster firing on that side, pushing the
+   ship away from the damage — and its strafe reacts weak and jittery.
+   Mutates R; returns the constant set. */
 export function stepRocket(R, input, alt, dt, dmg){
   const C = constsAt(alt);
   const nx = Math.sin(R.ang), ny = -Math.cos(R.ang);   // nose direction
@@ -24,7 +25,7 @@ export function stepRocket(R, input, alt, dt, dmg){
   }
   const side = dmg ? dmg.side : 0;
   if (side){
-    ax += side * DMG_LEAK;                             // the leak never stops
+    ax -= side * DMG_LEAK;                             // the leak never stops
     if ((side < 0 && input.left) || (side > 0 && input.right))
       ax += (Math.random() * 2 - 1) * DMG_SIDE_JITTER; // that side misfires
   }
