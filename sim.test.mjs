@@ -17,7 +17,7 @@ ok(cGround.ACC > cSpace.ACC && cGround.MAXV > cSpace.MAXV, "engines/cap scale wi
 /* climb: countdown skip, burn, expect steady altitude gain and a capped speed */
 const R = makeRocket(W, H);
 const world = new World();
-let alt = 0, onPad = true, lifted = false, t = 0;
+let alt = 0, onPad = true, t = 0;
 const input = { burn: true, reverse: false, left: false, right: false, boost: false };
 let maxSpd = 0;
 for (let i = 0; i < 60 * 60; i++){          // 60 s of flight
@@ -31,24 +31,16 @@ for (let i = 0; i < 60 * 60; i++){          // 60 s of flight
   if (!onPad){
     stepRocket(R, input, alt, dt);
     R.x += R.vx * dt; R.y += R.vy * dt;
-    if (!lifted && alt > 0.4) lifted = true;
-    if (lifted){
-      const x0 = W * 0.3, x1 = W * 0.7, y0 = H * 0.22, y1 = H * 0.78, k = Math.min(1, 6 * dt);
-      if (R.x < x0) R.x += (x0 - R.x) * k; else if (R.x > x1) R.x -= (R.x - x1) * k;
-      if (R.y < y0) R.y += (y0 - R.y) * k; else if (R.y > y1) R.y -= (R.y - y1) * k;
-      R.x = Math.max(x0, Math.min(x1, R.x));
-      R.y = Math.max(y0, Math.min(y1, R.y));
-    }
   }
   const climbPx = -R.vy - world.cloudSlow;
   alt += climbPx * dt / KM_PX;
   maxSpd = Math.max(maxSpd, Math.hypot(R.vx, R.vy));
-  world.update(dt, { W, H, R, alt, climbPx, vx0: 0, vx1: W, onHurt(){}, onPoof(){} });
+  world.update(dt, { W, H, R, alt, climbPx, vx0: 0, vx1: W,
+                     vy0: R.y - H, vy1: R.y + H, onHurt(){}, onPoof(){} });
   if (alt >= 100) break;
 }
 ok(alt >= 100 && t < 20, "burning reaches 100 km in under 20 s (alt=" + alt.toFixed(1) + ", t=" + t.toFixed(1) + "s)");
 ok(maxSpd <= 810, "soft speed cap respected (max=" + Math.round(maxSpd) + ")");
-ok(lifted, "lifted flag sets once airborne");
 const monCount = world.ents.filter(e => e.kind === "mon").length;
 ok(alt >= 100 && world.tMon !== undefined, "monster timer armed in space");
 /* keep climbing into space: monsters spawn */
@@ -58,7 +50,8 @@ for (let i = 0; i < 60 * 10; i++){
   R.x += R.vx * dt; R.y += R.vy * dt;
   const climbPx = -R.vy - world.cloudSlow;
   alt += climbPx * dt / KM_PX;
-  world.update(dt, { W, H, R, alt, climbPx, vx0: 0, vx1: W, onHurt(){}, onPoof(){} });
+  world.update(dt, { W, H, R, alt, climbPx, vx0: 0, vx1: W,
+                     vy0: R.y - H, vy1: R.y + H, onHurt(){}, onPoof(){} });
 }
 ok(world.ents.some(e => e.kind === "mon"), "aliens spawn above 100 km");
 ok(!world.ents.some(e => e.kind === "bird" || e.kind === "cloud"), "no birds/clouds in space");

@@ -39,34 +39,37 @@ export function skyColors(alt){
 /* every layer is drawn relative to the camera scroll: the ship roams free
    sideways and the view follows, so the background never runs out */
 /* vertical sky gradient as stacked bands: fillGradientStyle is WebGL-only,
-   the Canvas renderer ignores it, so the lerp is done per band instead */
-export function drawSky(g, W, H, alt, sc){
+   the Canvas renderer ignores it, so the lerp is done per band instead.
+   sc/scy offset the bands with the camera so the sky always covers the view */
+export function drawSky(g, W, H, alt, sc, scy){
   const [top, bot] = skyColors(alt);
   g.clear();
   const bands = 56, y0 = -320, span = H + 640, h = span / bands;
   for (let i = 0; i < bands; i++){
     const t = i / (bands - 1);
     g.fillStyle(mixC(top, bot, t), 1);
-    g.fillRect(sc - 320, y0 + i * h, W + 640, h + 1);
+    g.fillRect(sc - 320, y0 + i * h + scy, W + 640, h + 1);
   }
 }
-export function drawStars(g, stars, W, H, alpha, t, sc){
+export function drawStars(g, stars, W, H, alpha, t, sc, scy){
   if (alpha <= 0) return;
   for (const s of stars){
     const tw = s.tw ? 0.6 + 0.4 * Math.sin(t * 4 + s.x * 40) : 1;
     g.fillStyle(WHITE, alpha * s.z * tw);
-    g.fillRect(sc + s.x * (W + 640) - 320, s.y * (H + 640) - 320, s.s, s.s);
+    g.fillRect(sc + s.x * (W + 640) - 320, s.y * (H + 640) - 320 + scy, s.s, s.s);
   }
 }
-export function drawGround(g, W, H, y, sc){
+export function drawGround(g, W, H, y, sc, scy){
   /* the ground recedes with the climb: fade it out over the last stretch
-     instead of popping the pad and tower out of existence */
-  const al = clamp((H + 160 - y) / 200, 0, 1);
+     instead of popping the pad and tower out of existence. y is a world
+     coordinate (the camera shifts it); the fade keys off the screen y */
+  const sy = y - scy;
+  const al = clamp((H + 160 - sy) / 200, 0, 1);
   if (al <= 0) return;
   const F = c => g.fillStyle(c, al);
   const S = (c, w) => g.lineStyle(w, INK, al);
   F(0x7ec850);
-  g.fillRect(sc - 400, y, W + 800, H - y + 240);
+  g.fillRect(sc - 400, y, W + 800, scy + H + 240 - y);
   S(INK, 8); g.strokeRect(sc - 400, y, W + 800, 10);
   const px = W / 2;                       // the pad lives at the home column
   F(0x9a9a9a); g.fillRect(px - 170, y - 26, 340, 26);
@@ -201,8 +204,9 @@ export function drawMonster(g, e, rx, ry, t){
 }
 export function drawBolt(g, e, t, H){
   if (e.warn > 0){
+    /* warning column spans the whole view, from the bolt's spawn point down */
     g.fillStyle(YELLOW, 0.25 + 0.2 * Math.sin(t * 20));
-    g.fillRect(e.x - 14, 0, 28, H);
+    g.fillRect(e.x - 14, e.y, 28, H + 80);
     return;
   }
   const pts = [];

@@ -19,44 +19,44 @@ export class World {
     this.t = 0;
   }
 
-  /* birds enter from the sides just above the top edge and stream into
+  /* birds enter from the sides just above the view top and stream into
      view with the climb — never popping into existence mid-screen */
-  spawnBird(vx0, vx1){
+  spawnBird(vx0, vx1, vy0){
     const fromLeft = Math.random() < 0.5;
-    this.ents.push({ kind: "bird", x: fromLeft ? vx0 - 40 : vx1 + 40, y: rnd(-70, -20),
+    this.ents.push({ kind: "bird", x: fromLeft ? vx0 - 40 : vx1 + 40, y: rnd(vy0 - 70, vy0 - 20),
       vx: (fromLeft ? 1 : -1) * rnd(120, 220), vy: 0, r: 15,
       bvx: 0, bvy: 0, flap: Math.random() * 6, ph: 0, par: 0.9 });
   }
-  spawnCloud(vx0, vx1){
+  spawnCloud(vx0, vx1, vy0){
     const puffs = [];
     const n = 3 + (Math.random() * 3 | 0);
     for (let i = 0; i < n; i++) puffs.push({ dx: rnd(-40, 40), dy: rnd(-16, 16), r: rnd(20, 34) });
-    this.ents.push({ kind: "cloud", x: rnd(vx0, vx1), y: -120, vx: rnd(-25, 25),
+    this.ents.push({ kind: "cloud", x: rnd(vx0, vx1), y: vy0 - 120, vx: rnd(-25, 25),
       vy: 0, r: rnd(38, 60), puffs, ph: 0, par: 0.6 });
   }
   /* aliens drift in from above like debris in a field — slow sinkers,
      the ship's speed only nudges their sink a little */
-  spawnMonster(vx0, vx1, speedKms){
+  spawnMonster(vx0, vx1, vy0, speedKms){
     const big = Math.random() < 0.18;
     const type = ["drift", "hunter", "zig"][Math.random() * 3 | 0];
     this.ents.push({ kind: "mon", type, big,
-      x: rnd(vx0, vx1), y: -60,
+      x: rnd(vx0, vx1), y: vy0 - 60,
       vx: 0, vy: rnd(15, 55) + speedKms * 5 * (big ? 0.5 : 1),
       r: big ? 40 : 24, ph: Math.random() * 6.28, seed: Math.random() * 6.28,
       hue: MON_HUES[Math.random() * 4 | 0], par: 0.8 });
   }
-  spawnBolt(x){
-    this.ents.push({ kind: "bolt", x, y: -40, vy: 800, r: 12,
+  spawnBolt(x, vy0){
+    this.ents.push({ kind: "bolt", x, y: vy0 - 40, vy: 800, r: 12,
       warn: 0.7, seed: Math.random() * 10, ph: 0, par: 1 });
   }
 
   /* climbPx: world scroll rate in px/s (downward streaming; 0 on the pad,
-     never negative). vx0/vx1: the visible view span in world x — the ship
-     roams free sideways and the camera follows, so spawns and culling are
-     relative to the view, never to a fixed frame. env supplies the rocket,
-     viewport and the hurt/poof callbacks. */
+     never negative). vx0/vx1, vy0/vy1: the visible view span in world
+     coordinates — the ship roams free and the camera follows with a dead
+     zone, so spawns and culling are always relative to the view. env
+     supplies the rocket and the hurt/poof callbacks. */
   update(dt, env){
-    const { W, H, R, alt, climbPx, vx0, vx1 } = env;
+    const { W, H, R, alt, climbPx, vx0, vx1, vy0, vy1 } = env;
     this.t += dt;
     this.cloudSlow = Math.max(0, this.cloudSlow - this.cloudSlow * 1.5 * dt);
 
@@ -121,7 +121,7 @@ export class World {
     /* cull in place: no per-frame array allocations */
     for (let i = this.ents.length - 1; i >= 0; i--){
       const e = this.ents[i];
-      if (!(e.y < H + 160 && e.y > -400 && e.x > vx0 - 160 && e.x < vx1 + 160)) this.ents.splice(i, 1);
+      if (!(e.y < vy1 + 160 && e.y > vy0 - 400 && e.x > vx0 - 160 && e.x < vx1 + 160)) this.ents.splice(i, 1);
     }
 
     /* spawns gated by altitude: birds only where real birds fly, clouds up
@@ -129,16 +129,16 @@ export class World {
     this.tBird -= dt; this.tCloud -= dt; this.tMon -= dt;
     if (this.tBird <= 0 && alt < BIRD_ALT){
       this.tBird = rnd(0.7, 1.5);
-      this.spawnBird(vx0, vx1);
-      if (alt < BIRD_ALT * 0.5 && Math.random() < 0.6) this.spawnBird(vx0, vx1);
+      this.spawnBird(vx0, vx1, vy0);
+      if (alt < BIRD_ALT * 0.5 && Math.random() < 0.6) this.spawnBird(vx0, vx1, vy0);
     }
     if (this.tCloud <= 0 && alt < CLOUD_ALT){
       this.tCloud = rnd(1.6, 3.2);
-      this.spawnCloud(vx0, vx1);
+      this.spawnCloud(vx0, vx1, vy0);
     }
     if (alt >= GOD_ALT && this.tMon <= 0){
       this.tMon = Math.max(0.45, 1.5 - Math.max(0, alt - GOD_ALT) * 0.004 - speedKms * 0.02);
-      this.spawnMonster(vx0, vx1, speedKms);
+      this.spawnMonster(vx0, vx1, vy0, speedKms);
     }
     if (alt >= 45)
       for (let i = this.ents.length - 1; i >= 0; i--)

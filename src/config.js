@@ -8,8 +8,10 @@ export const WHITE = 0xffffff;
 export const KM_PX = 60;
 /* the god judges you at this altitude (km) */
 export const GOD_ALT = 100;
-/* central play box, fractions of the viewport */
-export const BOX = { x0: 0.3, x1: 0.7, y0: 0.22, y1: 0.78 };
+/* camera dead zone, fractions of the viewport: the ship roams freely inside
+   it while the camera holds still; outside it the camera glides after the
+   ship (platformer-style), so there are no walls anywhere */
+export const CAM = { x0: 0.3, x1: 0.7, y0: 0.3, y1: 0.66 };
 
 /* atmosphere density drives every physical constant (1 = ground, 0 = space) */
 export const densityAt = alt => Math.max(0, Math.min(1, 1 - alt / GOD_ALT));

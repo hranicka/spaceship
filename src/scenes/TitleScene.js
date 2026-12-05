@@ -35,8 +35,8 @@ export class TitleScene extends Phaser.Scene {
     this.t += dt;
     syncButtons(false);
     const W = this.scale.width, H = this.scale.height;
-    drawSky(this.gSky, W, H, 0);
-    drawGround(this.gSky, W, H, H - 120);
+    drawSky(this.gSky, W, H, 0, 0, 0);
+    drawGround(this.gSky, W, H, H - 120, 0, 0);
     this.gShip.clear();
     /* idle: a slow breathing hover, not a frozen sprite */
     this.gShip.setPosition(W / 2, H - 196 + Math.sin(this.t * 1.8) * 2).setRotation(0);

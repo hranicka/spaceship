@@ -8,9 +8,10 @@ export function makeRocket(W, H){
    screen space while the hull banks into the push (the nose follows the
    bank, so burning while strafing curves the thrust like a racing craft),
    reverse fires a retro brake (front nozzles): exponential velocity bleed
-   plus a nose-aft shove. No attitude control: the one-way climb made
-   pointing elsewhere obsolete. Every force scales with atmospheric density
-   except the reaction control. Mutates R; returns the constant set. */
+   plus a nose-aft shove. No attitude control — the ship flies free in
+   every direction and the camera keeps it framed. Every force scales with
+   atmospheric density except the reaction control. Mutates R; returns the
+   constant set. */
 export function stepRocket(R, input, alt, dt){
   const C = constsAt(alt);
   const nx = Math.sin(R.ang), ny = -Math.cos(R.ang);   // nose direction

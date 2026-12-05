@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { KM_PX, BOX, GOD_ALT, GOD_LINES, FONT, rnd, clamp, INK, WHITE } from "../config.js";
+import { KM_PX, CAM, GOD_ALT, GOD_LINES, FONT, rnd, clamp, INK, WHITE } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
@@ -13,7 +13,7 @@ import { onAction } from "../ui/actions.js";
 import { touch } from "../ui/controls.js";
 
 /* the whole flight: countdown, altitude-driven physics, world streaming,
-   the god encounter — one continuous one-way climb, racing-game style */
+   the god encounter — one continuous flight through a real, free sky */
 export class FlightScene extends Phaser.Scene {
   constructor(){ super("Flight"); }
 
@@ -22,13 +22,14 @@ export class FlightScene extends Phaser.Scene {
     this.run = {
       phase: "launch", t: 0, countdown: 5, time: 0, dist: 0, alt: 0, climb: 0,
       hearts: 3, shield: 0, invuln: 0,
-      onPad: true, lifted: false, godSpent: false,
+      onPad: true, godSpent: false,
       god: null, godTimer: 0, godPlan: "bolts", godFired: 0, godStep: 0,
       godBless: false,
       paused: false,
       groundY: H - 120, R: makeRocket(W, H),
     };
     this.world = new World();
+    this.camOff = { x: 0, y: 0 };
     this.gSky = this.add.graphics().setDepth(0);
     this.gEnt = this.add.graphics().setDepth(1);
     this.gShip = this.add.graphics().setDepth(2);
@@ -120,16 +121,9 @@ export class FlightScene extends Phaser.Scene {
       input.boost = this.keys.SHIFT.isDown || touch.boost;
       this.stepLaunch(dt, W, H, input);
     }
-    /* camera: follows the ship one-to-one laterally — the ship roams free
-       in every direction and the world pans past it; a small velocity lead
-       shows where it is heading. Vertically only a gentle lead */
-    const cam = this.camOff || (this.camOff = { x: 0, y: 0 });
-    const tx = (R.x - W / 2) + clamp(R.vx * 0.10, -30, 30);
-    const ty = clamp(R.vy * 0.06, -24, 24);
-    const k = Math.min(1, 4.5 * dt);
-    cam.x += (tx - cam.x) * k;
-    cam.y += (ty - cam.y) * k;
-    this.cameras.main.setScroll(cam.x, cam.y);
+    /* camera: platformer dead-zone follow — the ship roams a central zone
+       while the camera holds still, and glides after it outside the zone */
+    this.stepCamera(dt, W, H);
     /* flame eases toward its target so throttle changes never snap */
     const inp = this.lastInput;
     const target = (run.paused || run.phase === "over") ? 0
@@ -143,8 +137,8 @@ export class FlightScene extends Phaser.Scene {
 
   stepLaunch(dt, W, H, input){
     const run = this.run, R = run.R;
-    /* derived ground line: the true distance below the ship. The climb is
-       one-way, so once airborne the ground only ever recedes downward */
+    /* derived ground line: the true distance below the ship — background,
+       V/S and ALT always agree with it */
     run.groundY = (run.onPad ? H - 196 : R.y) + 76 + run.alt * KM_PX;
 
     if (run.countdown > 0){
@@ -172,7 +166,7 @@ export class FlightScene extends Phaser.Scene {
        the ship accelerates down toward a drag-limited freefall; in vacuum
        it coasts on pure inertia until thrusters change it. */
     if (!run.onPad && C.d > 0.001){
-      const cx = W * (BOX.x0 + BOX.x1) / 2;
+      const cx = W / 2;                        // the home column: the pad's spot
       if (!input.left && !input.right){
         R.vx += ((cx - R.x) * 1.7 - R.vx * 2.0) * dt;
         R.vx += Math.sin(run.t * 0.9) * 6 * dt;
@@ -193,9 +187,6 @@ export class FlightScene extends Phaser.Scene {
     } else {
       R.x += R.vx * dt;
       R.y += R.vy * dt;
-      /* the central play box takes over once the ship is really airborne */
-      if (!run.lifted && run.alt > 0.4) run.lifted = true;
-      if (run.lifted) this.holdInBox();
       /* the scroll IS the ship's vertical motion: climbing streams the world
          down, falling streams it up, and with no vertical speed nothing in
          the background moves — like reality. Clouds slow the climb from
@@ -205,10 +196,11 @@ export class FlightScene extends Phaser.Scene {
 
     this.stepGod(dt, H);
 
-    const sc = this.cameras.main.scrollX;
+    const sc = this.cameras.main.scrollX, scy = this.cameras.main.scrollY;
     this.world.update(dt, {
       W, H, R, alt: run.alt, climbPx: run.climb,
       vx0: sc - 80, vx1: sc + W + 80,
+      vy0: scy, vy1: scy + H,
       onHurt: kind => this.hurt(kind),
       onPoof: (x, y) => { SFX.poof(); this.ePoof.explode(8, x, y); },
     });
@@ -249,17 +241,41 @@ export class FlightScene extends Phaser.Scene {
     }
   }
 
-  /* free flight: no lateral walls anywhere — the ship roams sideways on
-     pure inertia and the camera pans with it. The vertical band is the only
-     clamp, keeping the ship on screen: cut the throttle and it sinks toward
-     the band floor while the world keeps streaming — throttle chooses the
-     altitude *on screen*, never how fast the climb progresses */
-  holdInBox(){
+  /* platformer camera: a dead zone around the screen centre. Inside it the
+     camera holds still and the ship roams free; outside it the camera glides
+     after the ship toward the position that re-frames it at the zone edge —
+     an exponential ease (rate scaled to the viewport, so the steady-state
+     lag of a sustained climb never pushes the ship off screen). Corners are
+     just both axes easing at once: no walls, no snaps, and the flight itself
+     is never touched */
+  stepCamera(dt, W, H){
     const run = this.run, R = run.R;
-    const H = this.scale.height;
-    const y0 = H * BOX.y0, y1 = H * BOX.y1;
-    if (R.y < y0) R.y = y0;
-    else if (R.y > y1) R.y = y1;
+    const cam = this.camOff;
+    /* docked on the pad the camera holds: the launch framing matches the
+       title screen and the countdown never re-frames */
+    if (run.onPad){
+      this.cameras.main.setScroll(cam.x, cam.y);
+      return;
+    }
+    const kx = 1 - Math.exp(-5 * dt);
+    const ky = 1 - Math.exp(-Math.max(4.5, 3600 / H) * dt);
+    /* lateral: dead zone with a small velocity lead so the view looks ahead */
+    const lead = clamp(R.vx * 0.10, -30, 30);
+    const zx0 = W * CAM.x0 + lead, zx1 = W * CAM.x1 + lead;
+    const sx = R.x - cam.x;
+    let tx = cam.x;
+    if (sx < zx0) tx = R.x - zx0;
+    else if (sx > zx1) tx = R.x - zx1;
+    /* vertical: dead zone, ease keeps a climbing ship framed near the top
+       edge and a diving ship near the bottom one */
+    const zy0 = H * CAM.y0, zy1 = H * CAM.y1;
+    const sy = R.y - cam.y;
+    let ty = cam.y;
+    if (sy < zy0) ty = R.y - zy0;
+    else if (sy > zy1) ty = R.y - zy1;
+    cam.x += (tx - cam.x) * kx;
+    cam.y += (ty - cam.y) * ky;
+    this.cameras.main.setScroll(cam.x, cam.y);
   }
 
   /* the god encounter: he descends, holds the climb below his cloud throne
@@ -271,10 +287,12 @@ export class FlightScene extends Phaser.Scene {
     const R = run.R;
     if (run.godTimer < 5.2){
       run.godTimer += dt;
-      g.y += (H * 0.16 - g.y) * Math.min(1, dt * 1.6);
-      /* divine ceiling a full throne-width below him: the ship keeps a
-         clear distance, eased down — a soft press, never a slam, and with
-         the one-way scroll the altitude keeps flowing regardless */
+      /* he holds his throne at 16 % of the *view*, so he stays framed while
+         the camera glides; the divine ceiling a throne-width below him keeps
+         the ship at a clear distance — eased down, a soft press, never a
+         slam, and the flight stays fully controllable */
+      const throne = this.cameras.main.scrollY + H * 0.16;
+      g.y += (throne - g.y) * Math.min(1, dt * 1.6);
       const ceil = g.y + 300;
       if (R.y < ceil){
         R.vy *= Math.exp(-6 * dt);
@@ -283,8 +301,8 @@ export class FlightScene extends Phaser.Scene {
       const line = GOD_LINES[Math.min(GOD_LINES.length - 1,
                                        Math.floor(run.godTimer / 1.5))];
       /* bubble under the cloud throne, tail pointing up at the god;
-         hidden until he has descended into view */
-      const vis = g.y > 40;
+         hidden until he has descended into view (screen space) */
+      const vis = g.y - this.cameras.main.scrollY > 40;
       if (run.godLine !== line){          // new line: pop the bubble in
         run.godLine = line;
         this.bubble.setScale(0.82);
@@ -303,7 +321,8 @@ export class FlightScene extends Phaser.Scene {
       /* the storm always comes: three warned shots with lead on the ship */
       const shots = [2.2, 3.0, 3.8];
       while (run.godFired < shots.length && run.godTimer >= shots[run.godFired]){
-        this.world.spawnBolt(R.x + R.vx * 0.35 + rnd(-40, 40));
+        this.world.spawnBolt(R.x + R.vx * 0.35 + rnd(-40, 40),
+                             this.cameras.main.scrollY);
         run.godFired++;
       }
       /* half the visits also carry a blessing */
@@ -325,7 +344,8 @@ export class FlightScene extends Phaser.Scene {
     run.godStep = 0; run.godTimer = 0; run.godFired = 0;
     run.godBless = Math.random() < 0.5;
     run.godPlan = run.godBless ? "bolts+bless" : "bolts";
-    run.god = { x: this.cameras.main.scrollX + W * 0.5, y: -170, alpha: 1 };
+    run.god = { x: this.cameras.main.scrollX + W * 0.5,
+                y: this.cameras.main.scrollY - 170, alpha: 1 };
     this.world.ents = this.world.ents.filter(e => e.kind === "cloud");
     this.world.tMon = 6;      // no alien drops while the god holds the stage
   }
@@ -359,10 +379,13 @@ export class FlightScene extends Phaser.Scene {
     this.cameras.main.shake(300, 0.02);
     this.eBoom.explode(30, R.x, R.y);
     if (run.hearts <= 0){ this.gameOver("CRASH LANDING"); return; }
-    const W = this.scale.width;
-    run.onPad = true; run.lifted = false;
+    const W = this.scale.width, H = this.scale.height;
+    run.onPad = true;
     R.x = W / 2; R.vx = 0; R.vy = 0; R.rv = 0; R.ang = 0;
-    R.y = run.groundY - 76;
+    R.y = H - 196;                       // the pad rest spot, world origin frame
+    /* cut the camera back to the pad framing — the world below is thousands
+       of px up, and the flash/shake/boom hide the cut */
+    this.camOff.x = 0; this.camOff.y = 0;
   }
 
   gameOver(msg){
@@ -389,11 +412,11 @@ export class FlightScene extends Phaser.Scene {
   /* ---------------- rendering ---------------- */
   render(W, H){
     const run = this.run, R = run.R;
-    const sc = this.cameras.main.scrollX;
-    drawSky(this.gSky, W, H, run.alt, sc);
+    const sc = this.cameras.main.scrollX, scy = this.cameras.main.scrollY;
+    drawSky(this.gSky, W, H, run.alt, sc, scy);
     drawStars(this.gSky, this.world.stars, W, H,
-              clamp((run.alt - 45) / 40, 0, 1), run.t, sc);
-    drawGround(this.gSky, W, H, run.groundY, sc);
+              clamp((run.alt - 45) / 40, 0, 1), run.t, sc, scy);
+    drawGround(this.gSky, W, H, run.groundY, sc, scy);
 
     this.gEnt.clear();
     for (const e of this.world.ents){
