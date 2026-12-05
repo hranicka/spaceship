@@ -130,8 +130,9 @@ Simpsons-like: thick dark ink outlines (`#2b1d0e`), flat saturated fills,
 one simple comic typeface (`--comic` in `index.html`, `FONT` in `config.js`)
 shared by the DOM HUD, the canvas text and the overlays, puffy clouds,
 chunky shapes. Sky gradient stops by altitude
-(`SKY` in `config.js`), drawn as stacked colour bands so Canvas and WebGL
-render it identically, stars fade in over 45→85 km, and the ground with its
+(`SKY` in `config.js`) and is blitted from one cached screen-fixed gradient
+texture, repainted only when the altitude-quantised colour pair or the
+viewport changes, stars fade in over 45→85 km, and the ground with its
 pad **fades out** over the last stretch as it recedes. Rocket: white body, red
 nose & fins, porthole, and the **authentic NASA "meatball" insignia**
 (`drawMeatball`): blue sphere (a planet), white stars (space), red chevron

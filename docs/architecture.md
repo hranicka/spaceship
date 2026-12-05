@@ -32,7 +32,8 @@ src/
     TitleScene.js     splash over the pad
     FlightScene.js    the whole flight: run state, camera, god, rendering
     OverScene.js      game-over card
-  render/art.js       all vector drawing (sky, stars, ground, ship, entities, god)
+  render/art.js       all vector drawing (stars, ground, ship, entities, god)
+  render/sky.js       cached screen-fixed sky-gradient texture
   audio/sfx.js        synthesized engine + event sounds
   ui/
     hud.js            run state -> DOM HUD bridge, overlays
@@ -85,8 +86,12 @@ UI actions (start / pause / mute / help / restart) flow through
 share one handler per scene; subscribers unsubscribe on scene shutdown.
 Touch controls (`src/ui/controls.js`) expose a plain state object merged
 with the keyboard state each frame — both schemes are always equivalent.
-`src/ui/hud.js` bridges run state to the DOM once per frame and owns the
-overlays (title card, help, game-over card with distance/score/bests).
+`src/ui/hud.js` bridges run state to the DOM once per frame — writing only
+the values that changed, so a static HUD costs no layout per frame — and owns
+the overlays (title card, help, game-over card with distance/score/bests).
+The sky is one cached canvas-texture gradient (repainted only when the
+altitude-quantised colour pair or the viewport changes), so the per-frame
+canvas cost is the blit plus the live layers, not a full-screen repaint.
 
 ## 7. Conventions
 

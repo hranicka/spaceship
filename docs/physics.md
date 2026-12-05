@@ -103,7 +103,7 @@ the player: a **dead zone** around the screen centre
   under the flash/shake/boom — the pad is thousands of px up after a long
   climb, and the cut is hidden by the effects.
 
-The background follows the camera: sky bands and stars are drawn screen-fixed
-(offset by scroll), the ground is a world object whose fade keys off its
-screen position, and entity spawns/culling use the view span
+The background follows the camera: the sky gradient and the stars are drawn
+screen-fixed (offset by scroll), the ground is a world object whose fade keys
+off its screen position, and entity spawns/culling use the view span
 (`vx0/vx1`, `vy0/vy1`).

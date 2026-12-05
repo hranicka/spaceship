@@ -21,10 +21,24 @@ export function showOverlay(which){
 }
 export function toggleHelp(){ el.help.classList.toggle("hidden"); }
 
+/* DOM writes only when the shown value actually changed: while coasting or
+   holding on the pad most telemetry is static, so the HUD costs nothing per
+   frame instead of re-laying-out ten text nodes sixty times a second */
+const txt = {};
+function put(key, node, s){
+  if (txt[key] !== s){ txt[key] = s; node.textContent = s; }
+}
+function cls(key, node, c){
+  if (txt[key] !== c){ txt[key] = c; node.className = c; }
+}
+
 /* utility buttons mirror state set by keyboard or by their own clicks */
 export function syncButtons(paused){
-  if (el.btnPause) el.btnPause.textContent = paused ? "▷" : "II";
-  if (el.btnMute) el.btnMute.classList.toggle("off", SFX.muted);
+  put("btnPause", el.btnPause, paused ? "▷" : "II");
+  if (el.btnMute && txt.muteOff !== SFX.muted){
+    txt.muteOff = SFX.muted;
+    el.btnMute.classList.toggle("off", SFX.muted);
+  }
 }
 
 export function setOverCard(title, time, dist, score){
@@ -44,24 +58,32 @@ function bump(node){
 }
 
 /* signed center-origin bar: positive fills right, negative left */
-function bar(i, v, max){
-  const w = Math.min(50, Math.abs(v) / max * 50);
-  i.style.width = w + "%";
-  i.style.left = v >= 0 ? "50%" : (50 - w) + "%";
+function bar(key, i, v, max){
+  const w = Math.round(Math.min(50, Math.abs(v) / max * 50) * 20) / 20;
+  const l = v >= 0 ? 50 : 50 - w;
+  if (txt[key + "w"] !== w || txt[key + "l"] !== l){
+    txt[key + "w"] = w; txt[key + "l"] = l;
+    i.style.width = w + "%";
+    i.style.left = l + "%";
+  }
 }
 
 export function updateHud(run){
-  el.time.textContent = fmtTime(run.time);
-  el.best.textContent = "BEST " + fmtTime(meta.best);
+  put("time", el.time, fmtTime(run.time));
+  put("best", el.best, "BEST " + fmtTime(meta.best));
   const hs = el.hearts.children;
-  for (let i = 0; i < 3; i++) hs[i].className = "h" + (i < run.hearts ? "" : " off");
+  for (let i = 0; i < 3; i++) cls("h" + i, hs[i], "h" + (i < run.hearts ? "" : " off"));
   /* lost hearts bump, shield tag pops in: state changes read as events */
   if (updateHud.prevHearts !== undefined && run.hearts < updateHud.prevHearts) bump(el.hearts);
   if (run.shield > 0 && !updateHud.hadShield) bump(el.shield);
   updateHud.prevHearts = run.hearts;
   updateHud.hadShield = run.shield > 0;
-  el.shield.style.display = run.shield > 0 ? "block" : "none";
-  el.phase.textContent = run.paused ? "PAUSED" : phaseLabel(run);
+  const shielded = run.shield > 0;
+  if (txt.shieldDisp !== shielded){
+    txt.shieldDisp = shielded;
+    el.shield.style.display = shielded ? "block" : "none";
+  }
+  put("phase", el.phase, run.paused ? "PAUSED" : phaseLabel(run));
   syncButtons(run.paused);
   /* telemetry: speed in km/s on the game scale (1 km = 60 px) */
   const nz = v => (Math.abs(v) < 0.05 ? 0 : v);   // never print -0.0
@@ -69,12 +91,12 @@ export function updateHud(run){
   const vs = nz(-run.R.vy / 60);   // the ship's own vertical speed, signed:
                                    // climb positive, freefall negative
   const hsV = nz(run.R.vx / 60);
-  el.tAlt.textContent = run.alt.toFixed(1);
-  el.tSpd.textContent = spd.toFixed(1);
-  el.tVs.textContent = (vs >= 0 ? "+" : "") + vs.toFixed(1);
-  el.tHs.textContent = hsV.toFixed(1);
-  bar(el.tVsBar, vs, 12);
-  bar(el.tHsBar, hsV, 6);
+  put("tAlt", el.tAlt, run.alt.toFixed(1));
+  put("tSpd", el.tSpd, spd.toFixed(1));
+  put("tVs", el.tVs, (vs >= 0 ? "+" : "") + vs.toFixed(1));
+  put("tHs", el.tHs, hsV.toFixed(1));
+  bar("vs", el.tVsBar, vs, 12);
+  bar("hs", el.tHsBar, hsV, 6);
 }
 
 function phaseLabel(run){

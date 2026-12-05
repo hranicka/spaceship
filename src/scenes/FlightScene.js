@@ -3,9 +3,10 @@ import { KM_PX, CAM, GOD_ALT, GOD_LINES, FONT, rnd, clamp, INK, WHITE } from "..
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
-  drawSky, drawStars, drawGround, drawShip, drawShield, drawBird,
+  drawStars, drawGround, drawShip, drawShield, drawBird,
   drawCloud, drawMonster, drawBolt, drawGod,
 } from "../render/art.js";
+import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
 import { meta } from "../state.js";
 import { showOverlay, setOverCard, updateHud, toggleHelp } from "../ui/hud.js";
@@ -30,10 +31,11 @@ export class FlightScene extends Phaser.Scene {
     };
     this.world = new World();
     this.camOff = { x: 0, y: 0 };
-    this.gSky = this.add.graphics().setDepth(0);
-    this.gEnt = this.add.graphics().setDepth(1);
-    this.gShip = this.add.graphics().setDepth(2);
-    this.gFx = this.add.graphics().setDepth(5);
+    this.sky = new Sky(this);
+    this.gSky = this.add.graphics().setDepth(1);   // stars + ground over the sky
+    this.gEnt = this.add.graphics().setDepth(2);
+    this.gShip = this.add.graphics().setDepth(3);
+    this.gFx = this.add.graphics().setDepth(6);
     /* engine-native particles: gas puffs, cloud poofs, explosion debris */
     if (!this.textures.exists("puff")){
       const g = this.add.graphics();
@@ -44,30 +46,30 @@ export class FlightScene extends Phaser.Scene {
       speed: { min: 60, max: 170 }, lifespan: 380,
       scale: { start: 0.5, end: 0 }, alpha: { start: 0.85, end: 0 },
       tint: 0xdfe8ee, emitting: false,
-    }).setDepth(3);
+    }).setDepth(4);
     this.ePoof = this.add.particles(0, 0, "puff", {
       speed: { min: 30, max: 130 }, lifespan: 520,
       scale: { start: 1.2, end: 0 }, alpha: { start: 0.9, end: 0 },
       emitting: false,
-    }).setDepth(3);
+    }).setDepth(4);
     this.eBoom = this.add.particles(0, 0, "puff", {
       speed: { min: 80, max: 520 }, lifespan: 900, gravityY: 240,
       scale: { start: { min: 0.5, max: 1.2 }, end: 0 }, alpha: { start: 1, end: 0 },
       tint: [0xff8c1a, 0xffd23f, 0x9a9a9a, 0xe8e8e8], emitting: false,
-    }).setDepth(4);
+    }).setDepth(5);
     this.shipLabel = this.add.text(0, 0, "NASA", {
       fontFamily: FONT, fontSize: "9px", fontStyle: "bold",
       color: "#ffffff",
-    }).setOrigin(0.5).setDepth(5);
+    }).setOrigin(0.5).setDepth(7);
     this.countText = this.add.text(0, 0, "", {
       fontFamily: FONT, fontSize: "110px", fontStyle: "bold",
       color: "#ffffff", stroke: "#2b1d0e", strokeThickness: 10,
-    }).setOrigin(0.5).setVisible(false).setDepth(6);
+    }).setOrigin(0.5).setVisible(false).setDepth(8);
     this.bubble = this.add.text(0, 0, "", {
       fontFamily: FONT, fontSize: "17px", fontStyle: "bold",
       color: "#2b1d0e", backgroundColor: "#ffffff", padding: { x: 12, y: 8 },
-    }).setOrigin(0.5, 0).setVisible(false).setDepth(7);
-    this.gBub = this.add.graphics().setDepth(8);   // ink border + tail
+    }).setOrigin(0.5, 0).setVisible(false).setDepth(9);
+    this.gBub = this.add.graphics().setDepth(10);   // ink border + tail
     showOverlay(null);
     this.keys = this.input.keyboard.addKeys(
       "W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT,P,M,H,R");
@@ -80,6 +82,7 @@ export class FlightScene extends Phaser.Scene {
       else if (e.code === "KeyR") this.onAction("restart");
     });
     this.lastInput = { left: false, right: false, burn: false, reverse: false, boost: false };
+    this.clLabel = null;          // countdown label cache (fresh text each run)
     this.offAction = onAction(a => this.onAction(a));
     this.events.once("shutdown", () => this.offAction());
   }
@@ -403,7 +406,8 @@ export class FlightScene extends Phaser.Scene {
   render(W, H){
     const run = this.run, R = run.R;
     const sc = this.cameras.main.scrollX, scy = this.cameras.main.scrollY;
-    drawSky(this.gSky, W, H, run.alt, sc, scy);
+    this.sky.update(W, H, run.alt, sc, scy);
+    this.gSky.clear();
     drawStars(this.gSky, this.world.stars, W, H,
               clamp((run.alt - 45) / 40, 0, 1), run.t, sc, scy);
     drawGround(this.gSky, W, H, run.groundY, sc, scy);
@@ -436,9 +440,11 @@ export class FlightScene extends Phaser.Scene {
       const cy = H * 0.34 + this.cameras.main.scrollY;
       const cs = Math.min(1, W / 760, H / 620);
       const pop = 1 + Math.max(0, (run.countdown % 1) - 0.8) * 1.2;
+      /* the label only changes once per second: no per-frame text relayout */
+      const lbl = "T-" + Math.max(1, Math.ceil(run.countdown));
+      if (this.clLabel !== lbl){ this.clLabel = lbl; this.countText.setText(lbl); }
       this.countText.setVisible(true)
         .setPosition(cx, cy)
-        .setText("T-" + Math.max(1, Math.ceil(run.countdown)))
         .setScale(cs * pop);
       const frac = run.countdown / 5;
       const bw = Math.min(420, W * 0.84);

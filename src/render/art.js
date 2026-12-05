@@ -19,14 +19,6 @@ function lerpC(a, b, t){
   const b2 = Math.round(a[2] + (b[2] - a[2]) * t);
   return (r << 16) | (g2 << 8) | b2;
 }
-/* lerp between two packed 0xRRGGBB ints (channel-wise) */
-function mixC(a, b, t){
-  const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
-  const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
-  return (Math.round(ar + (br - ar) * t) << 16) |
-         (Math.round(ag + (bg - ag) * t) << 8) |
-          Math.round(ab + (bb - ab) * t);
-}
 export function skyColors(alt){
   let i = 0;
   while (i < SKY.length - 1 && SKY[i + 1][0] < alt) i++;
@@ -38,19 +30,9 @@ export function skyColors(alt){
 /* ---------------- background layers ---------------- */
 /* every layer is drawn relative to the camera scroll: the ship roams free
    sideways and the view follows, so the background never runs out */
-/* vertical sky gradient as stacked bands: fillGradientStyle is WebGL-only,
-   the Canvas renderer ignores it, so the lerp is done per band instead.
-   sc/scy offset the bands with the camera so the sky always covers the view */
-export function drawSky(g, W, H, alt, sc, scy){
-  const [top, bot] = skyColors(alt);
-  g.clear();
-  const bands = 56, y0 = -320, span = H + 640, h = span / bands;
-  for (let i = 0; i < bands; i++){
-    const t = i / (bands - 1);
-    g.fillStyle(mixC(top, bot, t), 1);
-    g.fillRect(sc - 320, y0 + i * h + scy, W + 640, h + 1);
-  }
-}
+/* the sky gradient itself lives in render/sky.js (cached texture); this is
+   the star field streaming over it */
+/* callers clear their graphics layer once per frame before drawing into it */
 export function drawStars(g, stars, W, H, alpha, t, sc, scy){
   if (alpha <= 0) return;
   for (const s of stars){

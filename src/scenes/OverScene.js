@@ -1,5 +1,6 @@
 import Phaser from "phaser";
-import { drawSky, drawStars } from "../render/art.js";
+import { drawStars } from "../render/art.js";
+import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
 import { showOverlay, setOverCard, syncButtons } from "../ui/hud.js";
 import { onAction } from "../ui/actions.js";
@@ -12,7 +13,8 @@ export class OverScene extends Phaser.Scene {
     setOverCard(this.cardData.title || "GAME OVER", this.cardData.time || 0,
                 this.cardData.dist || 0, this.cardData.score || 0);
     showOverlay("over");
-    this.gSky = this.add.graphics();
+    this.sky = new Sky(this);
+    this.gSky = this.add.graphics().setDepth(1);
     this.stars = [];
     for (let i = 0; i < 130; i++)
       this.stars.push({ x: Math.random(), y: Math.random(),
@@ -38,7 +40,8 @@ export class OverScene extends Phaser.Scene {
     this.t += Math.min(0.033, delta / 1000);
     syncButtons(false);
     const W = this.scale.width, H = this.scale.height;
-    drawSky(this.gSky, W, H, 400);
-    drawStars(this.gSky, this.stars, W, H, 1, this.t);
+    this.sky.update(W, H, 400, 0, 0);
+    this.gSky.clear();
+    drawStars(this.gSky, this.stars, W, H, 1, this.t, 0, 0);
   }
 }

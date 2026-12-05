@@ -1,5 +1,6 @@
 import Phaser from "phaser";
-import { drawSky, drawGround, drawShip } from "../render/art.js";
+import { drawGround, drawShip } from "../render/art.js";
+import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
 import { showOverlay, updateHud, toggleHelp, syncButtons } from "../ui/hud.js";
 import { onAction } from "../ui/actions.js";
@@ -8,8 +9,9 @@ import { onAction } from "../ui/actions.js";
 export class TitleScene extends Phaser.Scene {
   constructor(){ super("Title"); }
   create(){
-    this.gSky = this.add.graphics();
-    this.gShip = this.add.graphics();
+    this.sky = new Sky(this);
+    this.gSky = this.add.graphics().setDepth(1);
+    this.gShip = this.add.graphics().setDepth(2);
     this.t = 0;
     showOverlay("start");
     this.run = { phase: "title", time: 0, alt: 0, hearts: 3, shield: 0,
@@ -35,7 +37,8 @@ export class TitleScene extends Phaser.Scene {
     this.t += dt;
     syncButtons(false);
     const W = this.scale.width, H = this.scale.height;
-    drawSky(this.gSky, W, H, 0, 0, 0);
+    this.sky.update(W, H, 0, 0, 0);
+    this.gSky.clear();
     drawGround(this.gSky, W, H, H - 120, 0, 0);
     this.gShip.clear();
     /* idle: a slow breathing hover on a cold pad — no flame without thrust */
