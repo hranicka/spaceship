@@ -1,0 +1,64 @@
+import { SFX } from "../audio/sfx.js";
+import { emitAction } from "./actions.js";
+
+/* on-screen flight controls + utility buttons. Keyboard stays the primary
+   scheme; these DOM buttons carry touch devices and give mouse users
+   pause / mute / help / restart. FlightScene reads `touch` each frame and
+   merges it with the keyboard state. */
+export const touch = { left: false, right: false, burn: false, reverse: false, boost: false };
+
+const FLIGHT = [["ctlLeft", "left"], ["ctlRight", "right"], ["ctlBurn", "burn"],
+                ["ctlRev", "reverse"], ["ctlBoost", "boost"]];
+const UTILS = [["btnPause", "pause"], ["btnMute", "mute"], ["btnHelp", "help"],
+               ["btnRestart", "restart"]];
+
+export function initControls(){
+  const coarse = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+  const setTouch = on => document.body.classList.toggle("touch", on);
+  setTouch(coarse);
+  /* hybrid devices: switch to touch layout on the first real touch */
+  addEventListener("touchstart", () => setTouch(true), { once: true, passive: true });
+
+  for (const [id, name] of FLIGHT){
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const set = v => { touch[name] = v; el.classList.toggle("on", v); };
+    el.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      if (el.setPointerCapture) el.setPointerCapture(e.pointerId);
+      set(true);
+      SFX.ensure();
+    });
+    /* release on up, cancel, or capture loss (finger slid off the button) */
+    for (const ev of ["pointerup", "pointercancel", "lostpointercapture"])
+      el.addEventListener(ev, () => set(false));
+    el.addEventListener("contextmenu", e => e.preventDefault());
+  }
+
+  for (const [id, action] of UTILS){
+    const el = document.getElementById(id);
+    if (!el) continue;
+    /* keep keyboard focus off the buttons so SPACE never re-triggers them */
+    el.addEventListener("pointerdown", e => e.preventDefault());
+    el.addEventListener("click", () => { el.blur(); SFX.ensure(); emitAction(action); });
+  }
+
+  /* tap / click on the title or game-over card starts (or restarts) a run */
+  for (const id of ["start", "over"]){
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.addEventListener("pointerdown", e => { e.preventDefault(); SFX.ensure(); emitAction("start"); });
+  }
+
+  /* unlock Web Audio on the first pointer gesture too */
+  addEventListener("pointerdown", () => SFX.ensure(), { once: true });
+
+  /* small / touch screens: help card starts closed, prompts speak touch */
+  if (coarse || innerWidth < 700) document.getElementById("help").classList.add("hidden");
+  if (document.body.classList.contains("touch")){
+    const sh = document.querySelector("#start .hint");
+    const oh = document.querySelector("#over .hint");
+    if (sh) sh.textContent = "tap anywhere to launch";
+    if (oh) oh.textContent = "tap to fly again";
+  }
+}

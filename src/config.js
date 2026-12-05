@@ -17,13 +17,24 @@ export const constsAt = alt => {
   const d = densityAt(alt);
   return {
     d,
-    ACC: 300 + 850 * d,     // main engine px/s^2
-    RCS: 110 + 130 * d,     // side thrusters
-    MAXV: 300 + 320 * d,    // speed cap px/s
+    ACC: 420 + 880 * d,     // main engine px/s^2: fast liftoff, strong mid-atmosphere
+    RCS: 420,               // reaction control: snappy strafe, works in vacuum
+    MAXV: 420 + 380 * d,    // speed cap px/s
     G: 380 * d,             // gravity px/s^2
-    ROT: 6 + 9 * d,         // rotation accel rad/s^2
   };
 };
+
+/* real vertical motion: the world scroll rate equals the ship's vertical
+   speed (climb streams the world down, fall streams it up, hover is still),
+   and altitude integrates it — V/S, ALT and the background always agree */
+
+/* real-world ceilings: birds live in the lower kilometres (typical flocks
+   below ~2 km, records around 10), clouds top out at the high cloud deck */
+export const BIRD_ALT = 4;
+export const CLOUD_ALT = 12;
+
+/* one comic face everywhere: HUD, canvas text and overlays share it */
+export const FONT = '"Comic Sans MS","Comic Neue","Chalkboard SE","Segoe Print",system-ui,sans-serif';
 
 /* sky gradient stops by altitude: [alt, topRGB, bottomRGB] */
 export const SKY = [

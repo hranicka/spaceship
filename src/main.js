@@ -2,9 +2,15 @@ import Phaser from "phaser";
 import { TitleScene } from "./scenes/TitleScene.js";
 import { FlightScene } from "./scenes/FlightScene.js";
 import { OverScene } from "./scenes/OverScene.js";
+import { initControls } from "./ui/controls.js";
+import { SFX } from "./audio/sfx.js";
 
 const game = new Phaser.Game({
-  type: Phaser.AUTO,
+  /* Canvas renderer: the whole scene is immediate-mode 2D vector art
+     redrawn per frame, which the software GL path rasterises at ~half the
+     rate; Canvas 2D is GPU-accelerated in real browsers and stays at 60 fps
+     even on software renderers. No WebGL-only features are used. */
+  type: Phaser.CANVAS,
   parent: "game",
   backgroundColor: "#000",
   scale: {
@@ -15,7 +21,9 @@ const game = new Phaser.Game({
   },
   scene: [TitleScene, FlightScene, OverScene],
 });
+initControls();
 window.__game = game;   // debug hook
+window.__sfx = SFX;     // debug hook
 /* surface uncaught errors (they would otherwise kill the rAF loop silently) */
 window.__err = [];
 window.addEventListener("error", e => window.__err.push(e.message + " @line " + e.lineno));

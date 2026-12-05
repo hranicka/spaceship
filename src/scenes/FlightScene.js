@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { KM_PX, BOX, GOD_ALT, GOD_LINES, rnd, clamp, INK, WHITE } from "../config.js";
+import { KM_PX, BOX, GOD_ALT, GOD_LINES, FONT, rnd, clamp, INK, WHITE } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
@@ -9,20 +9,23 @@ import {
 import { SFX } from "../audio/sfx.js";
 import { meta } from "../state.js";
 import { showOverlay, setOverCard, updateHud, toggleHelp } from "../ui/hud.js";
+import { onAction } from "../ui/actions.js";
+import { touch } from "../ui/controls.js";
 
 /* the whole flight: countdown, altitude-driven physics, world streaming,
-   the god encounter, wrecks and mission failure — one continuous climb */
+   the god encounter — one continuous one-way climb, racing-game style */
 export class FlightScene extends Phaser.Scene {
   constructor(){ super("Flight"); }
 
   create(){
     const W = this.scale.width, H = this.scale.height;
     this.run = {
-      phase: "launch", t: 0, countdown: 5, time: 0, alt: 0,
+      phase: "launch", t: 0, countdown: 5, time: 0, dist: 0, alt: 0, climb: 0,
       hearts: 3, shield: 0, invuln: 0,
       onPad: true, lifted: false, godSpent: false,
       god: null, godTimer: 0, godPlan: "bolts", godFired: 0, godStep: 0,
-      paused: false, impactT: 0,
+      godBless: false,
+      paused: false,
       groundY: H - 120, R: makeRocket(W, H),
     };
     this.world = new World();
@@ -52,15 +55,15 @@ export class FlightScene extends Phaser.Scene {
       tint: [0xff8c1a, 0xffd23f, 0x9a9a9a, 0xe8e8e8], emitting: false,
     }).setDepth(4);
     this.shipLabel = this.add.text(0, 0, "NASA", {
-      fontFamily: "Arial, sans-serif", fontSize: "9px", fontStyle: "bold",
+      fontFamily: FONT, fontSize: "9px", fontStyle: "bold",
       color: "#ffffff",
     }).setOrigin(0.5).setDepth(5);
     this.countText = this.add.text(0, 0, "", {
-      fontFamily: "'Courier New', monospace", fontSize: "110px", fontStyle: "bold",
+      fontFamily: FONT, fontSize: "110px", fontStyle: "bold",
       color: "#ffffff", stroke: "#2b1d0e", strokeThickness: 10,
     }).setOrigin(0.5).setVisible(false).setDepth(6);
     this.bubble = this.add.text(0, 0, "", {
-      fontFamily: "'Comic Sans MS', cursive", fontSize: "17px", fontStyle: "bold",
+      fontFamily: FONT, fontSize: "17px", fontStyle: "bold",
       color: "#2b1d0e", backgroundColor: "#ffffff", padding: { x: 12, y: 8 },
     }).setOrigin(0.5, 0).setVisible(false).setDepth(7);
     this.gBub = this.add.graphics().setDepth(8);   // ink border + tail
@@ -68,15 +71,28 @@ export class FlightScene extends Phaser.Scene {
     this.keys = this.input.keyboard.addKeys(
       "W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT,P,M,H,R");
     this.input.keyboard.on("keydown", e => {
+      if (e.repeat) return;             // holding M/P/R must not spam toggles
       SFX.ensure();
-      if (e.code === "KeyM") SFX.toggleMute();
-      else if (e.code === "KeyH") toggleHelp();
-      else if (e.code === "KeyP" && this.run.phase === "launch"){
-        this.run.paused = !this.run.paused;
-        if (this.run.paused) SFX.update(0, 0, 0, false);
-      }
-      else if (e.code === "KeyR") this.scene.restart();
+      if (e.code === "KeyM") this.onAction("mute");
+      else if (e.code === "KeyH") this.onAction("help");
+      else if (e.code === "KeyP") this.onAction("pause");
+      else if (e.code === "KeyR") this.onAction("restart");
     });
+    this.lastInput = { left: false, right: false, burn: false, reverse: false, boost: false };
+    this.offAction = onAction(a => this.onAction(a));
+    this.events.once("shutdown", () => this.offAction());
+  }
+
+  /* one handler for keyboard, utility buttons and overlay taps */
+  onAction(a){
+    if (a === "pause"){
+      if (this.run.phase !== "launch") return;
+      this.run.paused = !this.run.paused;
+      if (this.run.paused) SFX.update(0, 0, 0, false);
+    }
+    else if (a === "mute") SFX.toggleMute();
+    else if (a === "help") toggleHelp();
+    else if (a === "restart") this.scene.restart();
   }
 
   /* ---------------- simulation ---------------- */
@@ -88,24 +104,47 @@ export class FlightScene extends Phaser.Scene {
       run.invuln = Math.max(0, run.invuln - dt);
       run.shield = Math.max(0, run.shield - dt);
       run.t += dt;
-      /* the score is flown time: not on the pad, not during the countdown */
-      if (!run.onPad && run.countdown <= 0) run.time += dt;
-      const input = {
-        left: this.keys.LEFT.isDown || this.keys.A.isDown,
-        right: this.keys.RIGHT.isDown || this.keys.D.isDown,
-        burn: this.keys.UP.isDown || this.keys.W.isDown,
-        reverse: this.keys.DOWN.isDown || this.keys.S.isDown,
-        boost: this.keys.SHIFT.isDown,
-      };
+      /* the score is flown time and flown distance: not on the pad, not
+         during the countdown */
+      if (!run.onPad && run.countdown <= 0){
+        run.time += dt;
+        run.dist += Math.hypot(R.vx, R.vy) / 60 * dt;   // km on the game scale
+      }
+      /* keyboard and on-screen touch controls merge into one input state
+         (reused object: no per-frame allocation) */
+      const input = this.lastInput;
+      input.left = this.keys.LEFT.isDown || this.keys.A.isDown || touch.left;
+      input.right = this.keys.RIGHT.isDown || this.keys.D.isDown || touch.right;
+      input.burn = this.keys.UP.isDown || this.keys.W.isDown || touch.burn;
+      input.reverse = this.keys.DOWN.isDown || this.keys.S.isDown || touch.reverse;
+      input.boost = this.keys.SHIFT.isDown || touch.boost;
       this.stepLaunch(dt, W, H, input);
     }
+    /* camera: follows the ship one-to-one laterally — the ship roams free
+       in every direction and the world pans past it; a small velocity lead
+       shows where it is heading. Vertically only a gentle lead */
+    const cam = this.camOff || (this.camOff = { x: 0, y: 0 });
+    const tx = (R.x - W / 2) + clamp(R.vx * 0.10, -30, 30);
+    const ty = clamp(R.vy * 0.06, -24, 24);
+    const k = Math.min(1, 4.5 * dt);
+    cam.x += (tx - cam.x) * k;
+    cam.y += (ty - cam.y) * k;
+    this.cameras.main.setScroll(cam.x, cam.y);
+    /* flame eases toward its target so throttle changes never snap */
+    const inp = this.lastInput;
+    const target = (run.paused || run.phase === "over") ? 0
+      : inp.burn ? (inp.boost ? 1.6 : 1.15)
+      : (run.onPad ? 0.3 : 0.45);
+    const prev = this.thrustSm === undefined ? target : this.thrustSm;
+    this.thrustSm = prev + (target - prev) * Math.min(1, 10 * dt);
     this.render(W, H);
     updateHud(run);
   }
 
   stepLaunch(dt, W, H, input){
     const run = this.run, R = run.R;
-    /* derived ground line: the true distance below the ship */
+    /* derived ground line: the true distance below the ship. The climb is
+       one-way, so once airborne the ground only ever recedes downward */
     run.groundY = (run.onPad ? H - 196 : R.y) + 76 + run.alt * KM_PX;
 
     if (run.countdown > 0){
@@ -114,60 +153,72 @@ export class FlightScene extends Phaser.Scene {
       if (Math.ceil(run.countdown) !== prev) SFX.beep(run.countdown <= 3);
       R.vx = 0; R.vy = 0; R.rv = 0;
       R.y = run.groundY - 76;
+      run.climb = 0;
       SFX.update(0.6, 0, 0, false);
-      return;
-    }
-    if (run.impactT > 0){
-      run.impactT -= dt;
-      if (run.impactT <= 0) this.relaunch(W, H);
       return;
     }
 
     const C = stepRocket(R, input, run.alt, dt);
 
-    /* side-thruster gas: visible puffs on the opposite side of the burn */
-    const rx = Math.cos(R.ang), ry = Math.sin(R.ang);
-    if (input.left) this.rcsPuff(rx, ry, 1);
-    if (input.right) this.rcsPuff(rx, ry, -1);
+    /* thruster gas: strafe puffs leave the nozzle opposite the push;
+       the retro fires visible cones out of the front (nose) nozzles */
+    if (input.left) this.strafePuff(1);
+    if (input.right) this.strafePuff(-1);
+    if (input.reverse) this.revPuff();
+
+    /* lateral assist (atmosphere only): with no lateral input the flight
+       computer eases the ship back to the home column. Vertically there is
+       no assist anywhere — on Earth gravity is real: cut the throttle and
+       the ship accelerates down toward a drag-limited freefall; in vacuum
+       it coasts on pure inertia until thrusters change it. */
+    if (!run.onPad && C.d > 0.001){
+      const cx = W * (BOX.x0 + BOX.x1) / 2;
+      if (!input.left && !input.right){
+        R.vx += ((cx - R.x) * 1.7 - R.vx * 2.0) * dt;
+        R.vx += Math.sin(run.t * 0.9) * 6 * dt;
+      }
+    }
 
     if (run.onPad){
-      /* pad friction: docked ships cannot slide or fly */
-      R.vx = 0; R.vy = 0;
+      /* pad friction + hold-down clamps: a docked rocket cannot slide or
+         rotate — leaning on the pad is physically impossible — and it only
+         releases straight up once thrust beats gravity */
+      R.vx = 0; R.vy = 0; R.rv = 0;
+      R.ang += (0 - R.ang) * Math.min(1, 10 * dt);
       R.x = clamp(R.x, 50, W - 50);
       R.y = run.groundY - 76;
-      if (input.burn && Math.cos(R.ang) < 0.8){ this.wreck(); return; }
+      run.climb = 0;
       const lift = input.burn ? C.ACC * (input.boost ? 1.7 : 1) * Math.cos(R.ang) : 0;
-      if (lift > C.G * 1.02) run.onPad = false;
+      if (lift > C.G * 1.02){ run.onPad = false; SFX.ignition(); }
     } else {
       R.x += R.vx * dt;
       R.y += R.vy * dt;
       /* the central play box takes over once the ship is really airborne */
       if (!run.lifted && run.alt > 0.4) run.lifted = true;
-      if (run.lifted){
-        this.holdInBox();
-        if (run.alt <= 0){ this.missionFail(); return; }
-      } else if (run.alt <= 0 && R.vy > 40){
-        /* touchdown before the box takes over: upright and gentle re-docks
-           on the pad, tilted or fast wrecks */
-        if (Math.cos(R.ang) > 0.8 && R.vy < 260){
-          run.onPad = true;
-          R.vx = 0; R.vy = 0; R.ang = 0; R.rv = 0;
-        } else this.wreck();
-        return;
-      }
+      if (run.lifted) this.holdInBox();
+      /* the scroll IS the ship's vertical motion: climbing streams the world
+         down, falling streams it up, and with no vertical speed nothing in
+         the background moves — like reality. Clouds slow the climb from
+         inside */
+      run.climb = -R.vy - this.world.cloudSlow;
     }
 
     this.stepGod(dt, H);
 
-    /* signed scroll: climbing streams the world down, falling reverts it */
-    const climbPx = R.vy < 0 ? -R.vy - this.world.cloudSlow : -R.vy;
-    run.alt = Math.max(0, run.alt + climbPx * dt / KM_PX);
-
+    const sc = this.cameras.main.scrollX;
     this.world.update(dt, {
-      W, H, R, alt: run.alt, climbPx,
+      W, H, R, alt: run.alt, climbPx: run.climb,
+      vx0: sc - 80, vx1: sc + W + 80,
       onHurt: kind => this.hurt(kind),
       onPoof: (x, y) => { SFX.poof(); this.ePoof.explode(8, x, y); },
     });
+    run.alt += run.climb * dt / KM_PX;
+    /* the ground is real: sink onto it with speed and the run ends as a
+       crash landing — a heart, and the ship goes back on the pad */
+    if (run.alt < 0){
+      run.alt = 0;
+      if (!run.onPad && R.vy > 0) this.crashLanding();
+    }
     const density = C.d;
     const thrust = input.burn ? (input.boost ? 1.6 : 1.15)
                               : (run.onPad ? 0.3 : 0.45);
@@ -175,30 +226,38 @@ export class FlightScene extends Phaser.Scene {
     if (run.alt >= GOD_ALT && !run.godSpent){ run.godSpent = true; this.beginGod(W); }
   }
 
-  /* one gas puff per frame-ish while a side thruster fires: emitted at
-     the nozzle on the opposite side of the burn, sprayed in a cone away
-     from it (ops.angle is the EmitterOp; emitter.angle is not) */
-  rcsPuff(rx, ry, side){
+  /* strafe gas: cone from the nozzle opposite the strafe, sprayed away from
+     it (ops.angle is the EmitterOp; emitter.angle is not) */
+  strafePuff(side){
     if (Math.random() < 0.7){
-      const deg = Math.atan2(ry * side, rx * side) * 180 / Math.PI;
+      const deg = side > 0 ? 0 : 180;
       this.ePuff.ops.angle.start = deg - 24;
       this.ePuff.ops.angle.end = deg + 24;
-      this.ePuff.emitParticleAt(this.run.R.x + rx * 26 * side,
-                                this.run.R.y + ry * 26 * side, 1);
+      this.ePuff.emitParticleAt(this.run.R.x + side * 26, this.run.R.y + 4, 1);
     }
   }
 
-  /* hard play-box walls: position snaps to the wall. Lateral velocity
-     into the wall is absorbed so screen motion and HS telemetry agree;
-     vertical velocity keeps streaming, so the climb feeds altitude and a
-     fall streams back down to the ground (alt 0 = mission failed) */
+  /* retro gas: front nozzles spray along the nose direction */
+  revPuff(){
+    if (Math.random() < 0.7){
+      const R = this.run.R;
+      const nx = Math.sin(R.ang), ny = -Math.cos(R.ang);
+      const deg = Math.atan2(ny, nx) * 180 / Math.PI;
+      this.ePuff.ops.angle.start = deg - 20;
+      this.ePuff.ops.angle.end = deg + 20;
+      this.ePuff.emitParticleAt(R.x + nx * 30, R.y + ny * 30, 1);
+    }
+  }
+
+  /* free flight: no lateral walls anywhere — the ship roams sideways on
+     pure inertia and the camera pans with it. The vertical band is the only
+     clamp, keeping the ship on screen: cut the throttle and it sinks toward
+     the band floor while the world keeps streaming — throttle chooses the
+     altitude *on screen*, never how fast the climb progresses */
   holdInBox(){
     const run = this.run, R = run.R;
-    const W = this.scale.width, H = this.scale.height;
-    const x0 = W * BOX.x0, x1 = W * BOX.x1;
+    const H = this.scale.height;
     const y0 = H * BOX.y0, y1 = H * BOX.y1;
-    if (R.x < x0){ R.x = x0; R.vx = Math.max(0, R.vx); }
-    else if (R.x > x1){ R.x = x1; R.vx = Math.min(0, R.vx); }
     if (R.y < y0) R.y = y0;
     else if (R.y > y1) R.y = y1;
   }
@@ -212,31 +271,43 @@ export class FlightScene extends Phaser.Scene {
     const R = run.R;
     if (run.godTimer < 5.2){
       run.godTimer += dt;
-      g.y += (H * 0.30 - g.y) * Math.min(1, dt * 1.6);
-      /* divine ceiling: the ship may never stay over the god */
-      const ceil = g.y + 170;
+      g.y += (H * 0.16 - g.y) * Math.min(1, dt * 1.6);
+      /* divine ceiling a full throne-width below him: the ship keeps a
+         clear distance, eased down — a soft press, never a slam, and with
+         the one-way scroll the altitude keeps flowing regardless */
+      const ceil = g.y + 300;
       if (R.y < ceil){
-        R.y += (ceil - R.y) * Math.min(1, 6 * dt);
-        R.vy = Math.max(R.vy, 0);
+        R.vy *= Math.exp(-6 * dt);
+        R.y += (ceil - R.y) * Math.min(1, 4 * dt);
       }
       const line = GOD_LINES[Math.min(GOD_LINES.length - 1,
                                        Math.floor(run.godTimer / 1.5))];
-      /* bubble under the cloud throne, tail pointing up at the god */
-      this.bubble.setVisible(true).setPosition(g.x, g.y + 72).setText(line);
+      /* bubble under the cloud throne, tail pointing up at the god;
+         hidden until he has descended into view */
+      const vis = g.y > 40;
+      if (run.godLine !== line){          // new line: pop the bubble in
+        run.godLine = line;
+        this.bubble.setScale(0.82);
+      }
+      this.bubble.setScale(this.bubble.scaleX + (1 - this.bubble.scaleX) * Math.min(1, 10 * dt));
+      this.bubble.setVisible(vis).setPosition(g.x, g.y + 72).setText(line);
       /* classic bubble look: ink border + upward tail */
-      const b = this.bubble;
       this.gBub.clear();
-      this.gBub.lineStyle(5, INK, 1);
-      this.gBub.strokeRect(b.x - b.width / 2, b.y, b.width, b.height);
-      this.gBub.fillStyle(WHITE, 1);
-      this.gBub.fillTriangle(b.x - 9, b.y + 3, b.x + 9, b.y + 3, b.x, b.y - 15);
-      if (run.godPlan === "bolts"){
-        const shots = [2.2, 3.0, 3.8];
-        while (run.godFired < shots.length && run.godTimer >= shots[run.godFired]){
-          this.world.spawnBolt(R.x + R.vx * 0.35 + rnd(-40, 40));
-          run.godFired++;
-        }
-      } else if (run.godTimer >= 2.2 && run.godStep === 0){
+      if (vis){
+        const b = this.bubble;
+        this.gBub.lineStyle(5, INK, 1);
+        this.gBub.strokeRect(b.x - b.width / 2, b.y, b.width, b.height);
+        this.gBub.fillStyle(WHITE, 1);
+        this.gBub.fillTriangle(b.x - 9, b.y + 3, b.x + 9, b.y + 3, b.x, b.y - 15);
+      }
+      /* the storm always comes: three warned shots with lead on the ship */
+      const shots = [2.2, 3.0, 3.8];
+      while (run.godFired < shots.length && run.godTimer >= shots[run.godFired]){
+        this.world.spawnBolt(R.x + R.vx * 0.35 + rnd(-40, 40));
+        run.godFired++;
+      }
+      /* half the visits also carry a blessing */
+      if (run.godBless && run.godTimer >= 2.6 && run.godStep === 0){
         run.godStep = 1; run.shield = 8;
         SFX.bless(); this.cameras.main.flash(200, 255, 255, 255);
       }
@@ -252,8 +323,9 @@ export class FlightScene extends Phaser.Scene {
   beginGod(W){
     const run = this.run;
     run.godStep = 0; run.godTimer = 0; run.godFired = 0;
-    run.godPlan = Math.random() < 0.5 ? "bolts" : "bless";
-    run.god = { x: W * 0.5, y: -170, alpha: 1 };
+    run.godBless = Math.random() < 0.5;
+    run.godPlan = run.godBless ? "bolts+bless" : "bolts";
+    run.god = { x: this.cameras.main.scrollX + W * 0.5, y: -170, alpha: 1 };
     this.world.ents = this.world.ents.filter(e => e.kind === "cloud");
     this.world.tMon = 6;      // no alien drops while the god holds the stage
   }
@@ -272,60 +344,56 @@ export class FlightScene extends Phaser.Scene {
     if (run.hearts <= 0) this.gameOver();
   }
 
-  wreck(){
+  /* touching the ground with sink speed: a crash landing — one heart and the
+     ship goes back on the pad to be reflown; a shield bounces it off instead */
+  crashLanding(){
     const run = this.run, R = run.R;
-    SFX.thunder(); SFX.hit();
-    this.eBoom.explode(46, R.x, R.y);
-    this.cameras.main.flash(220, 255, 255, 255);
-    this.cameras.main.shake(300, 0.02);
+    if (run.invuln > 0 || run.phase === "over") return;
+    if (run.shield > 0){
+      run.shield = 0; run.invuln = 1.2; R.vy = -260;
+      SFX.bless(); this.cameras.main.flash(180, 255, 255, 255);
+      return;
+    }
     run.hearts--; run.invuln = 2;
-    R.vx = 0; R.vy = 0; R.ang = 0; R.rv = 0;
-    run.onPad = true;
-    if (run.hearts <= 0) this.gameOver();
-    else run.impactT = 1.4;
-  }
-
-  missionFail(){
-    const run = this.run, R = run.R;
-    SFX.thunder(); SFX.hit();
-    this.eBoom.explode(54, R.x, R.y);
-    this.cameras.main.flash(260, 255, 255, 255);
-    this.cameras.main.shake(350, 0.024);
-    this.gameOver("MISSION FAILED");
+    SFX.hit();
+    this.cameras.main.shake(300, 0.02);
+    this.eBoom.explode(30, R.x, R.y);
+    if (run.hearts <= 0){ this.gameOver("CRASH LANDING"); return; }
+    const W = this.scale.width;
+    run.onPad = true; run.lifted = false;
+    R.x = W / 2; R.vx = 0; R.vy = 0; R.rv = 0; R.ang = 0;
+    R.y = run.groundY - 76;
   }
 
   gameOver(msg){
     const run = this.run;
     run.phase = "over";
     run.god = null;                       // no frozen god behind the card
+    /* the last heart is the crash: blow the ship apart behind the card */
+    this.eBoom.explode(54, run.R.x, run.R.y);
+    this.cameras.main.flash(260, 255, 255, 255);
+    this.cameras.main.shake(350, 0.024);
     this.bubble.setVisible(false);
     this.gBub.clear();
-    SFX.update(0, 0, 0, false);   // silence the rumble under the card
-    SFX.over();
-    const newBest = meta.submit(run.time);
+    /* failure goes fully silent: loops and one-shots alike stop dead */
+    SFX.kill();
+    const newBest = meta.submit(run.time, run.dist);
     this.scene.start("Over", {
       title: msg || (newBest ? "NEW BEST!" : "GAME OVER"),
       time: run.time,
+      dist: run.dist,
+      score: meta.score(run.time, run.dist),
     });
-  }
-
-  relaunch(W, H){
-    const run = this.run;
-    run.R = makeRocket(W, H);
-    run.onPad = true; run.lifted = false;
-    run.alt = 0; run.countdown = 5;
-    this.world.ents = [];
-    this.world.tBird = 1; this.world.tCloud = 2; this.world.tMon = 0;
-    SFX.ignition();
   }
 
   /* ---------------- rendering ---------------- */
   render(W, H){
     const run = this.run, R = run.R;
-    drawSky(this.gSky, W, H, run.alt);
+    const sc = this.cameras.main.scrollX;
+    drawSky(this.gSky, W, H, run.alt, sc);
     drawStars(this.gSky, this.world.stars, W, H,
-              clamp((run.alt - 45) / 40, 0, 1), run.t);
-    drawGround(this.gSky, W, H, run.groundY);
+              clamp((run.alt - 45) / 40, 0, 1), run.t, sc);
+    drawGround(this.gSky, W, H, run.groundY, sc);
 
     this.gEnt.clear();
     for (const e of this.world.ents){
@@ -337,13 +405,7 @@ export class FlightScene extends Phaser.Scene {
     if (run.god) drawGod(this.gEnt, run.god, run.t);
 
     const sx = R.x, sy = R.y;
-    const input = {
-      burn: this.keys.UP.isDown || this.keys.W.isDown,
-      boost: this.keys.SHIFT.isDown,
-    };
-    const thrust = run.paused || run.phase === "over" ? 0
-      : input.burn ? (input.boost ? 1.6 : 1.15)
-      : (run.onPad ? 0.3 : 0.45);
+    const thrust = this.thrustSm === undefined ? 0 : this.thrustSm;
     this.gShip.clear();
     this.gShip.setPosition(sx, sy).setRotation(R.ang);
     /* hit feedback: a soft pulse, not a square-wave strobe */
@@ -355,13 +417,20 @@ export class FlightScene extends Phaser.Scene {
 
     this.gFx.clear();
     if (run.countdown > 0 && run.phase === "launch"){
+      /* countdown scales down on small / landscape viewports; screen-space,
+         so it follows the camera scroll back to viewport centre */
+      const cx = W / 2 + this.cameras.main.scrollX;
+      const cy = H * 0.34 + this.cameras.main.scrollY;
+      const cs = Math.min(1, W / 760, H / 620);
+      const pop = 1 + Math.max(0, (run.countdown % 1) - 0.8) * 1.2;
       this.countText.setVisible(true)
-        .setPosition(W / 2, H * 0.34)
+        .setPosition(cx, cy)
         .setText("T-" + Math.max(1, Math.ceil(run.countdown)))
-        .setScale(1 + Math.max(0, (run.countdown % 1) - 0.8) * 1.2);
+        .setScale(cs * pop);
       const frac = run.countdown / 5;
-      this.gFx.fillStyle(0x2b1d0e, 0.6); this.gFx.fillRect(W / 2 - 210, H * 0.34 + 80, 420, 18);
-      this.gFx.fillStyle(0xffd23f, 1); this.gFx.fillRect(W / 2 - 204, H * 0.34 + 84, 408 * frac, 10);
+      const bw = Math.min(420, W * 0.84);
+      this.gFx.fillStyle(0x2b1d0e, 0.6); this.gFx.fillRect(cx - bw / 2, cy + 80, bw, 18);
+      this.gFx.fillStyle(0xffd23f, 1); this.gFx.fillRect(cx - bw / 2 + 6, cy + 84, (bw - 12) * frac, 10);
     } else this.countText.setVisible(false);
   }
 }

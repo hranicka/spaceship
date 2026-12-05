@@ -1,6 +1,8 @@
-/* synthesized Web Audio: engine rumble + sub + wind mixed against
-   atmospheric density, plus one-shot events. Created on first gesture. */
-let ctxA = null, master, rumbleG, rumbleF, subG, windG, noiseBuf, brownBuf;
+/* synthesized Web Audio: engine rumble + sub + jet crackle + wind mixed
+   against atmospheric density, plus one-shot events. Created on first
+   gesture. The mix follows thrust and density so liftoff sounds like a
+   rocket leaving the pad and vacuum burn sounds like a distant thruster. */
+let ctxA = null, master, rumbleG, rumbleF, subG, subO, crackleG, crackleF, windG, noiseBuf, brownBuf;
 let muted = false;
 
 function makeNoise(brown){
@@ -23,9 +25,16 @@ function ensure(){
   rumbleF = ctxA.createBiquadFilter(); rumbleF.type = "lowpass"; rumbleF.frequency.value = 200;
   rumbleG = ctxA.createGain(); rumbleG.gain.value = 0;
   rs.connect(rumbleF); rumbleF.connect(rumbleG); rumbleG.connect(master); rs.start();
-  const sub = ctxA.createOscillator(); sub.type = "sine"; sub.frequency.value = 44;
+  subO = ctxA.createOscillator(); subO.type = "sine"; subO.frequency.value = 44;
   subG = ctxA.createGain(); subG.gain.value = 0;
-  sub.connect(subG); subG.connect(master); sub.start();
+  subO.connect(subG); subG.connect(master); subO.start();
+  /* jet crackle: band-passed white noise that opens up with thrust, the
+     "flame licks" layer on top of the brown-noise rumble */
+  const cs = ctxA.createBufferSource(); cs.buffer = noiseBuf; cs.loop = true;
+  crackleF = ctxA.createBiquadFilter(); crackleF.type = "bandpass";
+  crackleF.frequency.value = 1400; crackleF.Q.value = 0.7;
+  crackleG = ctxA.createGain(); crackleG.gain.value = 0;
+  cs.connect(crackleF); crackleF.connect(crackleG); crackleG.connect(master); cs.start();
   const ws = ctxA.createBufferSource(); ws.buffer = noiseBuf; ws.loop = true;
   const wf = ctxA.createBiquadFilter(); wf.type = "bandpass"; wf.frequency.value = 600; wf.Q.value = 0.8;
   windG = ctxA.createGain(); windG.gain.value = 0;
@@ -55,6 +64,7 @@ function burst(vol, dur, hp){
 export const SFX = {
   ensure,
   get muted(){ return muted; },
+  get state(){ return ctxA ? ctxA.state : "none"; },
   toggleMute(){
     muted = !muted;
     if (ctxA) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctxA.currentTime, 0.05);
@@ -67,6 +77,12 @@ export const SFX = {
   thunder(){ burst(0.6, 0.7, 120); blip(55, 0.6, "sawtooth", 0.45); },
   bless(){ blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16); },
   over(){ blip(220, 0.4, "sawtooth", 0.3); blip(160, 0.6, "sawtooth", 0.3); },
+  /* hard stop: suspend the whole graph so failure goes fully silent —
+     loops, tails of one-shots, everything. The next gesture's ensure()
+     resumes it, so a fresh run starts from silence. */
+  kill(){
+    if (ctxA && ctxA.state === "running") ctxA.suspend();
+  },
   /* thrust 0..1.6, wind level px/s — both attenuated by density */
   update(thrust, density, wind, airborne){
     if (!ctxA) return;
@@ -74,7 +90,11 @@ export const SFX = {
     const t = ctxA.currentTime;
     rumbleG.gain.setTargetAtTime(thrust * (0.25 + 0.75 * denR) * 0.5, t, 0.1);
     rumbleF.frequency.setTargetAtTime(140 + 700 * denR + 250 * thrust, t, 0.1);
+    /* sub follows throttle: the pad shakes low, the climb lifts it */
+    subO.frequency.setTargetAtTime(44 + 16 * thrust, t, 0.15);
     subG.gain.setTargetAtTime(thrust * denR * 0.35, t, 0.1);
+    crackleG.gain.setTargetAtTime(thrust * (0.04 + 0.10 * denR), t, 0.08);
+    crackleF.frequency.setTargetAtTime(900 + 900 * denR + 400 * thrust, t, 0.1);
     windG.gain.setTargetAtTime(Math.min(0.35, wind / 4000) * density * (airborne ? 1 : 0), t, 0.15);
   },
 };

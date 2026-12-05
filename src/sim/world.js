@@ -1,12 +1,12 @@
-import { rnd, MON_HUES, GOD_ALT } from "../config.js";
+import { rnd, MON_HUES, GOD_ALT, BIRD_ALT, CLOUD_ALT } from "../config.js";
 
 /* squared distance — compare against squared radii */
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 
 /* world state: star field, entity pool, spawn timers. Everything streams
-   with the signed climb rate, so falling reverts the climb and the screen
-   travels back toward the pad. Visual particles live in the scene as
-   Phaser emitters. */
+   with the ship's vertical speed — the world down while climbing, up while
+   falling, still while hovering — so the background always agrees with the
+   V/S readout. Visual particles live in the scene as Phaser emitters. */
 export class World {
   constructor(){
     this.stars = [];
@@ -19,27 +19,30 @@ export class World {
     this.t = 0;
   }
 
-  spawnBird(W, H){
+  /* birds enter from the sides just above the top edge and stream into
+     view with the climb — never popping into existence mid-screen */
+  spawnBird(vx0, vx1){
     const fromLeft = Math.random() < 0.5;
-    this.ents.push({ kind: "bird", x: fromLeft ? -40 : W + 40, y: rnd(-60, H * 0.5),
+    this.ents.push({ kind: "bird", x: fromLeft ? vx0 - 40 : vx1 + 40, y: rnd(-70, -20),
       vx: (fromLeft ? 1 : -1) * rnd(120, 220), vy: 0, r: 15,
-      flap: Math.random() * 6, ph: 0, par: 0.9 });
+      bvx: 0, bvy: 0, flap: Math.random() * 6, ph: 0, par: 0.9 });
   }
-  spawnCloud(W){
+  spawnCloud(vx0, vx1){
     const puffs = [];
     const n = 3 + (Math.random() * 3 | 0);
     for (let i = 0; i < n; i++) puffs.push({ dx: rnd(-40, 40), dy: rnd(-16, 16), r: rnd(20, 34) });
-    this.ents.push({ kind: "cloud", x: rnd(-80, W), y: -120, vx: rnd(-25, 25),
+    this.ents.push({ kind: "cloud", x: rnd(vx0, vx1), y: -120, vx: rnd(-25, 25),
       vy: 0, r: rnd(38, 60), puffs, ph: 0, par: 0.6 });
   }
-  /* aliens drop in from above and close faster the faster the ship flies */
-  spawnMonster(W, speedKms){
+  /* aliens drift in from above like debris in a field — slow sinkers,
+     the ship's speed only nudges their sink a little */
+  spawnMonster(vx0, vx1, speedKms){
     const big = Math.random() < 0.18;
     const type = ["drift", "hunter", "zig"][Math.random() * 3 | 0];
     this.ents.push({ kind: "mon", type, big,
-      x: rnd(W * 0.32, W * 0.68), y: -60,
-      vx: 0, vy: rnd(40, 120) + speedKms * 12 * (big ? 0.5 : 1),
-      r: big ? 40 : 24, ph: Math.random() * 6.28,
+      x: rnd(vx0, vx1), y: -60,
+      vx: 0, vy: rnd(15, 55) + speedKms * 5 * (big ? 0.5 : 1),
+      r: big ? 40 : 24, ph: Math.random() * 6.28, seed: Math.random() * 6.28,
       hue: MON_HUES[Math.random() * 4 | 0], par: 0.8 });
   }
   spawnBolt(x){
@@ -47,10 +50,13 @@ export class World {
       warn: 0.7, seed: Math.random() * 10, ph: 0, par: 1 });
   }
 
-  /* climbPx: signed world scroll (negative = climbing). env supplies the
-     rocket, viewport and the hurt/poof callbacks. */
+  /* climbPx: world scroll rate in px/s (downward streaming; 0 on the pad,
+     never negative). vx0/vx1: the visible view span in world x — the ship
+     roams free sideways and the camera follows, so spawns and culling are
+     relative to the view, never to a fixed frame. env supplies the rocket,
+     viewport and the hurt/poof callbacks. */
   update(dt, env){
-    const { W, H, R, alt, climbPx } = env;
+    const { W, H, R, alt, climbPx, vx0, vx1 } = env;
     this.t += dt;
     this.cloudSlow = Math.max(0, this.cloudSlow - this.cloudSlow * 1.5 * dt);
 
@@ -70,7 +76,17 @@ export class World {
       e.x += (e.vx || 0) * dt;
       e.ph += dt * 3;
       if (e.kind === "bird"){
-        e.flap += dt * 10;
+        /* airflow: flapping quickens with the ship's climb rate */
+        e.flap += dt * (10 + Math.min(26, Math.abs(climbPx) * 0.05));
+        /* evade: a ship closing inside ~150 px makes the bird veer off */
+        const dx = e.x - R.x, dy = e.y - R.y, d = Math.hypot(dx, dy) || 1;
+        if (d < 150){
+          e.bvx += dx / d * 260 * dt;
+          e.bvy += dy / d * 260 * dt;
+          e.flap += dt * 14;               // panic flap
+        }
+        e.bvx *= Math.exp(-1.6 * dt); e.bvy *= Math.exp(-1.6 * dt);
+        e.x += e.bvx * dt; e.y += e.bvy * dt;
         if (dist2(e, R) < (e.r + 22) ** 2) env.onHurt("bird");
       } else if (e.kind === "cloud"){
         if (dist2(e, R) < (e.r + 24) ** 2){
@@ -85,15 +101,13 @@ export class World {
           this.cloudSlow = Math.min(180, this.cloudSlow + 600 * dt);
         }
       } else if (e.kind === "mon"){
-        e.y += (e.vy || 0) * dt;
-        if (e.type === "drift") e.x += Math.sin(e.ph) * (70 + speedKms * 18) * dt;
-        else if (e.type === "zig")
-          e.x += (Math.sin(e.ph * 2) > 0 ? 1 : -1) * (130 + speedKms * 12) * dt;
-        else {
-          /* hunters lead the ship: aim at where it will be */
-          const tx = R.x + R.vx * 0.6;
-          e.vx = Math.max(-220, Math.min(220, e.vx + Math.sign(tx - e.x) * 160 * dt));
-        }
+        /* space fauna drift like debris in a field: slow sink, gentle bob,
+           a whisper of lateral sway. They are static objects to fly around —
+           no pursuit, no weaving, no wake-chasing; the ship streams past */
+        const bob = Math.sin(e.ph * 0.5 + e.seed) * (e.big ? 14 : 24);
+        e.y += ((e.vy || 0) + bob) * dt;
+        const sway = e.type === "zig" ? 46 : e.type === "drift" ? 34 : 16;
+        e.x += Math.sin(e.ph * 0.45 + e.seed) * sway * dt;
         if (dist2(e, R) < (e.r + 20) ** 2) env.onHurt("mon");
       } else if (e.kind === "bolt"){
         if (e.warn > 0){ e.warn -= dt; }
@@ -104,24 +118,30 @@ export class World {
         }
       }
     }
-    this.ents = this.ents.filter(e => e.y < H + 160 && e.x > -160 && e.x < W + 160);
-
-    /* spawns gated by altitude: birds in the lower atmosphere, clouds in
-       the lower sky, aliens only in space */
-    this.tBird -= dt; this.tCloud -= dt; this.tMon -= dt;
-    if (this.tBird <= 0 && alt < 80){
-      this.tBird = rnd(0.7, 1.5);
-      this.spawnBird(W, H);
-      if (alt > 25 && Math.random() < 0.6) this.spawnBird(W, H);
+    /* cull in place: no per-frame array allocations */
+    for (let i = this.ents.length - 1; i >= 0; i--){
+      const e = this.ents[i];
+      if (!(e.y < H + 160 && e.y > -400 && e.x > vx0 - 160 && e.x < vx1 + 160)) this.ents.splice(i, 1);
     }
-    if (this.tCloud <= 0 && alt < 40){
+
+    /* spawns gated by altitude: birds only where real birds fly, clouds up
+       to the cloud deck, aliens only in space */
+    this.tBird -= dt; this.tCloud -= dt; this.tMon -= dt;
+    if (this.tBird <= 0 && alt < BIRD_ALT){
+      this.tBird = rnd(0.7, 1.5);
+      this.spawnBird(vx0, vx1);
+      if (alt < BIRD_ALT * 0.5 && Math.random() < 0.6) this.spawnBird(vx0, vx1);
+    }
+    if (this.tCloud <= 0 && alt < CLOUD_ALT){
       this.tCloud = rnd(1.6, 3.2);
-      this.spawnCloud(W);
+      this.spawnCloud(vx0, vx1);
     }
     if (alt >= GOD_ALT && this.tMon <= 0){
       this.tMon = Math.max(0.45, 1.5 - Math.max(0, alt - GOD_ALT) * 0.004 - speedKms * 0.02);
-      this.spawnMonster(W, speedKms);
+      this.spawnMonster(vx0, vx1, speedKms);
     }
-    if (alt >= 45) this.ents = this.ents.filter(e => e.kind !== "cloud");
+    if (alt >= 45)
+      for (let i = this.ents.length - 1; i >= 0; i--)
+        if (this.ents[i].kind === "cloud") this.ents.splice(i, 1);
   }
 }

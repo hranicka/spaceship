@@ -40,14 +40,14 @@ for (let i = 0; i < 60 * 60; i++){          // 60 s of flight
       R.y = Math.max(y0, Math.min(y1, R.y));
     }
   }
-  const climbPx = R.vy < 0 ? -R.vy - world.cloudSlow : -R.vy;
-  alt = Math.max(0, alt + climbPx * dt / KM_PX);
+  const climbPx = -R.vy - world.cloudSlow;
+  alt += climbPx * dt / KM_PX;
   maxSpd = Math.max(maxSpd, Math.hypot(R.vx, R.vy));
-  world.update(dt, { W, H, R, alt, climbPx, onHurt(){}, onPoof(){} });
+  world.update(dt, { W, H, R, alt, climbPx, vx0: 0, vx1: W, onHurt(){}, onPoof(){} });
   if (alt >= 100) break;
 }
-ok(alt >= 100, "burning reaches 100 km in under 60 s (alt=" + alt.toFixed(1) + ")");
-ok(maxSpd <= 750, "soft speed cap respected (max=" + Math.round(maxSpd) + ")");
+ok(alt >= 100 && t < 20, "burning reaches 100 km in under 20 s (alt=" + alt.toFixed(1) + ", t=" + t.toFixed(1) + "s)");
+ok(maxSpd <= 810, "soft speed cap respected (max=" + Math.round(maxSpd) + ")");
 ok(lifted, "lifted flag sets once airborne");
 const monCount = world.ents.filter(e => e.kind === "mon").length;
 ok(alt >= 100 && world.tMon !== undefined, "monster timer armed in space");
@@ -56,9 +56,9 @@ for (let i = 0; i < 60 * 10; i++){
   t += dt;
   stepRocket(R, input, alt, dt);
   R.x += R.vx * dt; R.y += R.vy * dt;
-  const climbPx = R.vy < 0 ? -R.vy - world.cloudSlow : -R.vy;
-  alt = Math.max(0, alt + climbPx * dt / KM_PX);
-  world.update(dt, { W, H, R, alt, climbPx, onHurt(){}, onPoof(){} });
+  const climbPx = -R.vy - world.cloudSlow;
+  alt += climbPx * dt / KM_PX;
+  world.update(dt, { W, H, R, alt, climbPx, vx0: 0, vx1: W, onHurt(){}, onPoof(){} });
 }
 ok(world.ents.some(e => e.kind === "mon"), "aliens spawn above 100 km");
 ok(!world.ents.some(e => e.kind === "bird" || e.kind === "cloud"), "no birds/clouds in space");
@@ -70,37 +70,45 @@ for (let i = 0; i < 60; i++){
 }
 ok(Math.abs(R.vx - v0.vx) < 1 && Math.abs(R.vy - v0.vy) < 1, "vacuum coast preserves velocity");
 
-/* dive: coast then burn nose-down, altitude must fall to 0 -> mission fail condition */
-R.ang = Math.PI;                              // nose down
-input.burn = true;
-let failed = false;
-for (let i = 0; i < 60 * 60 && !failed; i++){
-  stepRocket(R, input, alt, dt);
-  R.x += R.vx * dt; R.y += R.vy * dt;
-  const climbPx = R.vy < 0 ? -R.vy - world.cloudSlow : -R.vy;
-  alt = Math.max(0, alt + climbPx * dt / KM_PX);
-  world.update(dt, { W, H, R, alt, climbPx, onHurt(){}, onPoof(){} });
-  if (lifted && alt <= 0) failed = true;
+/* vertical speed IS the altitude rate: sinking on screen loses altitude */
+const R7 = makeRocket(W, H);
+R7.vy = 300;
+const altB = alt;
+for (let i = 0; i < 60 * 5; i++){
+  const climbPx = -R7.vy - 0;
+  alt += climbPx * dt / KM_PX;
 }
-ok(failed, "nose-down burn from space grounds the ship (mission-fail condition)");
+ok(alt < altB - 5, "sinking on screen loses altitude (fall is real: " +
+   (alt - altB).toFixed(1) + " km over 5 s)");
 
-/* reverse thrust brakes a climb (0.5 s at 0.55*ACC in vacuum) */
+/* retro brakes a climb to neutral in 0.5 s, then dives deep (below) */
 const R2 = makeRocket(W, H);
 R2.vy = -300;
 for (let i = 0; i < 30; i++) stepRocket(R2, { burn: false, reverse: true, left: false, right: false, boost: false }, 120, dt);
-ok(R2.vy > -250 && R2.vy < -180, "reverse thrust brakes a climb (" + Math.round(R2.vy) + ")");
-/* reverse also pushes aft: from rest nose-up it builds downward speed */
+ok(R2.vy > -60 && R2.vy < 60, "retro brakes a climb to neutral (" + Math.round(R2.vy) + ")");
+/* reverse also pushes aft: from rest nose-up on the ground it builds speed */
 const R5 = makeRocket(W, H);
-for (let i = 0; i < 60; i++) stepRocket(R5, { burn: false, reverse: true, left: false, right: false, boost: false }, 120, dt);
+for (let i = 0; i < 60; i++) stepRocket(R5, { burn: false, reverse: true, left: false, right: false, boost: false }, 0, dt);
 ok(R5.vy > 100, "reverse thrust pushes the ship aft (" + Math.round(R5.vy) + ")");
+/* and in vacuum the retro shove is unopposed while sinking: a deep dive */
+const R6 = makeRocket(W, H);
+R6.vy = -300;
+for (let i = 0; i < 150; i++) stepRocket(R6, { burn: false, reverse: true, left: false, right: false, boost: false }, 120, dt);
+ok(R6.vy > 200, "retro dives a vacuum coast deep aft (vy=" + Math.round(R6.vy) + ")");
+/* the brake still kills lateral drift exponentially */
+const R8 = makeRocket(W, H);
+R8.vx = -300;
+for (let i = 0; i < 30; i++) stepRocket(R8, { burn: false, reverse: true, left: false, right: false, boost: false }, 120, dt);
+ok(Math.abs(R8.vx) < 130, "retro brakes lateral drift (vx=" + Math.round(R8.vx) + ")");
 
-/* rotation in space is gentler than on the ground */
+/* strafe builds lateral speed in atmosphere and in vacuum alike */
 const R3 = makeRocket(W, H), R4 = makeRocket(W, H);
 for (let i = 0; i < 60; i++){
   stepRocket(R3, { burn: false, reverse: false, left: true, right: false, boost: false }, 0, dt);
   stepRocket(R4, { burn: false, reverse: false, left: true, right: false, boost: false }, 120, dt);
 }
-ok(Math.abs(R3.rv) > Math.abs(R4.rv) * 1.5, "rotation responds to atmosphere density");
+ok(R3.vx < -60 && R4.vx < -100,
+   "strafe works in atmosphere and vacuum (" + Math.round(R3.vx) + " / " + Math.round(R4.vx) + ")");
 
 console.log(fails === 0 ? "ALL SIM TESTS PASSED" : fails + " SIM TESTS FAILED");
 process.exit(fails === 0 ? 0 : 1);

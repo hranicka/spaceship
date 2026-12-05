@@ -2,20 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>NASA — HOOMAN-1: Survive &amp; Fly (Simpsons Style)</title>
 <style>
-  :root{ --ink:#2b1d0e; --yellow:#ffd23f; --red:#e63329; }
-  *{margin:0;padding:0;box-sizing:border-box;}
+  :root{ --ink:#2b1d0e; --yellow:#ffd23f; --red:#e63329; --gutter:18px;
+    --comic:"Comic Sans MS","Comic Neue","Chalkboard SE","Segoe Print",system-ui,sans-serif; }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{width:100%;height:100%;overflow:hidden;background:#000;
-    font-family:"Comic Sans MS","Chalkboard SE","Segoe Print",cursive,sans-serif;}
-  #stage{position:relative;width:100vw;height:100vh;overflow:hidden;}
+    font-family:var(--comic);}
+  /* dvh keeps the stage inside mobile browser chrome; touch-action stops
+     pinch/scroll gestures from fighting the flight controls */
+  #stage{position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden;
+    touch-action:none;overscroll-behavior:none;}
   #game{position:absolute;inset:0;}
   #game canvas{display:block;}
 
   /* ---------- HUD: consistent gutter, 4px ink borders, one scale ---------- */
-  #hud{position:absolute;inset:0;pointer-events:none;z-index:10;user-select:none;
-    --gutter:18px;}
+  #hud{position:absolute;inset:0;pointer-events:none;z-index:10;user-select:none;}
   #mission{position:absolute;top:var(--gutter);left:var(--gutter);background:var(--yellow);
     border:4px solid var(--ink);border-radius:12px;padding:8px 18px;
     font-weight:bold;font-size:20px;box-shadow:4px 4px 0 rgba(43,29,14,.4);}
@@ -26,7 +29,7 @@
   /* telemetry: altitude + speed gauges under the phase chip */
   #tele{position:absolute;top:calc(var(--gutter) + 112px);left:var(--gutter);
     background:rgba(0,0,0,.45);border:4px solid var(--ink);border-radius:14px;
-    padding:8px 12px;font-family:"Courier New",monospace;font-weight:bold;
+    padding:8px 12px;font-family:var(--comic);font-weight:bold;
     font-size:15px;color:#fff;min-width:190px;}
   #tele .row{display:flex;align-items:center;gap:8px;margin:3px 0;}
   #tele .lab{width:34px;color:#ffe9a8;}
@@ -42,11 +45,15 @@
     border-radius:16px;padding:6px 26px;}
   #time{font-size:52px;line-height:1.1;font-weight:bold;color:#fff;
     text-shadow:3px 3px 0 var(--ink);letter-spacing:1px;
-    font-family:"Courier New",monospace;}
+    font-family:var(--comic);}
   #best{font-size:17px;color:#ffe9a8;text-shadow:2px 2px 0 var(--ink);
-    font-family:"Courier New",monospace;}
+    font-family:var(--comic);}
   #hearts{position:absolute;top:var(--gutter);right:var(--gutter);font-size:40px;
-    letter-spacing:6px;text-shadow:3px 3px 0 var(--ink);line-height:1;}
+    letter-spacing:6px;text-shadow:3px 3px 0 var(--ink);line-height:1;
+    transform-origin:100% 50%;}
+  /* state changes read as events: lost hearts bump, shield tag pops in */
+  #hearts.bump,#shieldTag.bump{animation:bump .35s ease-out;}
+  @keyframes bump{30%{transform:scale(1.28);}}
   #hearts .h{color:#ff4747;} #hearts .h.off{color:#555;}
   #shieldTag{position:absolute;top:calc(var(--gutter) + 62px);right:var(--gutter);
     background:#7ec8ff;border:4px solid var(--ink);border-radius:12px;
@@ -55,7 +62,8 @@
     background:rgba(0,0,0,.6);color:#fff;border-radius:12px;padding:8px 18px;
     font-size:15px;white-space:nowrap;}
   #hint kbd{background:var(--ink);color:var(--yellow);border-radius:5px;
-    padding:0 6px;font-family:"Courier New",monospace;}
+    padding:0 6px;font-family:var(--comic);}
+  body.touch #hint{display:none;}   /* the on-screen pad replaces the key hints */
 
   /* ---------- overlays ---------- */
   .overlay{position:absolute;inset:0;z-index:20;display:none;align-items:center;
@@ -77,8 +85,68 @@
     background:rgba(255,255,255,.94);border:5px solid var(--ink);border-radius:14px;
     padding:10px 14px;font-size:13px;line-height:1.6;box-shadow:4px 4px 0 rgba(0,0,0,.35);}
   #help kbd{background:var(--ink);color:var(--yellow);border-radius:5px;padding:0 6px;
-    font-family:"Courier New",monospace;font-size:12px;}
+    font-family:var(--comic);font-size:12px;}
   #help.hidden{display:none;}
+  #help .touch-only{display:none;}
+  body.touch #help .touch-only{display:block;margin-top:4px;}
+
+  /* ---------- utility buttons: pause / mute / help / restart (mouse + touch) ---------- */
+  /* above the overlays so mute / help stay clickable behind the cards */
+  #util{position:absolute;top:calc(var(--gutter) + 108px);right:var(--gutter);z-index:30;
+    display:flex;flex-direction:column;gap:6px;}
+  #util button{width:38px;height:38px;border-radius:10px;border:3px solid var(--ink);
+    background:rgba(0,0,0,.5);color:#fff;font-size:17px;font-weight:bold;line-height:1;
+    font-family:var(--comic);cursor:pointer;box-shadow:3px 3px 0 rgba(0,0,0,.35);}
+  #util button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(0,0,0,.35);}
+  #util button.off{color:#888;text-decoration:line-through;}
+
+  /* ---------- on-screen flight controls (touch devices) ---------- */
+  #ctl{position:absolute;left:0;right:0;bottom:0;z-index:12;display:none;
+    justify-content:space-between;align-items:flex-end;pointer-events:none;
+    padding:0 max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom))
+            max(14px,env(safe-area-inset-left));}
+  body.touch #ctl{display:flex;}
+  body.menu #ctl{display:none;}          /* title / game-over cards take the screen */
+  #ctl .cluster{display:flex;gap:10px;align-items:flex-end;}
+  #ctl button{pointer-events:auto;width:62px;height:62px;border-radius:50%;
+    border:4px solid var(--ink);background:rgba(255,255,255,.3);color:var(--ink);
+    font-size:24px;font-weight:bold;line-height:1;touch-action:none;user-select:none;
+    -webkit-user-select:none;box-shadow:3px 3px 0 rgba(43,29,14,.35);}
+  #ctl button.on{background:var(--yellow);}
+  #ctl button.big{width:78px;height:78px;font-size:30px;}
+  #ctl button.small{width:52px;height:52px;font-size:13px;font-family:var(--comic);}
+
+  /* phones & small windows: one compact HUD scale. The phase chip sits
+     under the clock so the long status lines never collide with it. */
+  @media (max-width:900px){
+    :root{--gutter:10px;}
+    #mission{font-size:11px;padding:3px 8px;border-width:3px;}
+    #phase{top:calc(var(--gutter) + 74px);font-size:11px;padding:4px 8px;border-width:3px;}
+    #tele{top:calc(var(--gutter) + 106px);font-size:11px;min-width:132px;padding:5px 8px;border-width:3px;}
+    #tele .lab{width:24px;} #tele .val{width:52px;} #tele .unit{width:26px;font-size:10px;}
+    #tele .bar{height:6px;}
+    #timeBox{padding:4px 12px;border-width:3px;}
+    #time{font-size:22px;} #best{font-size:11px;}
+    #hearts{font-size:20px;letter-spacing:3px;}
+    #shieldTag{top:calc(var(--gutter) + 30px);font-size:11px;padding:3px 8px;border-width:3px;}
+    #util{top:calc(var(--gutter) + 64px);gap:5px;}
+    #util button{width:32px;height:32px;font-size:14px;border-width:2px;}
+    #hint{display:none;}
+    #help{font-size:11px;max-width:200px;bottom:10px;right:10px;padding:8px 10px;}
+    .card{padding:18px 26px;border-width:6px;}
+    .card h1{font-size:30px;} .card p{font-size:14px;}
+    .overlay .hint{font-size:15px;padding:8px 16px;margin-top:16px;}
+  }
+  /* tiny screens: the mission chip yields space to the clock */
+  @media (max-width:420px){
+    #mission{display:none;}
+    #phase{top:calc(var(--gutter) + 56px);}
+    #tele{top:calc(var(--gutter) + 88px);}
+    #util{top:calc(var(--gutter) + 64px);}
+  }
+  @media (max-height:430px){
+    #tele{display:none;}          /* landscape phones: keep the play area clear */
+  }
 </style>
 </head>
 <body>
@@ -97,21 +165,42 @@
     <div id="timeBox"><div id="time">T+0.0</div><div id="best">BEST T+0.0</div></div>
     <div id="hearts"><span class="h">&#9829;</span><span class="h">&#9829;</span><span class="h">&#9829;</span></div>
     <div id="shieldTag">&#128737; SHIELD</div>
-    <div id="hint"><kbd>&#8592;</kbd><kbd>&#8594;</kbd> rotate + auto side thrusters &nbsp;
-      <kbd>&#8593;</kbd>/<kbd>W</kbd> thrust &nbsp; <kbd>&#8595;</kbd>/<kbd>S</kbd> reverse &nbsp;
+    <div id="hint"><kbd>&#8592;</kbd><kbd>&#8594;</kbd> strafe &nbsp;
+      <kbd>&#8593;</kbd>/<kbd>W</kbd> thrust &nbsp; <kbd>&#8595;</kbd>/<kbd>S</kbd> retro &nbsp;
       <kbd>Shift</kbd> boost &nbsp;
       <kbd>P</kbd> pause &nbsp; <kbd>M</kbd> sound &nbsp; <kbd>H</kbd> help &nbsp; <kbd>R</kbd> restart</div>
   </div>
 
   <div id="help">
     <b>How to fly</b><br>
-    <kbd>&#8592;</kbd><kbd>&#8594;</kbd> rotate &amp; fire side thrusters<br>
+    <kbd>&#8592;</kbd><kbd>&#8594;</kbd> strafe sideways (hull banks into it)<br>
     <kbd>&#8593;</kbd>/<kbd>W</kbd> main engine (nose direction)<br>
-    <kbd>&#8595;</kbd>/<kbd>S</kbd> reverse thrust (nose-aft)<br>
+    <kbd>&#8595;</kbd>/<kbd>S</kbd> retro brake (kills drift, even in vacuum)<br>
     <kbd>Shift</kbd> boost<br>
     <kbd>Space</kbd> start / restart<br>
     Earth has gravity &amp; air drag —<br>
     space has neither. Survive for time!
+    <span class="touch-only">touch: &#9664;&#9654; rotate &middot; &#9650; thrust &middot;
+      &#9660; reverse &middot; BST boost</span>
+  </div>
+
+  <div id="util">
+    <button id="btnPause" type="button" title="pause (P)">II</button>
+    <button id="btnMute" type="button" title="sound (M)">&#9834;</button>
+    <button id="btnHelp" type="button" title="help (H)">?</button>
+    <button id="btnRestart" type="button" title="restart (R)">&#8635;</button>
+  </div>
+
+  <div id="ctl">
+    <div class="cluster">
+      <button id="ctlLeft" type="button" title="rotate left">&#9664;</button>
+      <button id="ctlRight" type="button" title="rotate right">&#9654;</button>
+    </div>
+    <div class="cluster">
+      <button id="ctlBoost" class="small" type="button" title="boost">BST</button>
+      <button id="ctlRev" type="button" title="reverse thrust">&#9660;</button>
+      <button id="ctlBurn" class="big" type="button" title="main engine">&#9650;</button>
+    </div>
   </div>
 
   <div id="start" class="overlay show">
@@ -127,6 +216,7 @@
     <div class="card">
       <h1 id="overTitle">GAME OVER</h1>
       <p id="overKm">you flew for T+0.0s</p>
+      <p id="overScore">score 0  (km + s)</p>
       <p id="overBest">best: T+0.0s</p>
     </div>
     <div class="hint">press SPACE or R to fly again</div>

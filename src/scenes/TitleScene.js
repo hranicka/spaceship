@@ -1,7 +1,8 @@
 import Phaser from "phaser";
 import { drawSky, drawGround, drawShip } from "../render/art.js";
 import { SFX } from "../audio/sfx.js";
-import { showOverlay, updateHud, toggleHelp } from "../ui/hud.js";
+import { showOverlay, updateHud, toggleHelp, syncButtons } from "../ui/hud.js";
+import { onAction } from "../ui/actions.js";
 
 /* splash scene: the pad at rest, title card over it */
 export class TitleScene extends Phaser.Scene {
@@ -15,20 +16,30 @@ export class TitleScene extends Phaser.Scene {
                  countdown: 0, paused: false, R: { vx: 0, vy: 0 } };
     updateHud(this.run);
     this.input.keyboard.on("keydown", e => {
+      if (e.repeat) return;
       SFX.ensure();
       if (e.code === "KeyH") toggleHelp();
       else if (e.code === "KeyM") SFX.toggleMute();
       else if (e.code === "Space") this.scene.start("Flight");
     });
+    /* tap / click on the title card, or the utility buttons */
+    this.offAction = onAction(a => {
+      if (a === "start") this.scene.start("Flight");
+      else if (a === "mute") SFX.toggleMute();
+      else if (a === "help") toggleHelp();
+    });
+    this.events.once("shutdown", () => this.offAction());
   }
   update(_, delta){
     const dt = Math.min(0.033, delta / 1000);
     this.t += dt;
+    syncButtons(false);
     const W = this.scale.width, H = this.scale.height;
     drawSky(this.gSky, W, H, 0);
     drawGround(this.gSky, W, H, H - 120);
     this.gShip.clear();
-    this.gShip.setPosition(W / 2, H - 196).setRotation(0);
+    /* idle: a slow breathing hover, not a frozen sprite */
+    this.gShip.setPosition(W / 2, H - 196 + Math.sin(this.t * 1.8) * 2).setRotation(0);
     drawShip(this.gShip, 0.3, this.t);
   }
 }
