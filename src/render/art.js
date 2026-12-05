@@ -124,7 +124,8 @@ export function drawMeatball(g, x, y, r){
   g.lineStyle(1.8, WHITE, 1); g.strokePoints(orb, true);
 }
 /* hull damage by hearts: `dmg` { level: 0..2, side: -1|0|1 } — 0 pristine,
-   1 scratches, 2 a crushed leaking side (bite, bent fin, cracked pod) */
+   1 bold scratches, 2 the scratches plus a crushed leaking side (bite,
+   bent fin, cracked pod) */
 export function drawShip(g, thrust, t, dmg){
   /* flame behind the body */
   if (thrust > 0){
@@ -166,42 +167,45 @@ export function drawShip(g, thrust, t, dmg){
   fill(g, 0x7ec8ff); g.fillCircle(0, -6, 7);
   ink(g, 4); g.strokeCircle(0, -6, 7);
   drawMeatball(g, 0, 24, 15);
-  /* hull damage: ink nicks and smudges at two hearts, a crushed leaking
-     side at one — bite out of the plating, exposed ribs, scorch and the
-     cracked thruster pod the leak escapes from */
+  /* hull damage: scratches — bold ink nicks and soot smudges — from two
+     hearts down, and one heart adds the crushed leaking side on top of
+     them: bite out of the plating, exposed ribs, scorch and the cracked
+     thruster pod the leak escapes from */
   if (dmg && dmg.level >= 1){
-    if (dmg.level === 1){
-      g.lineStyle(2, INK, 0.85);
-      g.lineBetween(-13, 4, -6, 10);
-      g.lineBetween(9, -16, 15, -9);
-      g.lineBetween(-3, 26, 4, 31);
-      g.fillStyle(0x6b5a44, 0.4);
-      g.fillEllipse(-9, 15, 10, 6);
-      g.fillEllipse(11, -4, 8, 5);
-    } else {
-      const s = dmg.side || 1;
-      const bite = [
-        { x: s * 10, y: -10 }, { x: s * 20, y: -14 }, { x: s * 27, y: -4 },
-        { x: s * 22, y: 4 }, { x: s * 28, y: 12 }, { x: s * 16, y: 14 },
-        { x: s * 11, y: 2 },
-      ];
-      g.fillStyle(0x2f2117, 1); g.fillPoints(bite, true);
-      ink(g, 3); g.strokePoints(bite, true);
-      g.lineStyle(2, 0x9a9a9a, 1);            // exposed ribs
-      g.lineBetween(s * 14, -4, s * 24, -2);
-      g.lineBetween(s * 13, 5, s * 22, 7);
-      g.fillStyle(0x4a3b2a, 0.45);            // scorch trailing aft
-      g.fillEllipse(s * 17, 24, 15, 8);
-      g.fillEllipse(s * 21, 34, 9, 5);
-      const pod = [                            // the cracked side thruster
-        { x: s * 22, y: 6 }, { x: s * 31, y: 3 },
-        { x: s * 33, y: 12 }, { x: s * 24, y: 15 },
-      ];
-      g.fillStyle(0x777c83, 1); g.fillPoints(pod, true);
-      g.lineStyle(2, INK, 1); g.strokePoints(pod, true);
-      g.lineBetween(s * 26, 6, s * 28, 9);
-      g.lineBetween(s * 28, 9, s * 26, 12);
-    }
+    g.lineStyle(3, INK, 1);
+    g.lineBetween(-13, 4, -6, 10);
+    g.lineBetween(9, -16, 15, -9);
+    g.lineBetween(-3, 26, 4, 31);
+    g.lineBetween(-16, -8, -10, -2);
+    g.lineBetween(6, 16, 12, 22);
+    g.fillStyle(0x6b5a44, 0.55);
+    g.fillEllipse(-9, 15, 12, 7);
+    g.fillEllipse(11, -4, 10, 6);
+    g.fillEllipse(2, 34, 8, 5);
+  }
+  if (dmg && dmg.level >= 2){
+    const s = dmg.side || 1;
+    const bite = [
+      { x: s * 10, y: -10 }, { x: s * 20, y: -14 }, { x: s * 27, y: -4 },
+      { x: s * 22, y: 4 }, { x: s * 28, y: 12 }, { x: s * 16, y: 14 },
+      { x: s * 11, y: 2 },
+    ];
+    g.fillStyle(0x2f2117, 1); g.fillPoints(bite, true);
+    ink(g, 3); g.strokePoints(bite, true);
+    g.lineStyle(2, 0x9a9a9a, 1);            // exposed ribs
+    g.lineBetween(s * 14, -4, s * 24, -2);
+    g.lineBetween(s * 13, 5, s * 22, 7);
+    g.fillStyle(0x4a3b2a, 0.45);            // scorch trailing aft
+    g.fillEllipse(s * 17, 24, 15, 8);
+    g.fillEllipse(s * 21, 34, 9, 5);
+    const pod = [                            // the cracked side thruster
+      { x: s * 22, y: 6 }, { x: s * 31, y: 3 },
+      { x: s * 33, y: 12 }, { x: s * 24, y: 15 },
+    ];
+    g.fillStyle(0x777c83, 1); g.fillPoints(pod, true);
+    g.lineStyle(2, INK, 1); g.strokePoints(pod, true);
+    g.lineBetween(s * 26, 6, s * 28, 9);
+    g.lineBetween(s * 28, 9, s * 26, 12);
   }
 }
 export function drawShield(g, t){

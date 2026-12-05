@@ -94,8 +94,9 @@ crushed side's leak stream.
 ### Hull damage
 
 The three hearts are a damage model and the hull shows it: **three hearts
-pristine**, **two hearts scratches** (ink nicks and scorch smudges), **one
-heart a crushed side** — picked once, left or right: a jagged bite out of
+pristine**, **two hearts bold scratches** (heavy ink nicks and soot
+smudges), **one heart a crushed side added over the same scratches** —
+picked once, left or right: a jagged bite out of
 the plating with exposed ribs, a bent and cracked fin, scorch trailing aft
 and the side thruster pod cracked. The crushed side's thruster **leaks,
 always**: the escaping gas acts like a small thruster firing on that side,
@@ -159,7 +160,9 @@ each frame, so both schemes are always equivalent.
 
 ## 6. HUD
 
-DOM layer over the canvas: mission chip + phase label with **live altitude**
+DOM layer over the canvas: mission chip — the ship's **meatball insignia**
+as inline SVG (same geometry as the hull badge, `drawMeatball`) beside
+`HOOMAN-1` — plus phase label with **live altitude**
 (top-left), big **mission clock** `T+12.3s` with best time (top-center), three
 hearts + shield tag (top-right), controls hint bar (bottom), help card
 (bottom-right) — all on one consistent scale with a shared gutter and 4px ink

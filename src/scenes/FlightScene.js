@@ -285,7 +285,7 @@ export class FlightScene extends Phaser.Scene {
   }
 
   /* the damage view shared by physics and renderer: three hearts pristine,
-     two scratches, one a crushed leaking side */
+     two bold scratches, one the scratches plus a crushed leaking side */
   dmgView(run){
     const d = this.dmgV || (this.dmgV = { level: 0, side: 0 });
     d.level = run.hearts >= 3 ? 0 : run.hearts === 2 ? 1 : 2;
