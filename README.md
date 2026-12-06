@@ -38,7 +38,7 @@ Touch devices get an on-screen pad (shown on coarse pointers / first touch).
 | Doc | Contents |
 |---|---|
 | [docs/game-design.md](docs/game-design.md) | premise, phases, entities, the god, controls, HUD, visual style |
-| [docs/physics.md](docs/physics.md) | density model, flight model, real vertical motion, camera dead zone |
+| [docs/physics.md](docs/physics.md) | density model, flight model, real vertical motion, design rationale, camera dead zone |
 | [docs/architecture.md](docs/architecture.md) | stack, layout, scenes, sim layer, sound, conventions, verification |
 | [AGENTS.md](AGENTS.md) | guidance for AI agents working in this repo, incl. the doc keep-alive rules |
 

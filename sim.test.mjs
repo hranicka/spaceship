@@ -1,5 +1,5 @@
 /* headless simulation test for the engine-agnostic sim layer */
-import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt } from "./src/config.js";
+import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt, SPOOL_START } from "./src/config.js";
 import { makeRocket, stepRocket } from "./src/sim/physics.js";
 import { World } from "./src/sim/world.js";
 
@@ -8,8 +8,20 @@ const dt = 1 / 60;
 let fails = 0;
 const ok = (cond, msg) => { if (!cond){ fails++; console.log("FAIL:", msg); } else console.log("ok:", msg); };
 
-/* density model */
-ok(densityAt(0) === 1 && densityAt(GOD_ALT) === 0 && densityAt(150) === 0, "density ramps 1 -> 0 over 0..100 km");
+/* density model: an exponential thin shell times the Kármán fade */
+ok(densityAt(0) === 1 && densityAt(GOD_ALT) === 0 && densityAt(150) === 0, "density is exactly 1 at the ground, exactly 0 at the Kármán line");
+let prevD = densityAt(0) + 1, monotone = true;
+for (let h = 0; h <= 100; h += 0.5){
+  const d = densityAt(h);
+  if (d > prevD + 1e-12) monotone = false;
+  prevD = d;
+}
+ok(monotone, "density thins monotonically with altitude");
+ok(Math.abs(densityAt(12) - 0.483) < 0.01 && Math.abs(densityAt(25) - 0.215) < 0.01 &&
+   Math.abs(densityAt(45) - 0.058) < 0.01,
+   "density tracks the real-atmosphere shape (12/25/45 km: " +
+   densityAt(12).toFixed(3) + " / " + densityAt(25).toFixed(3) + " / " +
+   densityAt(45).toFixed(3) + ")");
 const cGround = constsAt(0), cSpace = constsAt(120);
 ok(cGround.G === 380 && cSpace.G === 0, "gravity present on ground, none in space");
 ok(cGround.ACC > cSpace.ACC && cGround.MAXV > cSpace.MAXV, "engines/cap scale with density");
@@ -145,17 +157,21 @@ ok(nb2 <= 12 && nc2 <= 16, "hovering low keeps bird/cloud populations capped (" 
    nb2 + " birds / " + nc2 + " clouds)");
 
 /* the low sky is busy: flocks and a cloudier deck cross the sky band above
-   the launch complex, not an empty sky */
+   the launch complex, not an empty sky. Measured as the peak population over
+   the run — clouds that spawn low dissolve on the sky floor, so an instant
+   snapshot would measure spawn luck, not the deck */
 const Rlow = makeRocket(W, H);
 const w3 = new World();
-for (let i = 0; i < 60 * 4; i++)
+let peakBird = 0, peakCloud = 0;
+for (let i = 0; i < 60 * 6; i++){
   w3.update(dt, { W, H, R: Rlow, alt: 2, climbPx: 380, groundY: H,
                   vx0: 0, vx1: W,
                   vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
-const nb3 = w3.ents.filter(e => e.kind === "bird").length;
-const nc3 = w3.ents.filter(e => e.kind === "cloud").length;
-ok(nb3 >= 4 && nc3 >= 3, "the low sky carries flocks and a cloudier deck (" +
-   nb3 + " birds / " + nc3 + " clouds)");
+  peakBird = Math.max(peakBird, w3.ents.filter(e => e.kind === "bird").length);
+  peakCloud = Math.max(peakCloud, w3.ents.filter(e => e.kind === "cloud").length);
+}
+ok(peakBird >= 4 && peakCloud >= 3, "the low sky carries flocks and a cloudier deck (" +
+   peakBird + " birds / " + peakCloud + " clouds peak)");
 
 /* a view with no sky in it — the ground strip fills it — gets no spawns */
 const w3b = new World();
@@ -307,6 +323,73 @@ for (let i = 0; i < 60 * 3; i++){
 ok(Math.abs(Rb.vy) > Math.abs(Rn.vy) + 80 && Math.abs(Rb.vy) > 500,
    "boost lifts the speed ceiling in vacuum (" + Math.round(Math.abs(Rb.vy)) +
    " vs " + Math.round(Math.abs(Rn.vy)) + " px/s)");
+
+/* engine spool: thrust eases up while firing and spins down when cut —
+   and the ignition-ready spool still beats gravity on the pad (TWR > 1) */
+const Rp = makeRocket(W, H);
+for (let i = 0; i < 30; i++)
+  stepRocket(Rp, { burn: true, reverse: false, left: false, right: false, boost: false }, 120, dt);
+ok(Rp.m > 0.88 && Rp.m < 0.97, "the spool ramps up while burning (m=" + Rp.m.toFixed(2) + " after 0.5 s)");
+for (let i = 0; i < 60; i++)
+  stepRocket(Rp, { burn: false, reverse: false, left: false, right: false, boost: false }, 120, dt);
+ok(Rp.m < 0.05, "the spool spins down when cut (m=" + Rp.m.toFixed(3) + " after 1 s)");
+ok(constsAt(0).ACC * SPOOL_START > constsAt(0).G * 1.02,
+   "spooled thrust still lifts off the pad (TWR > 1 from the ready spool)");
+
+/* G telemetry — the proper acceleration (every force but gravity), regime
+   by regime. Static hold first: a labelled regime flight never quite enters */
+const Rg1 = makeRocket(W, H);
+Rg1.m = 1;
+stepRocket(Rg1, { burn: true, reverse: false, left: false, right: false, boost: false }, 0, dt);
+ok(Math.abs(Rg1.g - 3.42) < 0.05, "static hold reads 3.4 g (" + Rg1.g.toFixed(2) + ")");
+/* flight regime: the liftoff peak, the mid-ascent dip (thinning thrust meets
+   still-thick air — drag eats the reading), space burn, coast, freefall */
+const Rg2 = makeRocket(W, H);
+let altG = 0, tG = 0, peakG = 0, dipG = Infinity, padG = true;
+const inG = { burn: true, reverse: false, left: false, right: false, boost: false };
+while (altG < 130 && tG < 60){
+  tG += dt;
+  if (padG){
+    const CG = constsAt(altG);
+    if (CG.ACC * Rg2.m > CG.G * 1.02) padG = false;
+    else continue;
+  }
+  stepRocket(Rg2, inG, altG, dt);
+  altG += (-Rg2.vy) * dt / KM_PX;
+  peakG = Math.max(peakG, Rg2.g);
+  if (altG > 8 && altG < 15) dipG = Math.min(dipG, Rg2.g);
+}
+ok(peakG > 1.5 && peakG < 2.5, "the flight peak stays launch-like (" + peakG.toFixed(2) + " g)");
+ok(dipG > 0.3 && dipG < 1.0, "mid-ascent the G dips under 1 while burning (" +
+   dipG.toFixed(2) + " g at 8–15 km)");
+const Rg3 = makeRocket(W, H);
+Rg3.m = 1;
+stepRocket(Rg3, { burn: true, reverse: false, left: false, right: false, boost: false }, 120, dt);
+ok(Rg3.g > 1.0 && Rg3.g < 1.2, "space burn reads ~1.1 g (" + Rg3.g.toFixed(2) + ")");
+stepRocket(Rg3, { burn: true, reverse: false, left: false, right: false, boost: true }, 120, dt);
+ok(Rg3.g > 1.8 && Rg3.g < 2.0, "space boost reads ~1.9 g (" + Rg3.g.toFixed(2) + ")");
+const Rg4 = makeRocket(W, H);
+Rg4.m = 1; Rg4.vx = 200; Rg4.vy = -300;
+stepRocket(Rg4, { burn: false, reverse: false, left: false, right: false, boost: false }, 120, dt);
+ok(Rg4.g < 0.01, "vacuum coast reads 0 g — weightless (" + Rg4.g.toFixed(3) + ")");
+const Rg5 = makeRocket(W, H);
+for (let i = 0; i < 60 * 10; i++)
+  stepRocket(Rg5, { burn: false, reverse: false, left: false, right: false, boost: false }, 0, dt);
+ok(Rg5.g > 0.9 && Rg5.g < 1.1, "freefall at terminal reads ~1 g — the skydiver's feeling (" +
+   Rg5.g.toFixed(2) + " g at " + Math.round(Rg5.vy) + " px/s)");
+
+/* a dive from 90 km is a long, slow re-entry: the terminal speed is
+   density-independent (~190 px/s) but the approach takes ~80 s, not ~30 */
+const Rdive = makeRocket(W, H);
+let altD = 90, tD = 0;
+while (altD > 0 && tD < 150){
+  tD += dt;
+  stepRocket(Rdive, { burn: false, reverse: false, left: false, right: false, boost: false }, altD, dt);
+  altD += (-Rdive.vy) * dt / KM_PX;
+}
+ok(Math.abs(Rdive.vy - 187) < 8 && tD > 55 && tD < 110,
+   "the 90 km dive re-enters slowly at terminal (" + Math.round(Rdive.vy) +
+   " px/s after " + tD.toFixed(0) + " s)");
 
 console.log(fails === 0 ? "ALL SIM TESTS PASSED" : fails + " SIM TESTS FAILED");
 process.exit(fails === 0 ? 0 : 1);

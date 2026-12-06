@@ -8,7 +8,12 @@ tables here in the same commit** (see [AGENTS.md](../AGENTS.md)).
 ## 1. One altitude, everything driven by it
 
 There is a single continuous flight: **altitude (km) is the only world state**.
-`density = clamp(1 − alt/100, 0, 1)` scales every physical and visual property:
+`density = e^(−alt/20 km) · (1 − alt/100)`, clamped to [0, 1], scales every
+physical and visual property: an **exponential thin shell** (scale height
+20 km) times a **Kármán fade** that forces exactly zero at the 100 km space
+boundary. The air is thickest where the clouds are (12 km: 0.48), 25 km is
+already 0.22, and by the stars fade in (45 km: 0.06) it is effectively
+vacuum — the atmosphere is a shell, not a 100 km column.
 
 | Quantity | Ground (density 1) | Space (density 0) |
 |---|---|---|
@@ -25,10 +30,15 @@ There is a single continuous flight: **altitude (km) is the only world state**.
 | Clouds | below 12 km — the cloud deck, sky band only | never |
 | Aliens | never | from 100 km, dropping in from above — debris while the ship flies, awake movers (each type its own way) when it floats still, and from the sides too while it camps; silent while the god holds the stage, waking ~3 s after he departs |
 
-Scale: **1 km = 60 px** (`KM_PX`); the god judges at **100 km** (`GOD_ALT`).
-The freefall terminal speed is drag-limited (~190 px/s ≈ −3.1 km/s on the
-telemetry): at this scale real 9.8 m/s² is not representable, the
-drag-limited terminal is its analogue.
+Scale: **1 km = 60 px** (`KM_PX`); the god judges at **100 km** (`GOD_ALT`,
+the real Kármán line). The freefall terminal speed is drag-limited
+(~190 px/s ≈ −3.1 km/s on the telemetry): at this scale real 9.8 m/s² is not
+representable, the drag-limited terminal is its analogue. The terminal is
+**density-independent** (gravity and drag scale together) — what density
+changes is the *approach*: from low altitudes terminal is reached in about a
+second, but a dive from 90 km takes ~90 s of gradually accelerating fall —
+a slow, real re-entry feel. Above ~60 km cutting the throttle barely sinks
+the ship at all: up there, coasting is free.
 
 ## 2. Real vertical motion
 
@@ -58,6 +68,23 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
   like Earth**. There is no attitude control — the ship flies free in every
   direction and the camera keeps it framed. `↑`/`W` fires the main engine
   **along the nose**; `Shift` = 1.7× boost.
+- **The engines have weight**: thrust eases from a 0.55 ignition-ready spool
+  to full over ~0.5 s of burn and spins back down when cut (time constant
+  0.25 s, `SPOOL_START`/`SPOOL_TAU`). The spool gates the **main engine and
+  the retro shove** — never the retro bleed, the brake players time. Holding
+  burn through the countdown **pre-spools** the engines, so at T-0 thrust
+  answers the roar that is already playing; engine sound and flame follow the
+  spool too, so one story is told. A crash re-dock resets the spool to the
+  ready state.
+- **G telemetry**: the `G` row is the **proper acceleration** — every force
+  but gravity (thrust, RCS, retro shove, the damage leak, drag) over 1 g
+  (`G_UNIT`). An accelerometer's truth: ~2.3 g at liftoff, a dip **under 1 g
+  mid-ascent** where thinning thrust meets still-thick air (drag eats the
+  reading — honest, not a bug), ~1.1 g in a space burn, **0 g coasting**
+  (weightlessness), and ~1 g at freefall terminal, where drag holds the ship
+  up — the skydiver's feeling. The soft-cap correction and the retro bleed
+  are not forces and stay out of the reading; the god's ceiling press lives
+  outside the sim layer and is not counted either.
 - **Retro**: `↓`/`S` fires front nozzles: an exponential air-brake
   (`2.2/s`) that bleeds **climb (only while climbing) and lateral drift** —
   never overshooting or locking — plus a strong nose-aft shove (0.6× engine).
@@ -71,7 +98,8 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
   air drag bleeds speed in atmosphere, vacuum keeps it exactly, and nothing
   steers the ship back to any column: where you leave it is where it drifts
   (the camera's dead zone keeps it framed either way). There is
-  **no vertical assist in any phase** either — falling is the player's job.
+  **no vertical assist in any phase** either — below ~60 km falling is the
+  player's job; above it, coasting holds.
 - **Free flight, no walls anywhere**: the ship strafes and climbs on pure
   inertia in every direction; entity spawns and culling are view-relative on
   both axes and the sky, stars and ground are drawn relative to the camera,
@@ -96,7 +124,40 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
   boosted climb out-climbs a plain one at steady state, not just while
   accelerating.
 
-## 4. Camera — platformer dead zone
+## 4. Why these models
+
+The flight model is a scale analogue of real spaceflight, not a simulation —
+every departure from the real physics is deliberate:
+
+- **Drag is linear, not quadratic.** Real drag is `F ∝ ρv²`, but the two
+  steady states the game is tuned around — the freefall terminal (190 px/s)
+  and the ground thrust terminal (460 px/s) — pin the drag law uniquely to
+  the linear form: with a rate `λ(v) = d·(a + b·v)`, the constraints
+  `380 = 190·(a + 190b)` and `920 = 460·(a + 460b)` give `a = 2, b = 0`.
+  Quadratic drag is only possible by redesigning both steady states (a real
+  quadratic model at these speeds would cut the thrust envelope ~30 % or
+  erase the boost payoff in atmosphere).
+- **Gravity fades with the atmosphere — faster than reality.** Real gravity
+  is inverse-square and at 100 km still ~97 % of surface g; here it ramps to
+  exactly zero with the density. The fiction needs a weightless space to
+  coast in (the deep-space dodger and the vacuum-coast test depend on it),
+  and the 100 km boundary is the real Kármán line. The trade: gravity fades
+  *earlier* than the real atmosphere would thin it.
+- **Engine thrust falls with altitude (1300 → 420 px/s²), inverted from real
+  rockets** — real engines gain ~10 % thrust in vacuum. The "heavy ship in
+  space" reading is the fiction.
+- **No orbital mechanics or gravity turn.** The world is a 1-D vertical
+  shaft: horizontal motion is screen space, so "falling around the Earth"
+  has no axis to live on. The bank-into-strafe hull already curves thrust
+  like a racing craft — the arcade analogue of pitching over.
+- **No fuel, mass or staging model.** Thrust is constant per burn; the
+  cartoon engine is inexhaustible. A fuel gauge would turn the survival
+  dodger into a resource manager (Tsiolkovsky's growing acceleration and
+  staging are the real physics left on the table).
+- **Wind audio dies with the air.** The wind layer is gated by density, so
+  above ~20 km the sky is quiet even under blue — no air, no wind.
+
+## 5. Camera — platformer dead zone
 
 `stepCamera` in `FlightScene` keeps the ship framed the way platformers keep
 the player: a **dead zone** around the screen centre

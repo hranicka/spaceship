@@ -36,11 +36,14 @@ never a separate phase — the flight never freezes.
 The rocket stands **on the launch table beside its service tower** and
 launches from there. Pad friction and hold-down clamps lock it in place
 during the countdown and keep it **vertical** afterwards — a docked rocket
-cannot slide or lean, and it only releases straight up once thrust beats
-gravity, clearing the tower as it climbs while the **crew access arm drops
-off** (it tumbles onto the table, settles and fades — a crash-landing
-re-dock puts a fresh one back on the tower); in
-flight the hull only banks into the strafe. After release the pad is gone —
+cannot slide or lean, and it only releases straight up once the **spooled**
+thrust (the engines spin up from their ready state over ~0.5 s of burn, and
+holding burn through the countdown pre-spools them so thrust answers the
+roar at T-0) beats gravity, clearing the tower as it climbs while the
+**crew access arm drops off** (it tumbles onto the table, settles and fades —
+a crash-landing re-dock puts a fresh one back on the tower, with the engines
+reset to their ready spool); in flight the hull only banks into the strafe.
+After release the pad is gone —
 but the sky is not forgiving:
 sink onto the ground with speed and it is a **crash landing** (one heart, the
 ship is reflown from the pad; a shield bounces it off instead, and the camera
@@ -182,9 +185,12 @@ insignia** as inline SVG beside `HOOMAN-1`; the phase label shows the
 **live altitude**; the big **mission clock** `T+12.3s` with best time sits
 top-center; the controls hint bar is bottom, the help card bottom-right.
 The **telemetry panel** (left column, under the chip) reads ALT (km),
-SPD, V/S and HS in km/s on the game scale (1 km = 60 px). V/S is the ship's
-**signed vertical speed** (climb positive, freefall negative) and HS the
-signed lateral speed — both with signed center-origin bars; values never
+SPD, V/S and HS in km/s on the game scale (1 km = 60 px), and **G** — the
+ship's **proper acceleration in g**: an accelerometer's truth, so it reads
+the launch load (~2.3 g), the drag hold of freefall (~1 g), and the
+weightlessness of a vacuum coast (0.0 g). V/S is the ship's **signed vertical
+speed** (climb positive, freefall negative) and HS the signed lateral speed —
+both with signed center-origin bars; values never
 print `-0.0`. The panel is a four-column grid (label, gauge, right-aligned
 value, unit): rows without a gauge leave the gauge cell empty, so every
 number and unit sits in one shared column.

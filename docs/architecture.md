@@ -66,13 +66,17 @@ god, collisions, altitude) → `stepCamera` (dead-zone follow) → `render`
 ## 4. Engine-agnostic sim layer
 
 `src/sim/physics.js` and `src/sim/world.js` import **no Phaser and no DOM** —
-just `config.js`. That is what makes the flight model, density ramp, speed
-caps, retro behaviour and world streaming testable headless:
-`npm test` runs `sim.test.mjs` (density model, climb-to-100-km, caps,
-fall-is-real, retro brake/dive, lateral brake, strafe in both media,
-pad-idle quietness, population caps, the sky-band rule for birds and clouds,
-the floating-ship monster wake (hunters, drifters, zigs and side entries),
-impact deaths, the ship-silhouette collision (nose tip, cone, both fins),
+just `config.js`. That is what makes the flight model, the exponential
+thin-shell atmosphere, the engine spool, the G telemetry, speed caps, retro
+behaviour and world streaming testable headless:
+`npm test` runs `sim.test.mjs` (density shape — monotone, exact ends, real-
+atmosphere checkpoints; climb-to-100-km; caps; fall-is-real; spool ramp and
+spin-down; G regimes — static hold, flight peak, mid-ascent dip, space burn,
+weightless coast, freefall terminal; the 90 km re-entry dive; retro
+brake/dive; lateral brake; strafe in both media;
+pad-idle quietness; population caps; the sky-band rule for birds and clouds;
+the floating-ship monster wake (hunters, drifters, zigs and side entries);
+impact deaths; the ship-silhouette collision (nose tip, cone, both fins);
 the hull-damage leak). When
 touching physics, extend the suite in
 the same change. World spawns also pause on a docked ship

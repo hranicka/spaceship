@@ -20,7 +20,7 @@ export class TitleScene extends Phaser.Scene {
     this.t = 0;
     showOverlay("start");
     this.run = { phase: "title", time: 0, alt: 0, hearts: 3, shield: 0,
-                 countdown: 0, paused: false, R: { vx: 0, vy: 0 } };
+                 countdown: 0, paused: false, R: { vx: 0, vy: 0, g: 0 } };
     updateHud(this.run);
     this.input.keyboard.on("keydown", e => {
       if (e.repeat) return;

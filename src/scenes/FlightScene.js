@@ -1,5 +1,6 @@
 import Phaser from "phaser";
-import { KM_PX, CAM, GOD_ALT, GOD_LINES, FONT, rnd, clamp, INK, WHITE, padCamY } from "../config.js";
+import { KM_PX, CAM, GOD_ALT, GOD_LINES, FONT, rnd, clamp, INK, WHITE, padCamY,
+         SPOOL_START, SPOOL_TAU } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
@@ -166,11 +167,12 @@ export class FlightScene extends Phaser.Scene {
     /* camera: platformer dead-zone follow — the ship roams a central zone
        while the camera holds still, and glides after it outside the zone */
     this.stepCamera(dt, W, H);
-    /* flame follows the throttle strictly — no burn, no flame; it eases so
-       throttle changes never snap, and settles to exactly zero when cold */
+    /* flame follows the spooled throttle strictly — no burn, no flame; it
+       eases so throttle changes never snap, and settles to exactly zero
+       when cold */
     const inp = this.lastInput;
     const target = !run.paused && run.phase !== "over" && inp.burn
-      ? (inp.boost ? 1.6 : 1.15) : 0;
+      ? (inp.boost ? 1.6 : 1.15) * run.R.m : 0;
     const prev = this.thrustSm === undefined ? target : this.thrustSm;
     this.thrustSm = prev + (target - prev) * Math.min(1, 10 * dt);
     if (target === 0 && this.thrustSm < 0.02) this.thrustSm = 0;
@@ -193,8 +195,13 @@ export class FlightScene extends Phaser.Scene {
       R.vx = 0; R.vy = 0; R.rv = 0;
       R.y = run.groundY - 76;
       run.climb = 0;
+      /* pre-spool: holding burn through the countdown spins the engines up
+         to match the sound already playing — at T-0 thrust answers the roar;
+         released, they settle back to the ignition-ready spool */
+      const mt = input.burn ? 1 : SPOOL_START;
+      R.m += (mt - R.m) * (1 - Math.exp(-dt / SPOOL_TAU));
       /* hold-down on the pad: engines stay cold until the player burns */
-      SFX.update(input.burn ? (input.boost ? 1.6 : 1.15) : 0, 1, 0, false);
+      SFX.update(input.burn ? (input.boost ? 1.6 : 1.15) * R.m : 0, 1, 0, false);
       return;
     }
 
@@ -216,7 +223,7 @@ export class FlightScene extends Phaser.Scene {
       R.x = clamp(R.x, 50, W - 50);
       R.y = run.groundY - 76;
       run.climb = 0;
-      const lift = input.burn ? C.ACC * (input.boost ? 1.7 : 1) * Math.cos(R.ang) : 0;
+      const lift = input.burn ? C.ACC * (input.boost ? 1.7 : 1) * R.m * Math.cos(R.ang) : 0;
       if (lift > C.G * 1.02){ run.onPad = false; SFX.ignition(); this.dropArm(); }
     } else {
       R.x += R.vx * dt;
@@ -254,9 +261,9 @@ export class FlightScene extends Phaser.Scene {
       if (!run.onPad && R.vy > 0) this.crashLanding();
     }
     const density = C.d;
-    /* engine sound follows the throttle strictly — coasting is silent apart
-       from the airspeed-driven wind layer; boost raises both */
-    const thrust = input.burn ? (input.boost ? 1.6 : 1.15) : 0;
+    /* engine sound follows the spooled throttle strictly — coasting is silent
+       apart from the airspeed-driven wind layer; boost raises both */
+    const thrust = input.burn ? (input.boost ? 1.6 : 1.15) * R.m : 0;
     SFX.update(thrust, density, Math.hypot(R.vx, R.vy), !run.onPad);
     if (run.alt >= GOD_ALT && !run.godSpent){ run.godSpent = true; this.beginGod(); }
   }
@@ -483,6 +490,7 @@ export class FlightScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     run.onPad = true;
     R.x = W / 2; R.vx = 0; R.vy = 0; R.rv = 0; R.ang = 0;
+    R.m = SPOOL_START; R.g = 0;               // engines re-ignite cold on the pad
     R.y = H - 196;                       // the pad rest spot, world origin frame
     /* the reflown ship gets its crew arm back on the tower */
     const a = this.arm;

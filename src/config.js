@@ -22,8 +22,11 @@ export const CAM = { x0: 0.3, x1: 0.7, y0: 0.3, y1: 0.66 };
    pans the camera */
 export const padCamY = H => H - 196 - H * CAM.y1;
 
-/* atmosphere density drives every physical constant (1 = ground, 0 = space) */
-export const densityAt = alt => Math.max(0, Math.min(1, 1 - alt / GOD_ALT));
+/* atmosphere density drives every physical constant (1 = ground, 0 = space):
+   an exponential thin shell (scale height 20 km) times a Kármán fade that
+   forces exactly 0 at the space boundary — the air is thickest where the
+   clouds are and nearly gone by the stars fade in */
+export const densityAt = alt => Math.max(0, Math.exp(-alt / 20) * (1 - alt / GOD_ALT));
 export const constsAt = alt => {
   const d = densityAt(alt);
   return {
@@ -31,9 +34,19 @@ export const constsAt = alt => {
     ACC: 420 + 880 * d,     // main engine px/s^2: fast liftoff, strong mid-atmosphere
     RCS: 420,               // reaction control: snappy strafe, works in vacuum
     MAXV: 420 + 380 * d,    // speed cap px/s
-    G: 380 * d,             // gravity px/s^2
+    G: G_UNIT * d,          // gravity px/s^2
   };
 };
+
+/* engines have weight: thrust eases from SPOOL_START to 1 while firing
+   (time constant SPOOL_TAU) and spins back down when cut — the spool gates
+   the main engine and the retro shove, never the retro bleed */
+export const SPOOL_START = 0.55;
+export const SPOOL_TAU = 0.25;
+
+/* 1 g on the game scale, px/s^2 — the G telemetry divides the proper
+   acceleration (every force but gravity) by this */
+export const G_UNIT = 380;
 
 /* real vertical motion: the world scroll rate equals the ship's vertical
    speed (climb streams the world down, fall streams it up, hover is still),

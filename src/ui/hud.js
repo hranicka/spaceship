@@ -10,7 +10,7 @@ const el = {
   overBest: $("overBest"),
   board: $("board"), boardList: $("boardList"), boardForm: $("boardForm"),
   boardName: $("boardName"),
-  tAlt: $("tAlt"), tSpd: $("tSpd"), tVs: $("tVs"), tHs: $("tHs"),
+  tAlt: $("tAlt"), tSpd: $("tSpd"), tVs: $("tVs"), tHs: $("tHs"), tG: $("tG"),
   tVsBar: $("tVsBar"), tHsBar: $("tHsBar"),
   btnPause: $("btnPause"), btnMute: $("btnMute"),
 };
@@ -132,7 +132,8 @@ export function updateHud(run){
   }
   put("phase", el.phase, run.paused ? "PAUSED" : phaseLabel(run));
   syncButtons(run.paused);
-  /* telemetry: speed in km/s on the game scale (1 km = 60 px) */
+  /* telemetry: speed in km/s on the game scale (1 km = 60 px); G is the
+     proper acceleration the sim reports (every force but gravity) */
   const nz = v => (Math.abs(v) < 0.05 ? 0 : v);   // never print -0.0
   const spd = Math.hypot(run.R.vx, run.R.vy) / 60;
   const vs = nz(-run.R.vy / 60);   // the ship's own vertical speed, signed:
@@ -142,6 +143,7 @@ export function updateHud(run){
   put("tSpd", el.tSpd, spd.toFixed(1));
   put("tVs", el.tVs, (vs >= 0 ? "+" : "") + vs.toFixed(1));
   put("tHs", el.tHs, hsV.toFixed(1));
+  put("tG", el.tG, run.R.g.toFixed(1));
   bar("vs", el.tVsBar, vs, 12);
   bar("hs", el.tHsBar, hsV, 6);
 }
