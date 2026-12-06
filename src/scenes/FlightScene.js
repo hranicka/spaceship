@@ -117,6 +117,7 @@ export class FlightScene extends Phaser.Scene {
     });
     this.lastInput = { left: false, right: false, burn: false, reverse: false, boost: false };
     this.clLabel = null;          // countdown label cache (fresh text each run)
+    this.thrustSm = 0;            // the flame starts cold on every run
     this.offAction = onAction(a => this.onAction(a));
     this.events.once("shutdown", () => this.offAction());
   }
@@ -611,7 +612,9 @@ export class FlightScene extends Phaser.Scene {
     this.gShip.setPosition(sx, sy).setRotation(R.ang);
     /* hit feedback: a soft pulse, not a square-wave strobe */
     this.gShip.alpha = run.invuln > 0 ? 0.55 + 0.3 * Math.sin(run.t * 18) : 1;
-    drawShip(this.gShip, thrust, run.t, this.dmgV);
+    /* the hull is drawn from the live run, every frame — even through the
+       countdown, when no physics step runs, a restart shows a pristine ship */
+    drawShip(this.gShip, thrust, run.t, this.dmgView(run));
     if (run.shield > 0) drawShield(this.gShip, run.t);
     this.shipLabel.setPosition(sx - Math.sin(R.ang) * 29.4, sy + Math.cos(R.ang) * 29.4)
       .setRotation(R.ang);

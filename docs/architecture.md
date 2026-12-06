@@ -47,10 +47,12 @@ sim.test.mjs          headless simulation suite (npm test)
 
 `FlightScene` owns everything about a run in one plain object (`this.run`):
 phase (`launch`, plus the internal `dying` state — the ship explodes and the
-card waits for the debris to settle — and `over`), countdown, clock,
+card waits for the debris to settle — and `over`), countdown, time,
 distance, altitude, hearts, shield, god state, the
 rocket `R`, the derived `groundY` and the crushed side `dmgSide` (picked
-once when the last heart lands). It also owns the `World` instance,
+once when the last heart lands). Everything the renderer draws is derived
+from `run` per frame — the hull-damage view included — so a restart always
+opens on one pristine pad state. It also owns the `World` instance,
 the launch-site solids (flag pole + tower legs + table side skims bounce)
 and the dropped crew-arm debris, plus
 the camera offset (`this.camOff`, fed to `cameras.main.setScroll`; docked it
