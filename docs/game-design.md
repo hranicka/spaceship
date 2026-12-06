@@ -143,9 +143,10 @@ while the flight continues around him:
   "BE BLESSED, SMALL ONE." line pops and an 8 s shield lands with a white
   camera flash.
 - When the act is done (10.7 s, or 11.7 s on a blessed visit) he **departs
-  upward and fades** while the flight simply continues; the mission clock
-  never stops for him. The alien field stays silent while he holds the stage
-  and wakes only ~3 s after he is gone, so the storm is his solo moment.
+  upward and fades** while the flight simply continues; the score never
+  stops counting for him. The alien field stays silent while he holds the
+  stage and wakes only ~3 s after he is gone, so the storm is his solo
+  moment.
 
 ## 5. Controls
 
@@ -182,8 +183,9 @@ radius, shadow and padding, and two flex stacks place them — the left column
 (mission chip, phase label, telemetry) and the right column (hearts, shield
 tag, util buttons). The mission chip carries the ship's **meatball
 insignia** as inline SVG beside `HOOMAN-1`; the phase label shows the
-**live altitude**; the big **mission clock** `T+12.3s` with best time sits
-top-center; the controls hint bar is bottom, the help card bottom-right.
+**live altitude**; the top-center box carries the **score** — the flown
+kilometres plus flown seconds, counting up from liftoff — with the best
+score under it; the controls hint bar is bottom, the help card bottom-right.
 The **telemetry panel** (left column, under the chip) reads ALT (km),
 SPD, V/S and HS in km/s on the game scale (1 km = 60 px), and **G** — the
 ship's **proper acceleration in g**: an accelerometer's truth, so it reads
@@ -195,12 +197,12 @@ print `-0.0`. The panel is a four-column grid (label, gauge, right-aligned
 value, unit): rows without a gauge leave the gauge cell empty, so every
 number and unit sits in one shared column.
 "press SPACE to launch" is a high-contrast chip under the title card (on
-touch devices it reads "tap anywhere to launch"). The clock only runs after
-liftoff.
+touch devices it reads "tap anywhere to launch"). The score only counts
+after liftoff.
 
 The HUD rescales at ≤900 px with one compact token set (smaller gutter,
 gap, border and fonts), the keyboard hint bar is replaced by the touch pad,
-and at ≤420 px the mission chip yields space to the clock. Short landscape
+and at ≤420 px the mission chip yields space to the score box. Short landscape
 screens drop the telemetry panel. `touch-action:
 none`, `100dvh` and safe-area insets keep the stage inside mobile browser
 chrome without pinch/scroll gestures fighting the controls.

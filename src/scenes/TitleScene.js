@@ -19,7 +19,7 @@ export class TitleScene extends Phaser.Scene {
     }).setOrigin(0.5).setDepth(3);
     this.t = 0;
     showOverlay("start");
-    this.run = { phase: "title", time: 0, alt: 0, hearts: 3, shield: 0,
+    this.run = { phase: "title", time: 0, dist: 0, alt: 0, hearts: 3, shield: 0,
                  countdown: 0, paused: false, R: { vx: 0, vy: 0, g: 0 } };
     updateHud(this.run);
     this.input.keyboard.on("keydown", e => {

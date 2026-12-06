@@ -116,8 +116,9 @@ function bar(key, i, v, max){
 }
 
 export function updateHud(run){
-  put("time", el.time, fmtTime(run.time));
-  put("best", el.best, "BEST " + fmtTime(meta.best));
+  /* the big number is the score this run is flying right now: km + s */
+  put("time", el.time, String(meta.score(run.time, run.dist)));
+  put("best", el.best, "BEST " + meta.bestScore);
   const hs = el.hearts.children;
   for (let i = 0; i < 3; i++) cls("h" + i, hs[i], "h" + (i < run.hearts ? "" : " off"));
   /* lost hearts bump, shield tag pops in: state changes read as events */

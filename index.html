@@ -53,6 +53,8 @@
 
   #timeBox{position:absolute;top:var(--gutter);left:50%;transform:translateX(-50%);
     text-align:center;background:rgba(0,0,0,.35);padding:6px 26px;}
+  #timeBox .cap{font-size:13px;letter-spacing:3px;color:#ffe9a8;
+    text-shadow:2px 2px 0 var(--ink);font-family:var(--comic);}
   #time{font-size:52px;line-height:1.1;font-weight:bold;color:#fff;
     text-shadow:3px 3px 0 var(--ink);letter-spacing:1px;
     font-family:var(--comic);}
@@ -140,7 +142,7 @@
   #ctl button.small{width:52px;height:52px;font-size:13px;font-family:var(--comic);}
 
   /* phones & small windows: one compact HUD scale. The phase chip sits
-     under the clock so the long status lines never collide with it. */
+     under the score box so the long status lines never collide with it. */
   @media (max-width:900px){
     :root{--gutter:10px;--gap:7px;--bw:3px;--fs-chip:12px;--fs-tele:11px;}
     #mission svg{width:26px;height:26px;vertical-align:-8px;margin-right:5px;}
@@ -148,6 +150,7 @@
     #tele .unit{font-size:10px;}
     #tele .bar{height:6px;}
     #timeBox{padding:4px 12px;}
+    #timeBox .cap{font-size:9px;letter-spacing:2px;}
     #time{font-size:22px;} #best{font-size:11px;}
     #hearts{font-size:20px;letter-spacing:3px;}
     #util button{width:32px;height:32px;font-size:14px;}
@@ -160,7 +163,7 @@
     #boardName{width:90px;}
     .overlay .hint{font-size:15px;padding:8px 16px;margin-top:16px;}
   }
-  /* tiny screens: the mission chip yields space to the clock */
+  /* tiny screens: the mission chip yields space to the score box */
   @media (max-width:420px){
     #mission{display:none;}
   }
@@ -185,7 +188,7 @@
       <div class="row"><span class="lab">G</span><span class="val" id="tG">0.0</span><span class="unit">g</span></div>
     </div>
     </div>
-    <div id="timeBox"><div id="time">T+0.0</div><div id="best">BEST T+0.0</div></div>
+    <div id="timeBox"><div class="cap">SCORE</div><div id="time">0</div><div id="best">BEST 0</div></div>
     <div id="hint"><kbd>&#8592;</kbd><kbd>&#8594;</kbd> strafe &nbsp;
       <kbd>&#8593;</kbd>/<kbd>W</kbd> thrust &nbsp; <kbd>&#8595;</kbd>/<kbd>S</kbd> retro &nbsp;
       <kbd>Shift</kbd> boost &nbsp;
