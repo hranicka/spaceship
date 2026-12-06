@@ -253,32 +253,88 @@ ok(sideSpawns >= 5 && topSpawns >= 2 && sideSpawns > topSpawns,
    "a camping ship also gets aliens from the sides (" + sideSpawns +
    " side / " + topSpawns + " above)");
 
-/* while the ship flies the pursuit stays gentle: every monster steers
-   toward it, but a fast ship outruns it */
-const Rm = makeRocket(W, H); Rm.y = -6000; Rm.vx = 300;
-const wm = new World();
-let huntVx = 0, towards = 0, total = 0;
-for (let i = 0; i < 60 * 20; i++){
-  Rm.x += Rm.vx * dt;
-  wm.update(dt, { W, H, R: Rm, alt: 150, climbPx: 0, groundY: 1e9,
-                  vx0: Rm.x - W / 2 - 80, vx1: Rm.x + W / 2 + 80,
+/* the field hunts a cruising ship: the pursuit scales with the ship's
+   speed — a hunter directly above a cruiser dives at it, not just sinks */
+const Rl = makeRocket(W, H); Rl.y = -6000; Rl.vx = 456;
+const wl = new World();
+wl.ents.push({ kind: "mon", type: "hunter", big: false, x: 600, y: -6400,
+               vx: 0, vy: 0, sink: 30, dvx: 0, r: 24, ph: 0, seed: 0,
+               hue: 120, par: 0.8 });
+let diveVy = 0;
+for (let i = 0; i < 30; i++){
+  Rl.x += Rl.vx * dt;
+  wl.update(dt, { W, H, R: Rl, alt: 150, climbPx: 0, groundY: 1e9,
+                  vx0: Rl.x - W / 2 - 80, vx1: Rl.x + W / 2 + 80,
                   vy0: -6000 - H / 2, vy1: -6000 + H / 2,
-                  spawn: true, onHurt(){}, onPoof(){} });
-  for (const e of wm.ents){
-    if (e.kind !== "mon" || e.big) continue;
-    huntVx = Math.max(huntVx, Math.abs(e.vx));
-    if (e.vx === 0) continue;            // spawn frame: pursuit not applied yet
-    const rel = Rm.x - e.x;
-    if (Math.abs(rel) > 4){                 // outside the sway band
-      total++;
-      if (e.vx * rel > 0) towards++;
-    }
-  }
+                  spawn: false, onHurt(){}, onPoof(){} });
+  const h = wl.ents.find(e => e.kind === "mon");
+  if (h) diveVy = Math.max(diveVy, h.vy);
 }
-ok(huntVx <= 45, "pursuit stays gentle while the ship flies (max |vx| " +
-   huntVx.toFixed(0) + ")");
-ok(total > 0 && towards === total,
-   "every monster steers its pursuit toward the ship");
+ok(diveVy > 250, "hunters dive at a cruising ship (vy " + diveVy.toFixed(0) + ")");
+
+/* a hunter spawned head-on in the cruiser's path connects within ~1 s —
+   the old gentle pursuit closed that run at barely a third of the rate */
+const Ri = makeRocket(W, H); Ri.y = -6000; Ri.vx = 456;
+const wi = new World();
+wi.ents.push({ kind: "mon", type: "hunter", big: false, x: 1300, y: -6000,
+               vx: 0, vy: 0, sink: 0, dvx: 0, r: 24, ph: 0, seed: 0,
+               hue: 120, par: 0.8 });
+let impactT = -1;
+for (let i = 0; i < 60 * 2 && impactT < 0; i++){
+  Ri.x += Ri.vx * dt;
+  wi.update(dt, { W, H, R: Ri, alt: 150, climbPx: 0, groundY: 1e9,
+                  vx0: Ri.x - W / 2 - 80, vx1: Ri.x + W / 2 + 80,
+                  vy0: -6000 - H / 2, vy1: -6000 + H / 2,
+                  spawn: false, onHurt(){}, onPoof(){} });
+  const m = wi.ents.find(e => e.kind === "mon");
+  if (!m || Math.hypot(m.x - Ri.x, m.y - Ri.y) < 70) impactT = (i + 1) * dt;
+}
+ok(impactT > 0 && impactT < 1.15, "a head-on hunter connects with the cruiser in " +
+   impactT.toFixed(2) + "s");
+
+/* the pursuit scales with the ship's speed: a hunter runs at its base
+   speed against a slow ship and nearly matches a fast one */
+const huntAt = shipVx => {
+  const R0 = makeRocket(W, H); R0.y = -6000; R0.vx = shipVx;
+  const w0 = new World();
+  w0.ents.push({ kind: "mon", type: "hunter", big: false, x: 900, y: -6000,
+                 vx: 0, vy: 0, sink: 0, dvx: 0, r: 24, ph: 0, seed: 0,
+                 hue: 120, par: 0.8 });
+  let v = 0;
+  for (let i = 0; i < 10; i++){
+    R0.x += R0.vx * dt;
+    w0.update(dt, { W, H, R: R0, alt: 150, climbPx: 0, groundY: 1e9,
+                    vx0: R0.x - W / 2 - 80, vx1: R0.x + W / 2 + 80,
+                    vy0: -6000 - H / 2, vy1: -6000 + H / 2,
+                    spawn: false, onHurt(){}, onPoof(){} });
+    const m = w0.ents.find(e => e.kind === "mon");
+    if (m) v = Math.max(v, Math.abs(m.vx));
+  }
+  return v;
+};
+const slowV = huntAt(150), fastV = huntAt(456);
+ok(slowV > 150 && slowV < 220 && fastV > 300,
+   "pursuit scales with the ship's speed (hunter |vx| " + slowV.toFixed(0) +
+   " at 150 px/s, " + fastV.toFixed(0) + " at 456)");
+
+/* side spawns come head-on: a rightward-flying ship only ever gets them
+   from the right, a leftward one from the left, a floating one from both */
+const sideCount = (shipVx, n) => {
+  const w1 = new World();
+  let left = 0, right = 0;
+  for (let i = 0; i < n; i++){
+    w1.ents.length = 0;
+    w1.spawnMonster(0, 1280, -400, 400, 5, 0, shipVx);
+    const e = w1.ents[0];
+    if (e.x < -1) left++; else if (e.x > 1281) right++;
+  }
+  return { left, right };
+};
+const hiS = sideCount(400, 80), loS = sideCount(-400, 80), restS = sideCount(0, 80);
+ok(hiS.left === 0 && hiS.right >= 5 && loS.right === 0 && loS.left >= 5 &&
+   restS.left >= 3 && restS.right >= 3,
+   "side spawns come head-on at a moving ship (" + hiS.right + "R/0L into a rightward ship, " +
+   loS.left + "L/0R into a leftward one, a floating ship gets both)");
 
 /* birds and monsters the ship touches die on impact: gone from the field,
    one death event each, and the hurt still lands */

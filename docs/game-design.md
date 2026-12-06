@@ -11,8 +11,8 @@ both the flown distance and the flown time (score = km + s). Birds and
 clouds guard the lower sky — **in the sky only, never over the ground**;
 at 100 km a human-like white-bearded **god on a cloud** judges you
 (lightning bolts or a blessing); in deep space you thread a **field of
-aliens** that drifts like debris while you fly and **wakes up when you
-float still**. Vertical motion is **real**: the world scroll *is* the
+aliens** that drifts like debris but **hunts at every speed** — and wakes
+its quirks when you float still. Vertical motion is **real**: the world scroll *is* the
 ship's vertical speed — climbing streams the world down, falling streams
 it up, hovering freezes it — and altitude integrates it, so cutting the
 throttle on Earth drops you toward the ground and sinking onto it at
@@ -73,16 +73,19 @@ sky only**: their whole world is the **sky band** between the view top and
 near the floor a bird panics upward and one that slips past is removed, so no
 bird ever appears over the green, the brown or the tower. Aliens
 drift in from above **like debris in a field** — a slow sink, a gentle bob,
-a whisper of lateral sway — and **pursue a little at every speed**: a weak
-steer toward the ship (hunters 40 px/s flying, zigs 22, drifters 15, bigs 8)
-that fast ships outrun and slow ships get closed on. **A floating ship wakes
-them fully** (the wake fading out over 120 px/s of ship speed): `drift`
-crossers slide across the view (40–75 px/s), `zig` swoopers zigzag fast and
-wide, `hunter` homes in on the ship (up to 115 px/s), `big` stays heavy and
-slow (under half the sink) — so stalling in space is neither safe nor
-possible, and a ship that camps gets them **from the sides too** (the chance
-growing with how still it is), so parking in one spot is never free; the
-whole mission is to **not get touched**. Spawn rate ramps
+a whisper of lateral sway — and **hunt at every speed**: the steer toward
+the ship scales with the ship's own (from rest to a 456 px/s cruise:
+hunters 120 → 325 px/s, zigs 60 → 174, drifters 40 → 108, bigs 25 → 71),
+so the field converges on whoever flies through it — a straight-line dash
+is never a free pass, only active dodging keeps hearts safe. **A floating
+ship wakes the field's quirks** (the wake fading out over 120 px/s of ship
+speed): `drift` crossers slide across the view (40–75 px/s), `zig` swoopers
+zigzag fast and wide, `big` stays heavy and slow (under half the sink) —
+stalling is neither safe nor possible. A ship that camps gets aliens
+**from the sides too** (the chance growing with how still it is), and a
+ship on the move gets its side spawns **head-on** — into its own motion —
+so parking or ploughing straight through is never free; the whole mission
+is to **not get touched**. Spawn rate ramps
 with altitude, **but spawning pauses while the rocket is docked** — and the
 low sky is busy: birds arrive in **flocks of 2–4** and the **launch sky
 (ground up to 8 km) carries a cloudier deck** — faster arrivals and a higher

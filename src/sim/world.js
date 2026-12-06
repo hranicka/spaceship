@@ -66,17 +66,20 @@ export class World {
       vx: fromLeft ? rnd(30, 55) : -rnd(30, 55),
       vy: 0, r: rnd(38, 60), puffs, ph: 0, par: 0.4 });
   }
-  /* aliens drift in from above like debris in a field — slow sinkers,
-     the ship's speed only nudges their sink a little — and a ship that
-     camps gets them from the sides too, the chance growing with how still
-     it is, so stalling is never a safe strategy. `sink` is the base
-     sink and `dvx` the drift direction: the wake movement a floating ship
-     gets (see update) builds on both */
-  spawnMonster(vx0, vx1, vy0, vy1, speedKms, still){
+  /* aliens drift in from above like debris in a field — slow sinkers —
+     but they hunt at every speed: the pursuit scales with the ship's
+     speed (see update), so flying straight through the field is never a
+     free pass. A ship that camps gets them from the sides too, the chance
+     growing with how still it is, and a ship on the move gets its side
+     spawns head-on — into its own motion. `sink` is the base sink and
+     `dvx` the drift direction: the wake movement a floating ship gets
+     (see update) builds on both */
+  spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, shipVx = 0){
     const big = Math.random() < 0.18;
     const type = ["drift", "hunter", "zig"][Math.random() * 3 | 0];
     const fromSide = Math.random() < 0.3 + 0.4 * still;
-    const fromLeft = Math.random() < 0.5;
+    const headOn = Math.abs(shipVx) > 60;
+    const fromLeft = headOn ? shipVx < 0 : Math.random() < 0.5;
     const sink = rnd(15, 55) * (big ? 0.45 : 1) + speedKms * 5 * (big ? 0.5 : 1);
     this.ents.push({ kind: "mon", type, big,
       x: fromSide ? (fromLeft ? vx0 - 50 : vx1 + 50) : rnd(vx0, vx1),
@@ -165,12 +168,13 @@ export class World {
           this.cloudSlow = Math.min(180, this.cloudSlow + 600 * dt);
         }
       } else if (e.kind === "mon"){
-        /* space fauna: debris-like sink, bob and sway, but they pursue a
-           little at every speed — a weak steer toward the ship that fast
-           ships outrun and slow ships get closed on. A floating ship wakes
-           them fully (the wake fading out over 120 px/s): drifters cross
-           the view, zigs swoop fast and wide, hunters home in, bigs stay
-           heavy and slow — so a stall is never safe */
+        /* space fauna: debris-like sink, bob and sway — and a hunt that
+           scales with the ship's speed, so a cruising ship is under real
+           pressure: hunters dive at 325 px/s, zigs weave in at 174, and
+           the field converges on whoever flies through it. A floating
+           ship wakes the field's quirks (the wake fading out over
+           120 px/s): drifters cross the view, zigs swoop fast and wide —
+           a stall is never safe */
         const bob = Math.sin(e.ph * 0.5 + e.seed) * (e.big ? 14 : 24);
         e.y += ((e.vy || 0) + bob) * dt;
         let sway = e.type === "zig" ? 46 : e.type === "drift" ? 34 : 16;
@@ -179,10 +183,13 @@ export class World {
           if (e.type === "drift") e.x += e.dvx * still * dt;
           else if (e.type === "zig"){ sway *= 1 + 1.6 * still; freq *= 1 + 0.8 * still; }
         }
-        const seek = e.big ? 8 + 17 * still
-          : e.type === "hunter" ? 40 + 75 * still
-          : e.type === "zig" ? 22 + 40 * still
-          : 15 + 30 * still;
+        /* no lead point: a seeker slower than its target that aims ahead
+           reaches the lead and then chases it — a decoy, not an impact */
+        const shipPx = speedKms * 60;
+        const seek = e.big ? 25 + 0.10 * shipPx
+          : e.type === "hunter" ? 120 + 0.45 * shipPx
+          : e.type === "zig" ? 60 + 0.25 * shipPx
+          : 40 + 0.15 * shipPx;
         const dx = R.x - e.x, dy = R.y - e.y, d = Math.hypot(dx, dy) || 1;
         e.vx = dx / d * seek;
         e.vy = dy / d * seek + e.sink;
@@ -243,7 +250,7 @@ export class World {
     }
     if (alt >= GOD_ALT && this.tMon <= 0){
       this.tMon = Math.max(0.45, 1.5 - Math.max(0, alt - GOD_ALT) * 0.004 - speedKms * 0.02);
-      this.spawnMonster(vx0, vx1, vy0, vy1, speedKms, still);
+      this.spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, R.vx);
     }
     if (alt >= 45)
       for (let i = this.ents.length - 1; i >= 0; i--)

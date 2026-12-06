@@ -77,7 +77,9 @@ spin-down; G regimes — static hold, flight peak, mid-ascent dip, space burn,
 weightless coast, freefall terminal; the 90 km re-entry dive; retro
 brake/dive; lateral brake; strafe in both media;
 pad-idle quietness; population caps; the sky-band rule for birds and clouds;
-the floating-ship monster wake (hunters, drifters, zigs and side entries);
+the floating-ship monster wake (hunters, drifters, zigs and side entries),
+the hunt against a cruiser (the dive, a head-on connection, speed-scaled
+seek, head-on side spawns);
 impact deaths; the ship-silhouette collision (nose tip, cone, both fins);
 the hull-damage leak). When
 touching physics, extend the suite in
