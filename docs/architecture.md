@@ -114,8 +114,10 @@ the values that changed, so a static HUD costs no layout per frame — and owns
 the overlays (title card, help, game-over card with distance/score/bests and
 the leaderboard: name entry kept out of Phaser's key capture, tap-to-restart
 ignores it).
-The sky is one cached canvas-texture gradient (repainted only when the
-altitude-quantised colour pair or the viewport changes), so the per-frame
+The sky is one cached canvas-texture gradient — a two-pixel-wide strip
+stretched over the view, repainted only when the altitude-quantised colour
+pair or the viewport changes — so a repaint fills thousands of pixels
+instead of millions and the 0.5 km colour steps stay free; the per-frame
 canvas cost is the blit plus the live layers, not a full-screen repaint.
 
 ## 7. Conventions
