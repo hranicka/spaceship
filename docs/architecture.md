@@ -74,7 +74,8 @@ behaviour and world streaming testable headless:
 `npm test` runs `sim.test.mjs` (density shape — monotone, exact ends, real-
 atmosphere checkpoints; climb-to-100-km; caps; fall-is-real; spool ramp and
 spin-down; G regimes — static hold, flight peak, mid-ascent dip, space burn,
-weightless coast, freefall terminal; the 90 km re-entry dive; retro
+weightless coast, freefall terminal at the ground and aloft; the 90 km
+re-entry dive; retro
 brake/dive; lateral brake; strafe in both media;
 pad-idle quietness; population caps; the sky-band rule for birds and clouds;
 the floating-ship monster wake (hunters, drifters, zigs and side entries),

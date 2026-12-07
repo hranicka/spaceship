@@ -174,7 +174,7 @@ export class FlightScene extends Phaser.Scene {
     const inp = this.lastInput;
     const target = !run.paused && run.phase !== "over" && inp.burn
       ? (inp.boost ? 1.6 : 1.15) * run.R.m : 0;
-    const prev = this.thrustSm === undefined ? target : this.thrustSm;
+    const prev = this.thrustSm;
     this.thrustSm = prev + (target - prev) * Math.min(1, 10 * dt);
     if (target === 0 && this.thrustSm < 0.02) this.thrustSm = 0;
     this.render(W, H);
@@ -603,7 +603,7 @@ export class FlightScene extends Phaser.Scene {
     else if (arm.a > 0) drawCrewArm(this.gEnt, W / 2 + 38, arm.y, arm.ang, arm.a);
 
     const sx = R.x, sy = R.y;
-    const thrust = this.thrustSm === undefined ? 0 : this.thrustSm;
+    const thrust = this.thrustSm;
     /* the wreck is gone: once the ship has exploded, only the debris shows */
     const wreck = run.phase === "dying";
     this.gShip.setVisible(!wreck);

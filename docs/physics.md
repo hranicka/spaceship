@@ -81,8 +81,11 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
   (`G_UNIT`). An accelerometer's truth: ~2.3 g at liftoff, a dip **under 1 g
   mid-ascent** where thinning thrust meets still-thick air (drag eats the
   reading — honest, not a bug), ~1.1 g in a space burn, **0 g coasting**
-  (weightlessness), and ~1 g at freefall terminal, where drag holds the ship
-  up — the skydiver's feeling. The soft-cap correction and the retro bleed
+  (weightlessness), and at freefall terminal the drag hold reads the air
+  itself: ~1 g in the low sky — the skydiver's feeling — thinning with the
+  density aloft (gravity and drag scale together while `G_UNIT` stays ground
+  g, so the reading is the local density: ~0.5 g at 12 km, ~0.2 g at 25 km).
+  The soft-cap correction and the retro bleed
   are not forces and stay out of the reading; the god's ceiling press lives
   outside the sim layer and is not counted either.
 - **Retro**: `↓`/`S` fires front nozzles: an exponential air-brake

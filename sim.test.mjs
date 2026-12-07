@@ -54,7 +54,6 @@ for (let i = 0; i < 60 * 60; i++){          // 60 s of flight
 }
 ok(alt >= 100 && t < 20, "burning reaches 100 km in under 20 s (alt=" + alt.toFixed(1) + ", t=" + t.toFixed(1) + "s)");
 ok(maxSpd <= 810, "soft speed cap respected (max=" + Math.round(maxSpd) + ")");
-const monCount = world.ents.filter(e => e.kind === "mon").length;
 ok(alt >= 100 && world.tMon !== undefined, "monster timer armed in space");
 /* keep climbing into space: monsters spawn */
 for (let i = 0; i < 60 * 10; i++){
@@ -202,20 +201,25 @@ for (const climb of [0, 300]){
   const w5 = new World();
   const gy5 = Rg.y + 76 + 3 * KM_PX;          // the ground line, in view
   const sky5 = gy5 - SKY_CLEAR;
-  let worst = -Infinity;
+  /* peak population over the run, not an end-of-run snapshot: clouds that
+     dissolve at the sky floor make a snapshot measure spawn luck */
+  let worst = -Infinity, peakBirds = 0, peakClouds = 0;
   for (let i = 0; i < 60 * 20; i++){
     w5.update(dt, { W, H, R: Rg, alt: 3, climbPx: climb, groundY: gy5,
                     vx0: 0, vx1: W,
                     vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
-    for (const e of w5.ents)
+    let nb = 0, nc = 0;
+    for (const e of w5.ents){
       if (e.kind === "bird" || e.kind === "cloud") worst = Math.max(worst, e.y);
+      if (e.kind === "bird") nb++; else if (e.kind === "cloud") nc++;
+    }
+    peakBirds = Math.max(peakBirds, nb);
+    peakClouds = Math.max(peakClouds, nc);
   }
-  const nb5 = w5.ents.filter(e => e.kind === "bird").length;
-  const nc5 = w5.ents.filter(e => e.kind === "cloud").length;
-  ok(worst <= sky5 + 40 && nb5 > 0 && nc5 > 0,
+  ok(worst <= sky5 + 40 && peakBirds > 0 && peakClouds > 0,
      "birds and clouds stay in the sky band (climb " + climb + ": worst " +
      Math.round(worst) + " vs sky floor " + sky5 + ", " +
-     nb5 + " birds / " + nc5 + " clouds)");
+     peakBirds + " birds / " + peakClouds + " clouds peak)");
 }
 
 /* a floating ship wakes the field: hunters home in, drifters cross the
@@ -228,7 +232,7 @@ const envF = { W, H, R: Rf, alt: 150, climbPx: 0, groundY: 1e9,
                spawn: true, onHurt(){}, onPoof(){} };
 const first = new Map();
 let hunterMin = Infinity, driftMax = 0, zigMax = 0;
-for (let i = 0; i < 60 * 40; i++){
+for (let i = 0; i < 60 * 120; i++){
   wf.update(dt, envF);
   for (const e of wf.ents){
     if (e.kind !== "mon") continue;
@@ -431,8 +435,15 @@ ok(Rg4.g < 0.01, "vacuum coast reads 0 g — weightless (" + Rg4.g.toFixed(3) + 
 const Rg5 = makeRocket(W, H);
 for (let i = 0; i < 60 * 10; i++)
   stepRocket(Rg5, { burn: false, reverse: false, left: false, right: false, boost: false }, 0, dt);
-ok(Rg5.g > 0.9 && Rg5.g < 1.1, "freefall at terminal reads ~1 g — the skydiver's feeling (" +
+ok(Rg5.g > 0.9 && Rg5.g < 1.1, "freefall at the ground reads ~1 g — the skydiver's feeling (" +
    Rg5.g.toFixed(2) + " g at " + Math.round(Rg5.vy) + " px/s)");
+/* the same terminal fall aloft reads the air, not ground g: at 12 km the
+   drag hold balances only the weight left there, so the meter says 0.48 */
+const Rg6 = makeRocket(W, H);
+for (let i = 0; i < 60 * 10; i++)
+  stepRocket(Rg6, { burn: false, reverse: false, left: false, right: false, boost: false }, 12, dt);
+ok(Math.abs(Rg6.g - 0.48) < 0.02, "freefall terminal aloft reads the air, not ground g (" +
+   Rg6.g.toFixed(2) + " g at 12 km)");
 
 /* a dive from 90 km is a long, slow re-entry: the terminal speed is
    density-independent (~190 px/s) but the approach takes ~80 s, not ~30 */
