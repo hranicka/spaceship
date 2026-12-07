@@ -367,7 +367,9 @@ const sideCount = (shipVx, n) => {
   }
   return { left, right };
 };
-const hiS = sideCount(400, 80), loS = sideCount(-400, 80), restS = sideCount(0, 80);
+/* 400 draws per ship: the floating ship's both-sides floor stays honest —
+   at 80 it lands under the floor now and then */
+const hiS = sideCount(400, 400), loS = sideCount(-400, 400), restS = sideCount(0, 400);
 ok(hiS.left === 0 && hiS.right >= 5 && loS.right === 0 && loS.left >= 5 &&
    restS.left >= 3 && restS.right >= 3,
    "side spawns come head-on at a moving ship (" + hiS.right + "R/0L into a rightward ship, " +
