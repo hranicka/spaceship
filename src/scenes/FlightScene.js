@@ -324,6 +324,10 @@ export class FlightScene extends Phaser.Scene {
       run.alt = 0;
       if (!run.onPad && R.vy > 0) this.crashLanding();
     }
+    /* a mid-step death (a strike, a crash landing) already faded the mix
+       under its boom — that fade is the last word: nothing may re-inflate
+       the engine and wind loops or summon the god over a wreck */
+    if (run.phase === "dying") return;
     const density = C.d;
     /* engine sound follows the spooled throttle strictly — coasting is silent
        apart from the airspeed-driven wind layer; boost raises both */

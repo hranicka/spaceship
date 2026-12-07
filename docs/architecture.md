@@ -124,10 +124,13 @@ progression of sustained organ ranks (a detuned fundamental pair plus octave
 and twelfth) through the same reverb — faded in as he descends and faded out
 once he has completely left the screen. Mute toggle (`M`); AudioContext
 created on the first user gesture (key or pointer), and resumed if the
-browser suspended it. **On failure the flight graph suspends — total silence,
-loops and one-shots alike** — and the card resumes it for the laugh; the next
-gesture resumes it, so a fresh run always starts from a clean, quiet state;
-restart rebuilds the run, world and HUD from scratch.
+browser suspended it. The moment the ship is destroyed the loop mix fades
+under its boom and stays silent — no engine or wind layer re-inflates over
+a wreck, and no god is summoned for one. **On failure the flight graph
+suspends — total silence, loops and one-shots alike** — and the card
+resumes it for the laugh; the next gesture resumes it, so a fresh run
+always starts from a clean, quiet state; restart rebuilds the run, world
+and HUD from scratch.
 
 ## 6. UI wiring
 
