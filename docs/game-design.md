@@ -85,14 +85,17 @@ then, randomized calls answering each other. Aliens
 drift in from above **like debris in a field** — a slow sink, a gentle bob,
 a whisper of lateral sway — and **hunt at every speed**: the steer toward
 the ship scales with the ship's own (from rest to a 456 px/s cruise:
-hunters 120 → 325 px/s, zigs 60 → 174, drifters 40 → 108, bigs 25 → 71),
-so the field converges on whoever flies through it — a straight-line dash
-is never a free pass, only active dodging keeps hearts safe. They **chatter**:
+hunters 120 → 325 px/s, zigs 60 → 174, drifters 40 → 108, bigs 25 → 71 at
+full scale), so the field converges on whoever flies through it — a
+straight-line dash is never a free pass, only active dodging keeps hearts
+safe. Every field rate — sink, drift, bob, sway and hunt alike — scales
+with the **view scale**, so a phone's field crosses and hunts in
+proportion to its smaller screen and shrunken ship. They **chatter**:
 dry 80s-console pulses whose rate follows the movement, so a diving hunter
 barks fast and a heavy drifter moans slow, and the field sounds like what it
 is doing. **A floating
 ship wakes the field's quirks** (the wake fading out over 120 px/s of ship
-speed): `drift` crossers slide across the view (40–75 px/s), `zig` swoopers
+speed): `drift` crossers slide across the view (40–75 px/s at full scale), `zig` swoopers
 zigzag fast and wide, `big` stays heavy and slow (under half the sink) —
 stalling is neither safe nor possible. A ship that camps gets aliens
 **from the sides too** (the chance growing with how still it is), and a
@@ -237,9 +240,10 @@ gap, border and fonts), the keyboard hint bar is replaced by the touch pad,
 and at ≤420 px the mission chip yields space to the score box. At ≤480 px
 the top band is a single compact row plus a telemetry strip: the phase chip
 stays narrow of the score box, the five stats read as one horizontal strip
-under it (label above value+unit, the bars dropped), the best-score line is
-dropped and the utility buttons lie flat under the hearts — the band takes
-well under a third of a portrait screen and no two panels ever overlap.
+under it (label above value+unit, the bars dropped), the best-score line and
+the shield chip are dropped — the ship draws its own shield bubble — and the
+utility buttons lie flat under the hearts. The band takes well under a sixth
+of a portrait screen and no two panels ever overlap.
 Short landscape screens drop the telemetry strip. `touch-action:
 none`, `100dvh` and safe-area insets keep the stage inside mobile browser
 chrome without pinch/scroll gestures fighting the controls. The camera

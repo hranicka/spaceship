@@ -78,9 +78,9 @@ both hand off to `Flight` via the shared action bus.
 ## 4. Engine-agnostic sim layer
 
 `src/sim/physics.js` and `src/sim/world.js` import **no Phaser and no DOM** —
-just `config.js`. Entity and ship sizes scale with the view (`viewScale`
-through the same config), so the headless suite covers desktop and phone
-geometry alike. That is what makes the flight model, the exponential
+just `config.js`. Entity and ship sizes **and movement rates** scale with the
+view (`viewScale` through the same config), so the headless suite covers
+desktop and phone geometry alike. That is what makes the flight model, the exponential
 thin-shell atmosphere, the engine spool, the G telemetry, speed caps, retro
 behaviour and world streaming testable headless:
 `npm test` runs `sim.test.mjs` (density shape — monotone, exact ends, real-
@@ -96,6 +96,8 @@ side entries), the hunt against a cruiser (the dive, a head-on connection,
 speed-scaled seek, head-on side spawns); field pressure (grace, ramp, hunt
 past the ship's ceiling, density, cap, flanking);
 impact deaths; the ship-silhouette collision (nose tip, cone, both fins);
+the view scale (the scaled silhouette, the scaled cloud puffs, the alien
+radii and the sink/drift speed bounds);
 the hull-damage leak). When
 touching physics, extend the suite in
 the same change. World spawns also pause on a re-docked ship (`env.spawn`),
