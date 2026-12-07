@@ -235,10 +235,12 @@ after liftoff.
 The HUD rescales at ≤900 px with one compact token set (smaller gutter,
 gap, border and fonts), the keyboard hint bar is replaced by the touch pad,
 and at ≤420 px the mission chip yields space to the score box. At ≤480 px
-the phase chip stays narrow of the score box (its long status lines wrap)
-and the telemetry panel starts below the score box, so no two panels ever
-overlap. Short landscape
-screens drop the telemetry panel. `touch-action:
+the top band is a single compact row plus a telemetry strip: the phase chip
+stays narrow of the score box, the five stats read as one horizontal strip
+under it (label above value+unit, the bars dropped), the best-score line is
+dropped and the utility buttons lie flat under the hearts — the band takes
+well under a third of a portrait screen and no two panels ever overlap.
+Short landscape screens drop the telemetry strip. `touch-action:
 none`, `100dvh` and safe-area insets keep the stage inside mobile browser
 chrome without pinch/scroll gestures fighting the controls. The camera
 frames the ship below the whole top band — the DOM publishes the bottom of

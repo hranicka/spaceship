@@ -95,12 +95,12 @@ export class World {
     const fromSide = Math.random() < 0.3 + 0.4 * still + 0.3 * Math.min(1, pressure);
     const headOn = Math.abs(shipVx) > 60;
     const fromLeft = headOn ? shipVx < 0 : Math.random() < 0.5;
-    const sink = rnd(15, 55) * (big ? 0.45 : 1) + speedKms * 5 * (big ? 0.5 : 1);
+    const sink = (rnd(15, 55) * (big ? 0.45 : 1) + speedKms * 5 * (big ? 0.5 : 1)) * s;
     this.ents.push({ kind: "mon", type, big,
       x: fromSide ? (fromLeft ? vx0 - 50 : vx1 + 50) : rnd(vx0, vx1),
       y: fromSide ? rnd(vy0 + 60, vy1 - 60) : vy0 - 60,
       vx: 0, vy: sink, sink,
-      dvx: (Math.random() < 0.5 ? -1 : 1) * rnd(40, 75),
+      dvx: (Math.random() < 0.5 ? -1 : 1) * rnd(40, 75) * s,
       r: (big ? 40 : 24) * s, ph: Math.random() * 6.28, seed: Math.random() * 6.28,
       hue: MON_HUES[Math.random() * 4 | 0], par: 0.8, sndT: rnd(0.05, 0.5) });
   }
@@ -192,13 +192,14 @@ export class World {
         /* space fauna: debris-like sink, bob and sway — and a hunt that
            scales with the ship's speed, so a cruising ship is under real
            pressure: hunters dive at 325 px/s, zigs weave in at 174, and
-           the field converges on whoever flies through it. A floating
-           ship wakes the field's quirks (the wake fading out over
-           120 px/s): drifters cross the view, zigs swoop fast and wide —
-           a stall is never safe */
-        const bob = Math.sin(e.ph * 0.5 + e.seed) * (e.big ? 14 : 24);
+           the field converges on whoever flies through it. Every movement
+           rate scales with the view scale, so a phone's field crosses and
+           hunts at the smaller screen's proportion. A floating ship wakes
+           the field's quirks (the wake fading out over 120 px/s): drifters
+           cross the view, zigs swoop fast and wide — a stall is never safe */
+        const bob = Math.sin(e.ph * 0.5 + e.seed) * (e.big ? 14 : 24) * s;
         e.y += ((e.vy || 0) + bob) * dt;
-        let sway = e.type === "zig" ? 46 : e.type === "drift" ? 34 : 16;
+        let sway = (e.type === "zig" ? 46 : e.type === "drift" ? 34 : 16) * s;
         let freq = 0.45;
         if (!e.big && still > 0){
           if (e.type === "drift") e.x += e.dvx * still * dt;
@@ -213,7 +214,7 @@ export class World {
         const seek = (e.big ? 25 + 0.10 * shipPx
           : e.type === "hunter" ? 120 + 0.45 * shipPx
           : e.type === "zig" ? 60 + 0.25 * shipPx
-          : 40 + 0.15 * shipPx) * hunt;
+          : 40 + 0.15 * shipPx) * hunt * s;
         const dx = R.x - e.x, dy = R.y - e.y, d = Math.hypot(dx, dy) || 1;
         e.vx = dx / d * seek;
         e.vy = dy / d * seek + e.sink;

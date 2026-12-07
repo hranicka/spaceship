@@ -536,8 +536,10 @@ ok(wsc.ents.length === 6 &&
 const wsm = new World();
 for (let i = 0; i < 40; i++) wsm.spawnMonster(0, 390, 0, 844, 0, 0, 0, 0, VIEW_MIN);
 ok(wsm.ents.length === 40 &&
-   wsm.ents.every(e => e.r === (e.big ? 40 : 24) * VIEW_MIN),
-   "alien radii scale with the view");
+   wsm.ents.every(e => e.r === (e.big ? 40 : 24) * VIEW_MIN &&
+     Math.abs(e.sink) <= 55 * VIEW_MIN + 1e-9 &&
+     Math.abs(e.dvx) <= 75 * VIEW_MIN + 1e-9),
+   "alien radii and sink/drift speeds scale with the view");
 
 /* boost lifts the ceiling: a boosted climb out-runs the plain cap */
 const Rb = makeRocket(W, H), Rn = makeRocket(W, H);

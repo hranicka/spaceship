@@ -167,12 +167,25 @@
   @media (max-width:420px){
     #mission{display:none;}
   }
-  /* phones: no two panels ever overlap — the phase chip stays narrow of the
-     score box (wrapping its long status lines) and the telemetry panel starts
-     below it */
+  /* phones: the top band stays one compact row plus a telemetry strip — the
+     phase chip stays narrow of the score box, the five stats read as one
+     horizontal strip under it, the best-score line and the stat bars give
+     their space to the sky, and the utility buttons lie flat under the
+     hearts. No two panels overlap, and the band barely reaches a quarter of
+     a portrait screen */
   @media (max-width:480px){
     #phase{font-size:11px;padding:4px 10px;max-width:36vw;}
-    #tele{margin-top:36px;}
+    #best{display:none;}
+    #tele{margin-top:24px;display:flex;gap:8px;padding:4px 8px;}
+    #tele .row{display:grid;grid-template-areas:"lab lab" "val unit";
+      grid-template-columns:auto auto;column-gap:3px;}
+    #tele .lab{grid-area:lab;font-size:8px;letter-spacing:1px;}
+    #tele .val{grid-area:val;font-size:11px;}
+    #tele .unit{grid-area:unit;font-size:9px;align-self:end;}
+    #tele .bar{display:none;}
+    #hearts{font-size:16px;letter-spacing:2px;}
+    #util{flex-direction:row;}
+    #util button{width:26px;height:26px;font-size:12px;}
     .card{padding:14px 20px;border-width:5px;}
     .card h1{font-size:24px;} .card p{font-size:12px;}
     #boardList{font-size:11px;}
