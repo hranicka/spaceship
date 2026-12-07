@@ -48,9 +48,11 @@ but the sky is not forgiving:
 sink onto the ground with speed and it is a **crash landing** (one heart, the
 ship is reflown from the pad; a shield bounces it off instead, and the camera
 cuts back to the pad framing under the flash). The only other way out is the
-last heart — and it goes out with a bang: the ship **explodes** (a big blast:
-a bright crack over a deep rolling boom, a long white flash, a hard shake and
-a wide spray of 90 debris particles), the hull disappears, and the
+last heart — and it goes out with a bang: the ship **explodes like a bomb** —
+a white-hot fireball (a bright core spreading over yellow, orange and red), a
+shockwave ring racing ahead of it, secondary pops keeping the blast alive,
+sparks thrown on an arc and dark smoke billowing up, all under a warm flash
+and a hard shake and the biggest echo'd boom — the hull disappears, and the
 GAME OVER card comes up **only after the explosion has played out** (~1.4 s).
 
 ## 3. Entities & collisions
@@ -71,13 +73,18 @@ continuous pin. Birds flap faster in the ship's airflow (climb rate) and
 sky only**: their whole world is the **sky band** between the view top and
 `SKY_CLEAR` (400 px) above the ground line, which clears the launch complex —
 near the floor a bird panics upward and one that slips past is removed, so no
-bird ever appears over the green, the brown or the tower. Aliens
+bird ever appears over the green, the brown or the tower. **While a flock is
+on screen the sky is never silent**: ambient chirps rise from it now and
+then, randomized calls answering each other. Aliens
 drift in from above **like debris in a field** — a slow sink, a gentle bob,
 a whisper of lateral sway — and **hunt at every speed**: the steer toward
 the ship scales with the ship's own (from rest to a 456 px/s cruise:
 hunters 120 → 325 px/s, zigs 60 → 174, drifters 40 → 108, bigs 25 → 71),
 so the field converges on whoever flies through it — a straight-line dash
-is never a free pass, only active dodging keeps hearts safe. **A floating
+is never a free pass, only active dodging keeps hearts safe. They **chatter**:
+dry 80s-console pulses whose rate follows the movement, so a diving hunter
+barks fast and a heavy drifter moans slow, and the field sounds like what it
+is doing. **A floating
 ship wakes the field's quirks** (the wake fading out over 120 px/s of ship
 speed): `drift` crossers slide across the view (40–75 px/s), `zig` swoopers
 zigzag fast and wide, `big` stays heavy and slow (under half the sink) —
@@ -145,6 +152,10 @@ while the flight continues around him:
 - **Half the visits also carry a blessing**: once the volley is loose the
   "BE BLESSED, SMALL ONE." line pops and an 8 s shield lands with a white
   camera flash.
+- **A pipe-organ chorale** swells as he descends toward the ship — a slow,
+  solemn progression sounding through a cathedral reverb — and holds through
+  the storm and the departure, fading out only once he has **completely left
+  the screen**.
 - When the act is done (10.7 s, or 11.7 s on a blessed visit) he **departs
   upward and fades** while the flight simply continues; the score never
   stops counting for him. The alien field stays silent while he holds the
@@ -231,7 +242,12 @@ wing (aeronautics, tip past the rim), white orbital ellipse (space travel)
 and white NAŠE lettering. The mission chip carries the same meatball as
 inline SVG, lettered the same way. Graphics
 layers are depth-ordered (sky < entities < ship < particles < countdown/bubble
-text); the puff texture is generated at runtime.
+text); the puff, fireball and smoke textures are generated at runtime. A
+wreck is a **fire bomb**: the fireball is a churn of additive flame sprites —
+a white-hot core with flickering lobes riding its rim — that races out, holds
+its heat and cools to embers, a bright shockwave ring runs ahead of it,
+secondary pops keep it cooking, and additive sparks and fire scatter while
+dark smoke rolls in afterwards.
 
 Hit feedback is a **soft sine pulse** on ship alpha plus camera shake —
 never a square-wave strobe. Shield break, blessing and wrecks use the

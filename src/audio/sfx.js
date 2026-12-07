@@ -1,8 +1,11 @@
 /* synthesized Web Audio: engine rumble + sub + jet crackle + wind mixed
-   against atmospheric density, plus one-shot events. Created on first
-   gesture. The mix follows thrust and density so liftoff sounds like a
-   rocket leaving the pad and vacuum burn sounds like a distant thruster. */
+   against atmospheric density, plus one-shot events and a cathedral reverb
+   bus the big blasts echo into. The god's approach carries a synthesized
+   pipe-organ chorale through that same reverb. Created on first gesture.
+   The mix follows thrust and density so liftoff sounds like a rocket
+   leaving the pad and vacuum burn sounds like a distant thruster. */
 let ctxA = null, master, rumbleG, rumbleF, subG, subO, crackleG, crackleF, windG, noiseBuf, brownBuf;
+let revIn, churchG = null, churchTimer = null, churchStep = 0, churchNext = 0;
 let muted = false;
 
 function makeNoise(brown){
@@ -11,6 +14,18 @@ function makeNoise(brown){
   for (let i = 0; i < len; i++){
     const w = Math.random() * 2 - 1;
     if (brown){ last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
+  }
+  return b;
+}
+/* a synthesized impulse response: decaying noise — the cathedral the
+   blasts echo in and the church the god's chorale is sung in */
+function makeImpulse(dur, decay){
+  const len = Math.floor(ctxA.sampleRate * dur);
+  const b = ctxA.createBuffer(2, len, ctxA.sampleRate);
+  for (let ch = 0; ch < 2; ch++){
+    const d = b.getChannelData(ch);
+    for (let i = 0; i < len; i++)
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
   }
   return b;
 }
@@ -39,6 +54,15 @@ function ensure(){
   const wf = ctxA.createBiquadFilter(); wf.type = "bandpass"; wf.frequency.value = 600; wf.Q.value = 0.8;
   windG = ctxA.createGain(); windG.gain.value = 0;
   ws.connect(wf); wf.connect(windG); windG.connect(master); ws.start();
+  /* the cathedral: one reverb bus the big blasts echo into and the god's
+     church organ is sung through */
+  revIn = ctxA.createGain();
+  const conv = ctxA.createConvolver(); conv.buffer = makeImpulse(2.6, 2.4);
+  const revOut = ctxA.createGain(); revOut.gain.value = 0.55;
+  revIn.connect(conv); conv.connect(revOut); revOut.connect(master);
+  /* the chorale bus: silent until the god approaches, faded in and out */
+  churchG = ctxA.createGain(); churchG.gain.value = 0;
+  churchG.connect(master); churchG.connect(revIn);
   return true;
 }
 function blip(freq, dur, type, vol){
@@ -50,21 +74,104 @@ function blip(freq, dur, type, vol){
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.start(t); o.stop(t + dur + 0.02);
 }
-function burst(vol, dur, hp){
+function burst(vol, dur, hp, wet){
   if (!ctxA) return;
   const s = ctxA.createBufferSource(); s.buffer = noiseBuf;
   const f = ctxA.createBiquadFilter(); f.type = "highpass"; f.frequency.value = hp;
   const g = ctxA.createGain(); s.connect(f); f.connect(g); g.connect(master);
+  if (wet) g.connect(revIn);
   const t = ctxA.currentTime;
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   s.start(t); s.stop(t + dur);
+}
+/* a noise body sweeping down in brightness — the bomb's blast front rolling
+   out from the crack */
+function sweep(vol, dur, f0, f1, wet){
+  if (!ctxA) return;
+  const s = ctxA.createBufferSource(); s.buffer = noiseBuf;
+  const f = ctxA.createBiquadFilter(); f.type = "lowpass";
+  const t = ctxA.currentTime;
+  f.frequency.setValueAtTime(f0, t);
+  f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ctxA.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master);
+  if (wet) g.connect(revIn);
+  s.start(t); s.stop(t + dur + 0.05);
+}
+/* an oscillator falling from f0 to f1 — the sub thump under a blast */
+function drop(f0, f1, dur, type, vol, wet){
+  if (!ctxA) return;
+  const o = ctxA.createOscillator(), g = ctxA.createGain();
+  o.type = type; o.connect(g); g.connect(master);
+  if (wet) g.connect(revIn);
+  const t = ctxA.currentTime;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+/* one ambient bird call at time t0: a rising-falling sine chirp */
+function chirpAt(t0, f0, vol){
+  const o = ctxA.createOscillator(), g = ctxA.createGain();
+  o.type = "sine"; o.connect(g); g.connect(master);
+  o.frequency.setValueAtTime(f0, t0);
+  o.frequency.exponentialRampToValueAtTime(f0 * 1.45, t0 + 0.05);
+  o.frequency.exponentialRampToValueAtTime(f0 * 0.8, t0 + 0.13);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15);
+  o.start(t0); o.stop(t0 + 0.18);
+}
+
+/* ---- church music: a pipe-organ chorale through the cathedral reverb ----
+   one sustained rank per note — a slightly detuned fundamental pair for
+   ensemble warmth plus octave and twelfth ranks — held through a slow
+   attack and release, the way a pipe organ breathes. A look-ahead scheduler
+   walks the progression; it runs only while the god is on his stage. */
+const ORGAN_PROG = [                        // I – vi – IV – V, solemn and bright
+  [130.81, 196.00, 261.63, 329.63],        // C
+  [110.00, 164.81, 220.00, 261.63],        // Am
+  [ 87.31, 130.81, 174.61, 220.00],        // F
+  [ 98.00, 146.83, 196.00, 246.94],        // G
+];
+const CHORD_DUR = 2.2;
+function organNote(f, t0, dur, vol){
+  const g = ctxA.createGain();
+  g.connect(churchG);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.12);            // pipe speech
+  g.gain.setValueAtTime(vol, t0 + Math.max(0.12, dur - 0.7));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);          // release
+  const rank = (freq, amp) => {
+    const o = ctxA.createOscillator(); o.type = "sine"; o.frequency.value = freq;
+    const og = ctxA.createGain(); og.gain.value = amp;
+    o.connect(og); og.connect(g); o.start(t0); o.stop(t0 + dur + 0.05);
+  };
+  rank(f, 0.9); rank(f * 1.004, 0.5);   // detuned pair: the ensemble breathes
+  rank(f * 2, 0.38); rank(f * 3, 0.2);  // octave + twelfth ranks
+}
+function churchTick(){
+  if (!churchTimer) return;
+  const ahead = ctxA.currentTime + 0.5;
+  while (churchNext < ahead){
+    const chord = ORGAN_PROG[churchStep % ORGAN_PROG.length];
+    for (const f of chord) organNote(f, churchNext, CHORD_DUR, 0.15);
+    organNote(chord[0] / 2, churchNext, CHORD_DUR, 0.2);   // bass root, an octave down
+    churchNext += CHORD_DUR;
+    churchStep++;
+  }
+  churchTimer = setTimeout(churchTick, 150);
 }
 
 export const SFX = {
   ensure,
   get muted(){ return muted; },
   get state(){ return ctxA ? ctxA.state : "none"; },
+  get church(){ return !!churchTimer; },
   toggleMute(){
     muted = !muted;
     if (ctxA) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctxA.currentTime, 0.05);
@@ -72,7 +179,9 @@ export const SFX = {
   },
   beep(hi){ blip(hi ? 990 : 660, 0.07, "square", 0.18); },
   ignition(){ burst(0.5, 0.6, 250); blip(65, 0.7, "sine", 0.5); },
-  hit(){ burst(0.45, 0.3, 500); blip(110, 0.3, "sawtooth", 0.4); },
+  /* a collision reads as a bomb going off: the crack, the sweeping blast
+     front and the sub thump, all echoing in the cathedral */
+  hit(){ burst(0.5, 0.16, 1500, 1); sweep(0.65, 0.5, 2200, 110, 1); drop(130, 38, 0.45, "sine", 0.55, 1); },
   thud(){
     if (!ctxA) return;
     const s = ctxA.createBufferSource(); s.buffer = brownBuf;
@@ -84,13 +193,39 @@ export const SFX = {
     s.start(t); s.stop(t + 0.3);
   },
   poof(){ burst(0.25, 0.25, 900); },
+  /* ambient birdsong: while birds are on screen the sky answers itself —
+     one or two chirps at randomised pitch, the second an answer */
+  chirp(vol){
+    if (!ctxA) return;
+    const t = ctxA.currentTime;
+    chirpAt(t, 1800 + Math.random() * 900, vol);
+    if (Math.random() < 0.45)
+      chirpAt(t + 0.16 + Math.random() * 0.1, 2200 + Math.random() * 900, vol * 0.7);
+  },
   /* a struck bird's squawk: two falling chirps over a flutter */
   cheep(){ blip(1250, 0.06, "square", 0.16); blip(830, 0.09, "square", 0.13); burst(0.12, 0.08, 1500); },
   /* a struck monster's squeal: a falling groan over a burst */
   squeal(){ blip(340, 0.2, "sawtooth", 0.26); blip(170, 0.28, "sawtooth", 0.2); burst(0.18, 0.16, 500); },
-  /* the ship coming apart: a bright crack over a wide blast and a deep
-     rolling double thump */
-  boom(){ burst(0.5, 0.35, 2500); burst(0.9, 0.7, 110); blip(60, 0.7, "sawtooth", 0.5); blip(38, 1.0, "sine", 0.55); },
+  /* the monster voice: a dry 80s-console square pulse over its octave —
+     the pitch belongs to the creature (bigs low, zigs high, hunters mid),
+     the rhythm to its movement (the caller sets the rate) */
+  monPulse(type, big, vol){
+    const f = big ? 76 : type === "hunter" ? 116 : type === "zig" ? 152 : 94;
+    const j = 0.96 + Math.random() * 0.08;
+    blip(f * j, 0.07, "square", vol);
+    blip(f / 2 * j, 0.1, "square", vol * 0.55);
+  },
+  /* the ship coming apart: the biggest bomb there is — a bright crack, the
+     blast front rolling down through the sub thump, a debris rumble and a
+     low whump, every layer thrown into the cathedral reverb so the blast
+     echoes and rolls long after the flash */
+  boom(){
+    burst(0.6, 0.16, 3000, 1);                 // the crack
+    sweep(1.0, 1.4, 3000, 40, 1);              // the blast front, rolling down
+    drop(120, 25, 1.2, "sine", 0.8, 1);        // the deep sub thump
+    sweep(0.5, 1.9, 500, 50, 1);               // the debris rumble
+    drop(60, 30, 0.9, "triangle", 0.5, 1);     // the low whump
+  },
   /* the god's bolt: a bright crack over a diving sawtooth zap */
   bolt(){
     if (!ctxA) return;
@@ -107,10 +242,32 @@ export const SFX = {
   thunder(){ burst(0.6, 0.7, 120); blip(55, 0.6, "sawtooth", 0.45); },
   bless(){ blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16); },
   over(){ blip(220, 0.4, "sawtooth", 0.3); blip(160, 0.6, "sawtooth", 0.3); },
+  /* the god's chorale: the organ fades in as he approaches and is walked
+     back out once he is gone — startChurch/stopChurch are idempotent */
+  startChurch(){
+    if (!ctxA || churchTimer) return;
+    churchStep = 0;
+    churchNext = ctxA.currentTime + 0.15;
+    const t = ctxA.currentTime;
+    churchG.gain.cancelScheduledValues(t);
+    churchG.gain.setValueAtTime(Math.max(0.0001, churchG.gain.value), t);
+    churchG.gain.linearRampToValueAtTime(1, t + 1.6);      // fade in
+    churchTimer = setTimeout(churchTick, 150);
+  },
+  stopChurch(){
+    if (!ctxA) return;
+    if (churchTimer){ clearTimeout(churchTimer); churchTimer = null; }
+    const t = ctxA.currentTime;
+    churchG.gain.cancelScheduledValues(t);
+    churchG.gain.setValueAtTime(churchG.gain.value, t);
+    churchG.gain.linearRampToValueAtTime(0, t + 1.4);      // fade out
+  },
   /* hard stop: suspend the whole graph so failure goes fully silent —
      loops, tails of one-shots, everything. The next gesture's ensure()
      resumes it, so a fresh run starts from silence. */
   kill(){
+    if (churchTimer){ clearTimeout(churchTimer); churchTimer = null; }
+    if (churchG) churchG.gain.value = 0;
     if (ctxA && ctxA.state === "running") ctxA.suspend();
   },
   /* thrust 0..1.6, wind level px/s — both attenuated by density */

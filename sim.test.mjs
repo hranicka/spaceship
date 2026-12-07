@@ -340,6 +340,22 @@ ok(hiS.left === 0 && hiS.right >= 5 && loS.right === 0 && loS.left >= 5 &&
    "side spawns come head-on at a moving ship (" + hiS.right + "R/0L into a rightward ship, " +
    loS.left + "L/0R into a leftward one, a floating ship gets both)");
 
+/* the monster voice: a moving monster chatters in time with its movement —
+   pulses fire while it runs, and no monster ever chatters silently */
+const Rv = makeRocket(W, H); Rv.y = -6000;
+const wv = new World();
+wv.ents.push({ kind: "mon", type: "hunter", big: false, x: 900, y: -6400,
+               vx: 0, vy: 0, sink: 30, dvx: 0, r: 24, ph: 0, seed: 0,
+               hue: 120, par: 0.8 });
+let pulses = 0;
+for (let i = 0; i < 60 * 2; i++){
+  wv.update(dt, { W, H, R: Rv, alt: 150, climbPx: 0, groundY: 1e9,
+                  vx0: 0, vx1: W, vy0: -6000 - H / 2, vy1: -6000 + H / 2,
+                  spawn: false, onHurt(){}, onPoof(){}, onMon(){ pulses++; } });
+}
+ok(pulses >= 2 && pulses <= 16, "a moving monster chatters with its movement (" +
+   pulses + " pulses in 2 s)");
+
 /* birds and monsters the ship touches die on impact: gone from the field,
    one death event each, and the hurt still lands */
 const Rx = makeRocket(W, H); Rx.y = 300;

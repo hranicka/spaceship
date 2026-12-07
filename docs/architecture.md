@@ -35,7 +35,8 @@ src/
     OverScene.js      game-over card
   render/art.js       all vector drawing (stars, ground + launch complex, ship, entities, god)
   render/sky.js       cached screen-fixed sky-gradient texture
-  audio/sfx.js        synthesized engine + event sounds
+  audio/sfx.js        synthesized engine + event sounds + cathedral reverb
+                      + the god's organ chorale
   ui/
     hud.js            run state -> DOM HUD bridge, overlays
     actions.js        one action bus (start/pause/mute/help/restart)
@@ -46,8 +47,8 @@ sim.test.mjs          headless simulation suite (npm test)
 ## 3. Scenes & run state
 
 `FlightScene` owns everything about a run in one plain object (`this.run`):
-phase (`launch`, plus the internal `dying` state — the ship explodes and the
-card waits for the debris to settle — and `over`), countdown, time,
+phase (`launch`, plus the internal `dying` state — the ship goes up as a
+fire bomb and the card waits for the blast to settle — and `over`), countdown, time,
 distance, altitude, hearts, shield, god state, the
 rocket `R`, the derived `groundY` and the crushed side `dmgSide` (picked
 once when the last heart lands). Everything the renderer draws is derived
@@ -94,16 +95,26 @@ Brown-noise engine rumble + 44–60 Hz sub (pitch follows throttle) +
 band-passed jet crackle — all three scale **strictly with the throttle**, so
 coasting, freefall, the pad and the title screen are engine-silent — plus
 band-passed wind driven by airspeed alone and gated by atmospheric density
-(silence in vacuum). Events: countdown beeps, ignition (also on
-liftoff), hit, bird squawk and monster squeal (impact deaths), cloud poof,
-the god's diving bolt zap, thunder (bolts / impacts), the ship's death boom,
-blessing chime,
-structure thud (launch-site solids), game-over slide.
-Mute toggle (`M`); AudioContext created on the first user gesture (key or
-pointer), and resumed if the browser suspended it. **On failure the whole
-graph suspends — total silence, loops and one-shots alike** — and the next
-gesture resumes it, so a fresh run always starts from a clean, quiet state;
-restart rebuilds the run, world and HUD from scratch.
+(silence in vacuum). A **cathedral reverb bus** (a synthesized impulse
+response) sits behind the big sounds: the collision blast and the ship's
+death boom — both layered bombs of crack, a downward-sweeping blast front, a
+sub thump and a debris rumble — are thrown into it, so they echo and roll
+long after the flash. Events: countdown beeps, ignition (also on liftoff),
+the collision bomb, **ambient birdsong** (a few randomized chirps while a
+flock is on screen), **monster chatter** (a dry 80s-console square pulse
+whose rate follows each creature's movement, nearest and fastest loudest),
+bird squawk and monster squeal (impact deaths), cloud poof, the god's
+diving bolt zap, thunder (bolts / impacts), the ship's death boom, blessing
+chime, structure thud (launch-site solids), game-over slide. **The god's
+approach carries a synthesized pipe-organ chorale** — a slow I–vi–IV–V
+progression of sustained organ ranks (a detuned fundamental pair plus octave
+and twelfth) through the same reverb — faded in as he descends and faded out
+once he has completely left the screen. Mute toggle (`M`); AudioContext
+created on the first user gesture (key or pointer), and resumed if the
+browser suspended it. **On failure the whole graph suspends — total silence,
+loops and one-shots alike** — and the next gesture resumes it, so a fresh run
+always starts from a clean, quiet state; restart rebuilds the run, world and
+HUD from scratch.
 
 ## 6. UI wiring
 

@@ -54,6 +54,47 @@ export class FlightScene extends Phaser.Scene {
       g.fillStyle(0x66bb6a, 1); g.fillCircle(6, 6, 4);
       g.generateTexture("goo", 16, 16); g.destroy();
     }
+    /* fireball and smoke sprites: radial gradients baked once (the Canvas
+       renderer never tints, so every colour lives in its texture) */
+    if (!this.textures.exists("flame")){
+      const tex = this.textures.createCanvas("flame", 64, 64);
+      const c = tex.getContext();
+      const g = c.createRadialGradient(32, 32, 2, 32, 32, 30);
+      /* hot white core over yellow → orange → red; the tail fades in alpha
+         only at the red hue, so a faded fireball cools to embers instead of
+         drifting through maroon */
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.28, "#ffedb0");
+      g.addColorStop(0.52, "#ffc23e");
+      g.addColorStop(0.72, "#ff7a1a");
+      g.addColorStop(0.88, "rgba(230,64,8,0.95)");
+      g.addColorStop(1, "rgba(230,64,8,0)");
+      c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+      tex.refresh();
+    }
+    if (!this.textures.exists("ember")){
+      const tex = this.textures.createCanvas("ember", 64, 64);
+      const c = tex.getContext();
+      const g = c.createRadialGradient(32, 32, 2, 32, 32, 30);
+      /* orange-red only, no white: the body that outlives the hot phase and
+         cools to embers without ever drifting through grey */
+      g.addColorStop(0, "rgba(255,157,58,0.95)");
+      g.addColorStop(0.5, "rgba(255,106,18,0.85)");
+      g.addColorStop(0.85, "rgba(230,64,8,0.6)");
+      g.addColorStop(1, "rgba(200,50,6,0)");
+      c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+      tex.refresh();
+    }
+    if (!this.textures.exists("smoke")){
+      const tex = this.textures.createCanvas("smoke", 32, 32);
+      const c = tex.getContext();
+      const g = c.createRadialGradient(16, 16, 2, 16, 16, 16);
+      g.addColorStop(0, "rgba(96,98,104,0.9)");
+      g.addColorStop(0.7, "rgba(62,64,70,0.5)");
+      g.addColorStop(1, "rgba(40,42,48,0)");
+      c.fillStyle = g; c.fillRect(0, 0, 32, 32);
+      tex.refresh();
+    }
     this.ePuff = this.add.particles(0, 0, "puff", {
       speed: { min: 60, max: 170 }, lifespan: 380,
       scale: { start: 0.5, end: 0 }, alpha: { start: 0.85, end: 0 },
@@ -64,14 +105,25 @@ export class FlightScene extends Phaser.Scene {
       scale: { start: 1.2, end: 0 }, alpha: { start: 0.9, end: 0 },
       emitting: false,
     }).setDepth(4);
-    this.eBoom = this.add.particles(0, 0, "puff", {
-      speed: { min: 80, max: 640 }, lifespan: 900, gravityY: 240,
-      /* constant size range: the Canvas renderer drops bursts whose scale
-         interpolates from a min/max range, and it never tints — so debris
-         is grey smoke that keeps its size and fades out via alpha */
-      scale: { min: 0.5, max: 1.2 }, alpha: { start: 1, end: 0 },
-      emitting: false,
+    /* the bomb: fire sprites racing out on an additive glow, sparks thrown
+       on an arc, dark smoke billowing up after — the Canvas renderer drops
+       bursts whose scale interpolates from a min/max range, so every size
+       here is a plain start/end ease */
+    this.eFire = this.add.particles(0, 0, "flame", {
+      speed: { min: 60, max: 430 }, lifespan: { min: 260, max: 660 },
+      scale: { start: 1.15, end: 0 }, alpha: { start: 1, end: 0 },
+      blendMode: "ADD", emitting: false,
     }).setDepth(5);
+    this.eSpark = this.add.particles(0, 0, "flame", {
+      speed: { min: 240, max: 760 }, lifespan: { min: 300, max: 780 },
+      gravityY: 300, scale: { start: 0.42, end: 0 },
+      alpha: { start: 1, end: 0 }, blendMode: "ADD", emitting: false,
+    }).setDepth(5);
+    this.eSmoke = this.add.particles(0, 0, "smoke", {
+      speed: { min: 25, max: 150 }, lifespan: { min: 850, max: 1600 },
+      gravityY: -50, scale: { start: 0.7, end: 1.8 },
+      alpha: { start: 0.45, end: 0 }, emitting: false,
+    }).setDepth(4);
     /* the crushed side leaks: a thin grey stream from the cracked pod */
     this.eLeak = this.add.particles(0, 0, "puff", {
       speed: { min: 30, max: 85 }, lifespan: 260,
@@ -91,6 +143,14 @@ export class FlightScene extends Phaser.Scene {
       scale: { min: 0.5, max: 1.1 }, alpha: { start: 1, end: 0 },
       emitting: false,
     }).setDepth(5);
+    /* the bomb's fireball: additive flame sprites — an ember body under a
+       white-hot overlay, two flickering lobes on the rim and three secondary
+       pops, so the ball churns like fire instead of reading as flat discs */
+    this.boomFx = [];
+    for (let i = 0; i < 7; i++)
+      this.boomFx.push(this.add.image(0, 0, "flame")
+        .setDepth(6).setBlendMode("ADD").setVisible(false));
+    this.boomFx[0].setTexture("ember");
     this.shipLabel = this.add.text(0, 0, "NAŠE", {
       fontFamily: FONT, fontSize: "9px", fontStyle: "bold",
       color: "#ffffff",
@@ -118,8 +178,13 @@ export class FlightScene extends Phaser.Scene {
     this.lastInput = { left: false, right: false, burn: false, reverse: false, boost: false };
     this.clLabel = null;          // countdown label cache (fresh text each run)
     this.thrustSm = 0;            // the flame starts cold on every run
+    this.boom = null;             // the live fireball animation (world space)
+    this.birdT = rnd(0.6, 1.6);   // ambient birdsong timer
+    this.monSnd = 0;              // monster-voice budget: one pulse at a time
+    this.churchOn = false;        // the god's chorale is not running
     this.offAction = onAction(a => this.onAction(a));
-    this.events.once("shutdown", () => this.offAction());
+    /* leaving the scene (restart, game over) takes the chorale with it */
+    this.events.once("shutdown", () => { this.offAction(); SFX.stopChurch(); });
   }
 
   /* one handler for keyboard, utility buttons and overlay taps */
@@ -140,6 +205,8 @@ export class FlightScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     const run = this.run, R = run.R;
     if (!run.paused && run.phase !== "over"){
+      this.monSnd = Math.max(0, this.monSnd - dt);
+      if (this.boom) this.boom.t += dt;
       if (run.phase === "dying"){
         /* the wreck's explosion plays out before the card comes up */
         run.dieT -= dt;
@@ -253,7 +320,27 @@ export class FlightScene extends Phaser.Scene {
         if (e.kind === "bird"){ SFX.cheep(); this.eFeather.explode(16, e.x, e.y); }
         else { SFX.squeal(); this.eGoo.explode(e.big ? 26 : 16, e.x, e.y); }
       },
+      /* the monster voice: a console pulse per movement beat, nearest
+         creature loudest — one pulse at a time keeps the field readable */
+      onMon: e => {
+        if (this.monSnd > 0) return;
+        const d = Math.hypot(e.x - R.x, e.y - R.y);
+        if (d > 1000) return;
+        this.monSnd = 0.085;
+        SFX.monPulse(e.type, e.big, 0.24 * clamp(1.1 - d / 1000, 0.3, 1));
+      },
     });
+    /* ambient birdsong: while birds are on screen the sky answers itself */
+    this.birdT -= dt;
+    if (this.birdT <= 0){
+      this.birdT = rnd(1.1, 2.9);
+      let n = 0;
+      for (const e of this.world.ents)
+        if (e.kind === "bird" &&
+            e.x > sc - 40 && e.x < sc + W + 40 &&
+            e.y > scy - 40 && e.y < scy + H + 40) n++;
+      if (n) SFX.chirp(Math.min(0.12, 0.05 + 0.02 * n));
+    }
     run.alt += run.climb * dt / KM_PX;
     /* the ground is real: sink onto it with speed and the run ends as a
        crash landing — a heart, and the ship goes back on the pad */
@@ -426,6 +513,12 @@ export class FlightScene extends Phaser.Scene {
          the alien field wakes only a few seconds after he is gone */
       this.world.tMon = 3;
       g.y -= 240 * dt; g.alpha -= dt * 0.7;
+      /* the chorale holds until he has completely left the screen — risen
+         past the top edge (halo included) or faded out for good */
+      if (this.churchOn && (g.y < this.cameras.main.scrollY - 70 || g.alpha <= 0)){
+        this.churchOn = false;
+        SFX.stopChurch();
+      }
       if (g.alpha <= 0) run.god = null;
       this.bubble.setVisible(false);
       this.gBub.clear();
@@ -441,6 +534,9 @@ export class FlightScene extends Phaser.Scene {
     run.god = { x: run.R.x, y: this.cameras.main.scrollY - 170, alpha: 1 };
     this.world.ents = this.world.ents.filter(e => e.kind === "cloud");
     this.world.tMon = 6;      // no alien drops while the god holds the stage
+    /* the chorale rises as he descends toward the ship */
+    this.churchOn = true;
+    SFX.startChurch();
   }
 
   hurt(kind){
@@ -457,8 +553,26 @@ export class FlightScene extends Phaser.Scene {
     if (run.hearts <= 0) this.die();
   }
 
-  /* the last heart: the ship comes apart — boom, flash and shake — and the
-     game-over card follows only once the explosion has played out */
+  /* a bomb going off: the fireball, shockwave and secondary pops are drawn
+     in render from this.boom's clock; the particle bursts carry the debris —
+     fire and sparks loose now, smoke rolling in after so the bomb burns
+     before it smokes */
+  boomAt(x, y, k){
+    this.boom = {
+      x, y, t: 0, k,
+      sec: [
+        { dx: rnd(-150, 150), dy: rnd(-120, 90), t0: rnd(0.08, 0.18), r: rnd(45, 75) },
+        { dx: rnd(-170, 170), dy: rnd(-130, 100), t0: rnd(0.2, 0.36), r: rnd(32, 60) },
+        { dx: rnd(-110, 110), dy: rnd(-140, 60), t0: rnd(0.34, 0.5), r: rnd(28, 50) },
+      ],
+    };
+    this.eFire.explode(Math.round(26 * k), x, y);
+    this.eSpark.explode(Math.round(40 * k), x, y);
+    this.time.delayedCall(700, () => this.eSmoke.explode(Math.round(20 * k), x, y));
+  }
+
+  /* the last heart: the ship goes up as a bomb — fireball, flash and shake —
+     and the game-over card follows only once the explosion has played out */
   die(msg){
     const run = this.run;
     if (run.phase === "dying" || run.phase === "over") return;
@@ -466,8 +580,10 @@ export class FlightScene extends Phaser.Scene {
     run.dieT = 1.4; run.dieMsg = msg;
     SFX.boom();
     SFX.update(0, 0, 0, false);    // engine and wind fade under the boom
-    this.eBoom.explode(90, run.R.x, run.R.y);
-    this.cameras.main.flash(420, 255, 255, 255);
+    this.boomAt(run.R.x, run.R.y, 1);
+    /* a quick warm flash — a punch, not a wash, so the fireball itself
+       stays the show from the first frames */
+    this.cameras.main.flash(150, 255, 238, 195);
     this.cameras.main.shake(450, 0.032);
     this.bubble.setVisible(false);
     this.gBub.clear();
@@ -486,7 +602,7 @@ export class FlightScene extends Phaser.Scene {
     run.hearts--; run.invuln = 2;
     SFX.hit();
     this.cameras.main.shake(300, 0.02);
-    this.eBoom.explode(30, R.x, R.y);
+    this.boomAt(R.x, R.y, 0.45);
     if (run.hearts <= 0){ this.die("CRASH LANDING"); return; }
     const W = this.scale.width, H = this.scale.height;
     run.onPad = true;
@@ -638,5 +754,60 @@ export class FlightScene extends Phaser.Scene {
       this.gFx.fillStyle(0x2b1d0e, 0.6); this.gFx.fillRect(cx - bw / 2, cy + 80, bw, 18);
       this.gFx.fillStyle(0xffd23f, 1); this.gFx.fillRect(cx - bw / 2 + 6, cy + 84, (bw - 12) * frac, 10);
     } else this.countText.setVisible(false);
+
+    /* the bomb: a churn fireball of additive flame sprites — a big core
+       with two flickering lobes riding its rim — a bright shock front
+       racing ahead of it and secondary pops keeping the blast cooking;
+       the heat holds through the first half and cools to embers by 1.3 s */
+    const b = this.boom;
+    if (b){
+      const p = b.t / 1.3;
+      if (p >= 1){
+        this.boom = null;
+        for (const s of this.boomFx) s.setVisible(false);
+      } else {
+        /* the ember body holds to 1.3 s; the white-hot overlay and the
+           lobes die by 1.0 s, so the tail cools through red, never grey */
+        const fade = Math.pow(Math.max(0, 1 - Math.max(0, b.t - 0.45) / 0.85), 1.2);
+        const hotA = Math.pow(Math.max(0, 1 - Math.max(0, b.t - 0.4) / 0.6), 1.2);
+        const grow = 1 - Math.pow(1 - Math.min(1, b.t / 0.55), 2.2);
+        const r = b.k * (26 + 160 * grow + 28 * b.t);
+        const body = this.boomFx[0];
+        body.setVisible(r > 2).setPosition(b.x, b.y)
+            .setScale(r / 30).setAlpha(fade);
+        const hot = this.boomFx[6];
+        hot.setVisible(r > 2 && hotA > 0.02).setPosition(b.x, b.y)
+            .setScale(r * 0.98 / 30).setAlpha(hotA);
+        /* the lobes orbit the rim and make the ball churn */
+        for (let i = 0; i < 2; i++){
+          const s = this.boomFx[i + 1];
+          const a = b.t * (6 + i * 2.5) + i * 2.9;
+          const lr = r * (0.5 + 0.12 * Math.sin(a * 1.9 + i));
+          s.setVisible(hotA > 0.04 && lr > 2)
+           .setPosition(b.x + Math.cos(a) * r * 0.62, b.y + Math.sin(a) * r * 0.62)
+           .setScale(lr / 30).setAlpha(hotA * 0.85);
+        }
+        /* the shock front: a quick bright flash ring racing ahead of the
+           fire — a thin hot stroke over a faint wide one, gone by ~0.55 s so
+           it reads as a blast front and never as scenery */
+        const rw = 470 * b.k * (1 - Math.pow(1 - Math.min(1, b.t / 0.35), 2.0));
+        const ra = Math.pow(Math.max(0, 1 - b.t / 0.55), 1.3);
+        if (rw > 6 && ra > 0.02){
+          this.gFx.lineStyle(Math.max(5, 18 * ra), 0xffd9a0, 0.25 * ra);
+          this.gFx.strokeCircle(b.x, b.y, rw);
+          this.gFx.lineStyle(Math.max(2, 6 * ra), 0xfff6dc, 0.95 * ra);
+          this.gFx.strokeCircle(b.x, b.y, rw);
+        }
+        /* secondary pops: smaller bursts keeping the blast alive */
+        for (let i = 0; i < 3; i++){
+          const s = this.boomFx[i + 3], sp = b.sec[i];
+          const q = sp ? (b.t - sp.t0) / 0.55 : 1;
+          if (!sp || q <= 0 || q >= 1){ s.setVisible(false); continue; }
+          const rr = sp.r * b.k * (1 - Math.pow(1 - q, 2.2));
+          s.setVisible(rr > 2).setPosition(b.x + sp.dx, b.y + sp.dy)
+           .setScale(rr / 30).setAlpha(0.85 * (1 - q));
+        }
+      }
+    }
   }
 }

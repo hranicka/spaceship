@@ -87,7 +87,7 @@ export class World {
       vx: 0, vy: sink, sink,
       dvx: (Math.random() < 0.5 ? -1 : 1) * rnd(40, 75),
       r: big ? 40 : 24, ph: Math.random() * 6.28, seed: Math.random() * 6.28,
-      hue: MON_HUES[Math.random() * 4 | 0], par: 0.8 });
+      hue: MON_HUES[Math.random() * 4 | 0], par: 0.8, sndT: rnd(0.05, 0.5) });
   }
   spawnBolt(x, vy0){
     this.ents.push({ kind: "bolt", x, y: vy0 - 40, vy: 800, r: 12,
@@ -101,7 +101,7 @@ export class World {
      and culling are always relative to the view. groundY: the ground
      line — birds are sky-only and never fly below it. spawn: false
      pauses bird/cloud spawning (docked). env supplies the rocket and
-     the hurt/poof callbacks. */
+     the hurt/poof/mon callbacks. */
   update(dt, env){
     const { W, H, R, alt, climbPx, vx0, vx1, vy0, vy1, groundY } = env;
     this.t += dt;
@@ -194,6 +194,15 @@ export class World {
         e.vx = dx / d * seek;
         e.vy = dy / d * seek + e.sink;
         e.x += Math.sin(e.ph * freq + e.seed) * sway * dt;
+        /* console chatter: a pulse per movement beat — the rate follows
+           the movement, so a diving hunter barks and a heavy drifter
+           moans, and the field sounds like what it is doing */
+        if (e.sndT === undefined) e.sndT = rnd(0.05, 0.5);
+        e.sndT -= dt;
+        if (e.sndT <= 0 && env.onMon){
+          e.sndT = clamp(60 / (Math.hypot(e.vx, e.vy) + 30), 0.15, 0.85) * rnd(0.85, 1.2);
+          env.onMon(e);
+        }
         /* a monster the ship touches dies on impact */
         if (!e.dead && shipHits(e, R)){
           e.dead = true;
