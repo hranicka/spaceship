@@ -5,7 +5,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node sim.test.mjs"
+    "test": "node sim.test.mjs",
+    "standalone": "node scripts/standalone.mjs dist/index.html dist-standalone/play.html"
   },
   "type": "module",
   "dependencies": {

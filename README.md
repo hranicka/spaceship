@@ -15,9 +15,10 @@ external assets: all art is vector-drawn, all sound synthesized in-page.
 
 ```sh
 npm install
-npm run dev       # http://localhost:5173
-npm test          # headless simulation suite (physics + world)
-npm run build     # emits dist/
+npm run dev        # http://localhost:5173
+npm test           # headless simulation suite (physics + world)
+npm run build      # emits dist/
+npm run standalone # emits dist-standalone/play.html — the whole game in one file
 ```
 
 ## Controls
@@ -32,6 +33,16 @@ npm run build     # emits dist/
 | `P` / `M` / `H` / `R` | pause / mute / help / restart |
 
 Touch devices get an on-screen pad (shown on coarse pointers / first touch).
+
+## Play & ship
+
+The game lives on **GitHub Pages**: <https://hranicka.github.io/spaceship/>
+
+Every push to `main` runs the suite and the build
+(`.github/workflows/ci.yml`) and republishes the site (`pages.yml`). A `v*`
+tag cuts a **release** (`release.yml`): the built site plus `play.html` — the
+whole game in one file, openable in any browser with no server and no install
+— zipped as `spaceship-<tag>.zip`.
 
 ## Docs
 

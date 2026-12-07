@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Simulation suite
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Single-file build
+        run: npm run standalone
+      - name: Package
+        run: |
+          mkdir -p pkg/spaceship
+          cp -r dist/. pkg/spaceship/
+          cp dist-standalone/play.html pkg/spaceship/play.html
+          cat > pkg/spaceship/README.txt <<'TXT'
+          HOOMAN-1 — cartoon spaceship survival game
+          https://github.com/hranicka/spaceship
+
+          play.html    the whole game in one file — open it in any browser,
+                       no server, no install
+          index.html   the built site with its assets/ — serve the folder with
+                       any static server, e.g. npx serve . or
+                       python3 -m http.server
+          TXT
+          (cd pkg && zip -qr "../spaceship-${GITHUB_REF_NAME}.zip" spaceship)
+      - name: Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" "spaceship-${GITHUB_REF_NAME}.zip" \
+            --title "${GITHUB_REF_NAME}" --generate-notes
