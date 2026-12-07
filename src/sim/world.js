@@ -109,6 +109,20 @@ export class World {
       warn: 0.7, seed: Math.random() * 10, ph: 0, par: 1 });
   }
 
+  /* a viewport change re-scales the field in flight: every entity carries its
+     sizes and speeds at the view scale it spawned at, so a rotation moves the
+     whole field to the new scale in one step instead of mixing scales */
+  rescale(s0, s1){
+    const k = s1 / s0;
+    if (k === 1) return;
+    for (const e of this.ents){
+      if (e.kind === "cloud"){ e.r *= k; for (const p of e.puffs) p.r *= k; }
+      else if (e.kind === "bird"){ e.r *= k; e.sz *= k; }
+      else if (e.kind === "mon"){ e.r *= k; e.sink *= k; e.dvx *= k; }
+      else if (e.kind === "bolt"){ e.r *= k; e.w *= k; }
+    }
+  }
+
   /* climbPx: world scroll rate in px/s (+ streams the world down while
      climbing, − streams it up while falling, 0 docked or hovering).
      vx0/vx1, vy0/vy1: the visible view span in world coordinates — the

@@ -62,7 +62,9 @@ holds the shared pad framing `padCamY`, so title and flight start from one
 identical frame). It also measures the **view scale and the framing margins**
 (the ship's size, the bottom of the top HUD band, the touch pad) once and on
 every resize, so the camera, the ship drawing and the pad framing all follow
-the viewport. Per
+the viewport. A viewport change that moves the view scale also rescales the
+spawned field in one step (`World.rescale`), so a rotation never leaves the
+sky at mixed scales. Per
 frame: input merge (keyboard + touch) → `stepLaunch` (physics, streaming,
 god, collisions, altitude) → `stepCamera` (dead-zone follow) → `render`
 (all vector layers) → `updateHud` (DOM bridge). The world step runs
@@ -97,7 +99,8 @@ speed-scaled seek, head-on side spawns); field pressure (grace, ramp, hunt
 past the ship's ceiling, density, cap, flanking);
 impact deaths; the ship-silhouette collision (nose tip, cone, both fins);
 the view scale (the scaled silhouette, the scaled cloud puffs, the alien
-radii and the sink/drift speed bounds);
+radii and the sink/drift speed bounds, the resize rescale of the whole
+field);
 the hull-damage leak). When
 touching physics, extend the suite in
 the same change. World spawns also pause on a re-docked ship (`env.spawn`),

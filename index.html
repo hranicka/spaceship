@@ -188,10 +188,13 @@
     #tele .bar{display:none;}
     #hearts{font-size:16px;letter-spacing:2px;}
     #util{flex-direction:row;}
-    #util button{width:28px;height:28px;font-size:13px;}
     .card{padding:14px 20px;border-width:5px;}
     .card h1{font-size:24px;} .card p{font-size:12px;}
     #boardList{font-size:11px;}
+  }
+  /* the narrowest phones: the utility row stays clear of the score box */
+  @media (max-width:400px){
+    #util button{width:26px;height:26px;font-size:12px;}
   }
   @media (max-height:430px){
     #tele{display:none;}          /* landscape phones: keep the play area clear */

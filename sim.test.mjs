@@ -540,6 +540,27 @@ ok(wsm.ents.length === 40 &&
      Math.abs(e.sink) <= 55 * VIEW_MIN + 1e-9 &&
      Math.abs(e.dvx) <= 75 * VIEW_MIN + 1e-9),
    "alien radii and sink/drift speeds scale with the view");
+/* a mid-flight rotation moves the whole field to the new view scale in one
+   step: everything already in the sky follows, so no scale mix survives */
+const wr = new World();
+wr.seedClouds(2, 0, 1280, 0, 800, 800 - 120 - SKY_CLEAR, 1);
+wr.spawnBird(0, 1280, 0, 800, 0, true, false, 800 - 120 - SKY_CLEAR, 1);
+wr.spawnMonster(0, 1280, 0, 800, 0, 0, 0, 0, 1);
+wr.spawnBolt(640, 0, 1);
+wr.rescale(1, VIEW_MIN);
+const wCloud = wr.ents.filter(e => e.kind === "cloud");
+const wBird = wr.ents.find(e => e.kind === "bird");
+const wMon = wr.ents.find(e => e.kind === "mon");
+const wBolt = wr.ents.find(e => e.kind === "bolt");
+ok(wCloud.length === 2 &&
+   wCloud.every(e => e.r <= 60 * VIEW_MIN + 1e-9 &&
+     e.puffs.every(p => p.r <= 34 * VIEW_MIN + 1e-9)) &&
+   wBird.r === 15 * VIEW_MIN && wBird.sz === VIEW_MIN &&
+   wMon.r === (wMon.big ? 40 : 24) * VIEW_MIN &&
+   Math.abs(wMon.sink) <= 55 * VIEW_MIN + 1e-9 &&
+   Math.abs(wMon.dvx) <= 75 * VIEW_MIN + 1e-9 &&
+   wBolt.r === 12 * VIEW_MIN && wBolt.w === 30 * VIEW_MIN,
+   "rescale moves the whole field to the new view scale");
 
 /* boost lifts the ceiling: a boosted climb out-runs the plain cap */
 const Rb = makeRocket(W, H), Rn = makeRocket(W, H);

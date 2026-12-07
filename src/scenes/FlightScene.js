@@ -27,7 +27,11 @@ export class FlightScene extends Phaser.Scene {
        text), so their boxes are observed and re-measured whenever they move */
     this.measureHud = () => {
       const w = this.scale.width, h = this.scale.height;
-      this.sz = viewScale(w, h);
+      const sz = viewScale(w, h);
+      /* the field in flight carries its scale: a viewport change moves every
+         spawned entity to the new one in the same step */
+      if (this.world && sz !== this.sz) this.world.rescale(this.sz, sz);
+      this.sz = sz;
       this.hudTop = hudTopBottom(w * 0.3 - 90, w * 0.7 + 90);
       const ctl = document.getElementById("ctl");
       const cr = ctl && ctl.getBoundingClientRect();
