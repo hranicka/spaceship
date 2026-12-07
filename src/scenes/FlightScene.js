@@ -25,7 +25,7 @@ export class FlightScene extends Phaser.Scene {
       phase: "launch", t: 0, countdown: 5, time: 0, dist: 0, alt: 0, climb: 0,
       hearts: 3, shield: 0, invuln: 0,
       onPad: true, godSpent: false, dmgSide: 0,
-      god: null, godTimer: 0, godPlan: "bolts", godFired: 0, godStep: 0,
+      god: null, godTimer: 0, godFired: 0, godStep: 0,
       godBless: false,
       paused: false,
       groundY: H - 120, R: makeRocket(W, H),
@@ -551,7 +551,6 @@ export class FlightScene extends Phaser.Scene {
     const run = this.run;
     run.godStep = 0; run.godTimer = 0; run.godFired = 0;
     run.godBless = Math.random() < 0.5;
-    run.godPlan = run.godBless ? "bolts+bless" : "bolts";
     /* he appears straight above the ship, not above the view */
     run.god = { x: run.R.x, y: this.cameras.main.scrollY - 170, alpha: 1 };
     this.world.ents = this.world.ents.filter(e => e.kind === "cloud");

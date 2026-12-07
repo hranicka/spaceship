@@ -298,9 +298,7 @@ export const SFX = {
     o.start(t); o.stop(t + 0.45);
     burst(0.3, 0.3, 2500);
   },
-  thunder(){ burst(0.6, 0.7, 120); blip(55, 0.6, "sawtooth", 0.45); },
   bless(){ blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16); },
-  over(){ blip(220, 0.4, "sawtooth", 0.3); blip(160, 0.6, "sawtooth", 0.3); },
   /* the laugh that answers the wreck: five falling "ha"s and one long groan,
      each step lower than the last, in the room the blast echoed in */
   laugh(){

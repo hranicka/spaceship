@@ -112,8 +112,8 @@ the collision bomb, **ambient birdsong** (a few randomized chirps while a
 flock is on screen), **monster chatter** (a dry 80s-console square pulse
 whose rate follows each creature's movement, nearest and fastest loudest),
 bird squawk and monster squeal (impact deaths), cloud poof, the god's
-diving bolt zap, thunder (bolts / impacts), the ship's death boom, blessing
-chime, structure thud (launch-site solids), game-over slide. **The wreck is
+diving bolt zap, the ship's death boom, blessing chime, structure thud
+(launch-site solids). **The wreck is
 answered by a laugh**: a synthesized falling growl — a detuned saw pair shaped
 by two formant bands with the same fall an octave down kept underneath — five
 falling syllables and one long groan, on its own bus and thrown into the same
