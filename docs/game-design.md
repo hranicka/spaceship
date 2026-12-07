@@ -27,7 +27,7 @@ never a separate phase — the flight never freezes.
 
 | Phase | What happens |
 |---|---|
-| `title` | splash card over the launch complex; `Space` starts the flight with a **real 5-second T-minus countdown** (animated digits + progress bar); liftoff is impossible until T-0 |
+| `title` | splash card over the launch complex **under a drifting cloud sky**; `Space` starts the flight with a **real 5-second T-minus countdown** (animated digits + progress bar); liftoff is impossible until T-0 |
 | `launch` | the whole flight: climb, dodge birds/clouds/aliens, cross the atmosphere into space, meet the god, keep climbing into deep space. HUD phase chip shows the live altitude (`ASCENT — 42 KM`, `DEEP SPACE — SURVIVE!`) |
 | `over` | GAME OVER / NEW BEST card with flown distance, score (km + s) and the bests, plus the **leaderboard**: the top 8 flights under names, and once per run a name entry (the fresh entry reads red, the last name prefills; typing never triggers the flight keys) — `Space`/`R` restarts |
 
@@ -92,20 +92,29 @@ stalling is neither safe nor possible. A ship that camps gets aliens
 **from the sides too** (the chance growing with how still it is), and a
 ship on the move gets its side spawns **head-on** — into its own motion —
 so parking or ploughing straight through is never free; the whole mission
-is to **not get touched**. Spawn rate ramps
-with altitude, **but spawning pauses while the rocket is docked** — and the
-low sky is busy: birds arrive in **flocks of 2–4** and the **launch sky
-(ground up to 8 km) carries a cloudier deck** — faster arrivals and a higher
-cap — thinning to the steady deck above, so the climb through the atmosphere
-is full of life. Birds and clouds share one entry rule: hovering crosses the
+is to **not get touched**. And the field **heats up the longer the run**:
+after a short grace, field pressure ramps without limit — the hunt
+multiplies with it (once hot, hunters out-fly the ship's own ceiling, so
+kiting through the field dies), arrivals thicken, flanking widens and the
+big share grows, all inside the 24-alien cap — deep space gets harder and
+harder the longer you survive, and free travel stops being free. Spawn
+rate also ramps with altitude, **but spawning pauses while the rocket is
+re-docked after a crash** — the countdown, though, runs under a lived-in
+sky: clouds are on screen before the count begins (the title screen
+carries them too) and keep drifting through it, while birds hold until
+**T-1** and then arrive. The low sky is busy: birds arrive in **flocks of
+2–4** and the **launch sky (ground up to 8 km) carries a cloudier deck** —
+faster arrivals and a higher cap — thinning to the steady deck above, so
+the climb through the atmosphere is full of life. Birds and clouds share
+one entry rule: hovering crosses the
 **sky band** from the sides, a climb streams them in from above the view top
 — and either way the band's floor is the sky line above the launch complex,
 so a view filled by the ground strip simply spawns nothing and no cloud or
 bird ever sits on the ground; a cloud streamed down onto the floor dissolves
 instead of settling there. The populations stay capped (12 birds, 10
-clouds — 16 in the launch deck), so density stays bounded and neither a long
-hover nor a long wait ever becomes an endless crowd. The launch-site
-furniture is solid too: the
+clouds — 16 in the launch deck, 24 aliens), so density stays bounded and
+neither a long hover nor a long wait ever becomes an endless crowd. The
+launch-site furniture is solid too: the
 **flag pole and the tower legs bounce the ship**, and the launch table
 bounces shallow side skims (a touchdown on its top remains a crash landing),
 with a thud and a whisper of shake. All entities enter from beyond a screen

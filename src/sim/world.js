@@ -1,4 +1,4 @@
-import { rnd, clamp, MON_HUES, GOD_ALT, BIRD_ALT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_CLEAR } from "../config.js";
+import { rnd, clamp, MON_HUES, MON_CAP, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_CLEAR } from "../config.js";
 
 /* squared distance — compare against squared radii */
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
@@ -22,7 +22,9 @@ export function shipHits(e, R){
    falling, still while hovering — so the background always agrees with the
    V/S readout. Visual particles live in the scene as Phaser emitters. */
 export class World {
-  constructor(){
+  /* opts.birds === false gives a cloud-only sky (the title screen) */
+  constructor(opts = {}){
+    this.birds = opts.birds !== false;
     this.stars = [];
     for (let i = 0; i < 130; i++)
       this.stars.push({ x: Math.random(), y: Math.random(),
@@ -54,30 +56,40 @@ export class World {
      empty and the ground strip never carries one; a climb streams them in
      from above the view, hovering drifts them across what is visible */
   spawnCloud(vx0, vx1, vy0, vy1, hover, skyBot){
+    const lo = hover ? vy0 + 60 : vy0 - 240, hi = Math.min(vy1 - 60, skyBot);
+    if (hi <= lo) return;              // no sky in the view — nothing enters
+    const fromLeft = Math.random() < 0.5;
+    this.cloudAt(fromLeft ? vx0 - 20 : vx1 + 20, rnd(lo, hi), fromLeft);
+  }
+  /* one cloud body: a puff cluster drifting across the sky band */
+  cloudAt(x, y, fromLeft){
     const puffs = [];
     const n = 3 + (Math.random() * 3 | 0);
     for (let i = 0; i < n; i++) puffs.push({ dx: rnd(-40, 40), dy: rnd(-16, 16), r: rnd(20, 34) });
-    const fromLeft = Math.random() < 0.5;
-    const lo = hover ? vy0 + 60 : vy0 - 240, hi = Math.min(vy1 - 60, skyBot);
-    if (hi <= lo) return;              // no sky in the view — nothing enters
-    this.ents.push({ kind: "cloud",
-      x: fromLeft ? vx0 - 20 : vx1 + 20,
-      y: rnd(lo, hi),
+    this.ents.push({ kind: "cloud", x, y,
       vx: fromLeft ? rnd(30, 55) : -rnd(30, 55),
       vy: 0, r: rnd(38, 60), puffs, ph: 0, par: 0.4 });
+  }
+  /* the opening sky: clouds already on screen when the run starts, so the
+     count begins under a lived-in sky instead of an empty one */
+  seedClouds(n, vx0, vx1, vy0, vy1, skyBot){
+    const lo = vy0 + 60, hi = Math.min(vy1 - 60, skyBot);
+    for (let i = 0; i < n && hi > lo; i++)
+      this.cloudAt(rnd(vx0 + 80, vx1 - 80), rnd(lo, hi), Math.random() < 0.5);
   }
   /* aliens drift in from above like debris in a field — slow sinkers —
      but they hunt at every speed: the pursuit scales with the ship's
      speed (see update), so flying straight through the field is never a
      free pass. A ship that camps gets them from the sides too, the chance
      growing with how still it is, and a ship on the move gets its side
-     spawns head-on — into its own motion. `sink` is the base sink and
+     spawns head-on — into its own motion. Field pressure widens the
+     flanking and the big share. `sink` is the base sink and
      `dvx` the drift direction: the wake movement a floating ship gets
      (see update) builds on both */
-  spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, shipVx = 0){
-    const big = Math.random() < 0.18;
+  spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, shipVx = 0, pressure = 0){
+    const big = Math.random() < 0.18 + 0.1 * Math.min(1, pressure);
     const type = ["drift", "hunter", "zig"][Math.random() * 3 | 0];
-    const fromSide = Math.random() < 0.3 + 0.4 * still;
+    const fromSide = Math.random() < 0.3 + 0.4 * still + 0.3 * Math.min(1, pressure);
     const headOn = Math.abs(shipVx) > 60;
     const fromLeft = headOn ? shipVx < 0 : Math.random() < 0.5;
     const sink = rnd(15, 55) * (big ? 0.45 : 1) + speedKms * 5 * (big ? 0.5 : 1);
@@ -99,11 +111,15 @@ export class World {
      vx0/vx1, vy0/vy1: the visible view span in world coordinates — the
      ship roams free and the camera follows with a dead zone, so spawns
      and culling are always relative to the view. groundY: the ground
-     line — birds are sky-only and never fly below it. spawn: false
-     pauses bird/cloud spawning (docked). env supplies the rocket and
-     the hurt/poof/mon callbacks. */
+     line — birds are sky-only and never fly below it. cd: countdown
+     seconds left (0 = none) — clouds keep coming through the count,
+     birds only from BIRD_AT. pressure: field heat (see config) — scales
+     the hunt, the spawn rate and the flanking. spawn: false
+     pauses bird/cloud spawning (a re-docked pad stays quiet). env
+     supplies the rocket and the hurt/poof/mon callbacks. */
   update(dt, env){
     const { W, H, R, alt, climbPx, vx0, vx1, vy0, vy1, groundY } = env;
+    const cd = env.cd || 0, pressure = env.pressure || 0;
     this.t += dt;
     this.cloudSlow = Math.max(0, this.cloudSlow - this.cloudSlow * 1.5 * dt);
 
@@ -184,12 +200,15 @@ export class World {
           else if (e.type === "zig"){ sway *= 1 + 1.6 * still; freq *= 1 + 0.8 * still; }
         }
         /* no lead point: a seeker slower than its target that aims ahead
-           reaches the lead and then chases it — a decoy, not an impact */
+           reaches the lead and then chases it — a decoy, not an impact.
+           Field pressure multiplies the whole hunt: once it runs hot the
+           hunters out-fly the ship's own ceiling, so kiting dies */
         const shipPx = speedKms * 60;
-        const seek = e.big ? 25 + 0.10 * shipPx
+        const hunt = 1 + 0.25 * pressure;
+        const seek = (e.big ? 25 + 0.10 * shipPx
           : e.type === "hunter" ? 120 + 0.45 * shipPx
           : e.type === "zig" ? 60 + 0.25 * shipPx
-          : 40 + 0.15 * shipPx;
+          : 40 + 0.15 * shipPx) * hunt;
         const dx = R.x - e.x, dy = R.y - e.y, d = Math.hypot(dx, dy) || 1;
         e.vx = dx / d * seek;
         e.vy = dy / d * seek + e.sink;
@@ -228,16 +247,19 @@ export class World {
     /* spawns gated by altitude: birds only where real birds fly, clouds up
        to the cloud deck (denser below CLOUD_LOW_ALT), aliens only in space.
        Everything enters through the sky band above the launch complex —
-       `spawn: false` pauses bird and cloud spawning entirely (the docked
+       `spawn: false` pauses bird and cloud spawning entirely (a re-docked
        pad stays quiet, so idling there never stacks a traffic jam above
        it) and the populations are capped (12 birds, 10 clouds — 16 in the
-       launch deck) so hovering can never accumulate them either */
+       launch deck, 24 aliens) so hovering can never accumulate them
+       either. Through the countdown (cd > 0) the clouds keep coming and
+       the birds hold until T-BIRD_AT */
     this.tBird -= dt; this.tCloud -= dt; this.tMon -= dt;
     const spawnOn = env.spawn !== false;
     /* hover (no climb): nothing streams, so spawns cross the visible span;
        a climb streams them in from above the view top */
     const hover = Math.abs(climbPx) < 60;
-    if (spawnOn && this.tBird <= 0 && alt < BIRD_ALT){
+    const birdsDue = cd <= 0 || cd <= BIRD_AT;
+    if (this.birds && spawnOn && birdsDue && this.tBird <= 0 && alt < BIRD_ALT){
       let nb = 0; for (const e of this.ents) if (e.kind === "bird") nb++;
       if (nb < 12){
         this.tBird = rnd(0.35, 0.8);
@@ -258,8 +280,15 @@ export class World {
       }
     }
     if (alt >= GOD_ALT && this.tMon <= 0){
-      this.tMon = Math.max(0.45, 1.5 - Math.max(0, alt - GOD_ALT) * 0.004 - speedKms * 0.02);
-      this.spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, R.vx);
+      /* the field heats up with pressure: the arrival floor drops and the
+         whole interval shrinks, so a long run faces an ever denser field —
+         within the population cap, so density stays bounded */
+      this.tMon = Math.max(0.45 / (1 + 0.5 * pressure),
+                           1.5 - Math.max(0, alt - GOD_ALT) * 0.004 - speedKms * 0.02)
+        / (1 + 0.3 * pressure);
+      let nm = 0; for (const e of this.ents) if (e.kind === "mon") nm++;
+      if (nm < MON_CAP)
+        this.spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, R.vx, pressure);
     }
     if (alt >= 45)
       for (let i = this.ents.length - 1; i >= 0; i--)

@@ -61,10 +61,15 @@ holds the shared pad framing `padCamY`, so title and flight start from one
 identical frame). Per
 frame: input merge (keyboard + touch) → `stepLaunch` (physics, streaming,
 god, collisions, altitude) → `stepCamera` (dead-zone follow) → `render`
-(all vector layers) → `updateHud` (DOM bridge).
+(all vector layers) → `updateHud` (DOM bridge). The world step runs
+through the countdown too (`stepSky`, gated by `env.cd`), so the sky is
+alive before liftoff: clouds seeded on screen at scene start, birds from
+T-1, and the run's field pressure heats the alien field the longer it
+flies.
 
-`Title` and `Over` are thin: splash card and result card; both hand off to
-`Flight` via the shared action bus.
+`Title` carries a cloud-only sky — a `World` with birds off, seeded on
+screen — so the launch site waits under clouds; `Over` is the result card;
+both hand off to `Flight` via the shared action bus.
 
 ## 4. Engine-agnostic sim layer
 
@@ -79,15 +84,18 @@ weightless coast, freefall terminal at the ground and aloft; the 90 km
 re-entry dive; retro
 brake/dive; lateral brake; strafe in both media;
 pad-idle quietness; population caps; the sky-band rule for birds and clouds;
-the floating-ship monster wake (hunters, drifters, zigs and side entries),
-the hunt against a cruiser (the dive, a head-on connection, speed-scaled
-seek, head-on side spawns);
+the countdown sky (clouds through the count, birds from T-1) and the seeded
+opening sky; the floating-ship monster wake (hunters, drifters, zigs and
+side entries), the hunt against a cruiser (the dive, a head-on connection,
+speed-scaled seek, head-on side spawns); field pressure (grace, ramp, hunt
+past the ship's ceiling, density, cap, flanking);
 impact deaths; the ship-silhouette collision (nose tip, cone, both fins);
 the hull-damage leak). When
 touching physics, extend the suite in
-the same change. World spawns also pause on a docked ship
-(`env.spawn`) and cap bird/cloud populations, so the pad never accumulates
-traffic while you wait on it.
+the same change. World spawns also pause on a re-docked ship (`env.spawn`),
+run through the countdown via `env.cd` and scale with field pressure via
+`env.pressure`, while bird/cloud/alien populations stay capped, so the pad
+never accumulates traffic and deep space stays readable.
 
 ## 5. Sound
 

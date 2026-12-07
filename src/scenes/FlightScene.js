@@ -1,6 +1,6 @@
 import Phaser from "phaser";
-import { KM_PX, CAM, GOD_ALT, GOD_LINES, FONT, rnd, clamp, INK, WHITE, padCamY,
-         SPOOL_START, SPOOL_TAU } from "../config.js";
+import { KM_PX, CAM, GOD_ALT, GOD_LINES, FONT, SKY_CLEAR, rnd, clamp, INK, WHITE,
+         padCamY, pressureAt, SPOOL_START, SPOOL_TAU } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
@@ -32,6 +32,11 @@ export class FlightScene extends Phaser.Scene {
     };
     this.world = new World();
     this.camOff = { x: 0, y: padCamY(H) };   // the shared pad framing
+    /* the opening sky: clouds already on screen — the count runs under a
+       lived-in sky, and the birds join it from T-1 */
+    this.cameras.main.setScroll(this.camOff.x, this.camOff.y);
+    this.world.seedClouds(3, 0, W, this.camOff.y, this.camOff.y + H,
+                          H - 120 - SKY_CLEAR);
     /* the crew access arm: held against the hull until the first liftoff
        drops it (then it tumbles onto the table and fades for good) */
     this.arm = { held: true, y: 0, vy: 0, ang: 0, rv: 0, a: 1, landed: false };
@@ -270,6 +275,10 @@ export class FlightScene extends Phaser.Scene {
       R.m += (mt - R.m) * (1 - Math.exp(-dt / SPOOL_TAU));
       /* hold-down on the pad: engines stay cold until the player burns */
       SFX.update(input.burn ? (input.boost ? 1.6 : 1.15) * R.m : 0, 1, 0, false);
+      /* the sky lives through the count: clouds keep drifting in and the
+         birds arrive from T-1 — the sky band keeps both far above the pad,
+         so nothing can ever reach the docked rocket */
+      this.stepSky(dt, W, H, true, run.countdown);
       return;
     }
 
@@ -307,12 +316,34 @@ export class FlightScene extends Phaser.Scene {
     this.stepArm(dt);
     this.stepGod(dt, H);
 
+    this.stepSky(dt, W, H, !run.onPad, 0);
+    run.alt += run.climb * dt / KM_PX;
+    /* the ground is real: sink onto it with speed and the run ends as a
+       crash landing — a heart, and the ship goes back on the pad */
+    if (run.alt < 0){
+      run.alt = 0;
+      if (!run.onPad && R.vy > 0) this.crashLanding();
+    }
+    const density = C.d;
+    /* engine sound follows the spooled throttle strictly — coasting is silent
+       apart from the airspeed-driven wind layer; boost raises both */
+    const thrust = input.burn ? (input.boost ? 1.6 : 1.15) * R.m : 0;
+    SFX.update(thrust, density, Math.hypot(R.vx, R.vy), !run.onPad);
+    if (run.alt >= GOD_ALT && !run.godSpent){ run.godSpent = true; this.beginGod(); }
+  }
+
+  /* one world step for the whole flight: spawns and streaming run through
+     the countdown too (cd > 0), so the sky is alive before liftoff — the
+     field pressure of the run heats the alien field the longer it flies */
+  stepSky(dt, W, H, spawn, cd){
+    const run = this.run, R = run.R;
     const sc = this.cameras.main.scrollX, scy = this.cameras.main.scrollY;
     this.world.update(dt, {
       W, H, R, alt: run.alt, climbPx: run.climb, groundY: run.groundY,
       vx0: sc - 80, vx1: sc + W + 80,
       vy0: scy, vy1: scy + H,
-      spawn: !run.onPad,
+      spawn, cd,
+      pressure: pressureAt(run.time),
       onHurt: kind => this.hurt(kind),
       onPoof: (x, y) => { SFX.poof(); this.ePoof.explode(8, x, y); },
       /* a struck bird or monster dies: its cry and a burst in its place */
@@ -341,19 +372,6 @@ export class FlightScene extends Phaser.Scene {
             e.y > scy - 40 && e.y < scy + H + 40) n++;
       if (n) SFX.chirp(Math.min(0.12, 0.05 + 0.02 * n));
     }
-    run.alt += run.climb * dt / KM_PX;
-    /* the ground is real: sink onto it with speed and the run ends as a
-       crash landing — a heart, and the ship goes back on the pad */
-    if (run.alt < 0){
-      run.alt = 0;
-      if (!run.onPad && R.vy > 0) this.crashLanding();
-    }
-    const density = C.d;
-    /* engine sound follows the spooled throttle strictly — coasting is silent
-       apart from the airspeed-driven wind layer; boost raises both */
-    const thrust = input.burn ? (input.boost ? 1.6 : 1.15) * R.m : 0;
-    SFX.update(thrust, density, Math.hypot(R.vx, R.vy), !run.onPad);
-    if (run.alt >= GOD_ALT && !run.godSpent){ run.godSpent = true; this.beginGod(); }
   }
 
   /* strafe gas: cone from the nozzle opposite the strafe, sprayed away from

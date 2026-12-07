@@ -63,6 +63,10 @@ export const BIRD_ALT = 4;
 export const CLOUD_ALT = 12;
 export const CLOUD_LOW_ALT = 8;
 
+/* countdown sky: clouds own the sky during the whole count; birds arrive
+   from BIRD_AT seconds before T-0 */
+export const BIRD_AT = 1;
+
 /* hull damage at the last heart: the crushed side's thruster leaks — the
    escaping gas acts like a small thruster firing on that side, pushing the
    ship away from the damage — and its strafe reacts weak and jittery */
@@ -89,6 +93,15 @@ export const GOD_LINES = [
 ];
 
 export const MON_HUES = [280, 120, 20, 340];
+
+/* deep-space pressure: the field heats up the longer the run goes on —
+   after PRESSURE_T0 s of flight the hunt speed, spawn rate, flanking and
+   the big share all scale with it, so free travel through the field
+   becomes impossible the longer you survive (linear, unbounded) */
+export const PRESSURE_T0 = 40;    // s of flight before the field heats up
+export const PRESSURE_TAU = 70;   // s per pressure unit
+export const MON_CAP = 24;        // population cap: density stays bounded
+export const pressureAt = t => Math.max(0, (t - PRESSURE_T0) / PRESSURE_TAU);
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

@@ -1,5 +1,6 @@
 /* headless simulation test for the engine-agnostic sim layer */
-import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt, SPOOL_START } from "./src/config.js";
+import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt, SPOOL_START,
+         pressureAt, PRESSURE_T0, PRESSURE_TAU, MON_CAP } from "./src/config.js";
 import { makeRocket, stepRocket } from "./src/sim/physics.js";
 import { World } from "./src/sim/world.js";
 
@@ -193,6 +194,38 @@ const nc4 = w4.ents.filter(e => e.kind === "cloud").length;
 ok(nb4 >= 3 && nc4 >= 1, "hovering low still fills the sky from the sides (" +
    nb4 + " birds / " + nc4 + " clouds)");
 
+/* the countdown sky: clouds own the sky through the whole count, the birds
+   hold until the count reaches 1 — then they arrive */
+const Rcd = makeRocket(W, H);
+const wc = new World();
+let cd = 5, birdsPre = 0, cloudsPre = 0, birdsAt1 = 0;
+for (let i = 0; i < 60 * 5; i++){
+  wc.update(dt, { W, H, R: Rcd, alt: 0, climbPx: 0, groundY: H - 120,
+                  vx0: 0, vx1: W, vy0: 0, vy1: H, spawn: true, cd,
+                  onHurt(){}, onPoof(){} });
+  let nb = 0, nc = 0;
+  for (const e of wc.ents){
+    if (e.kind === "bird") nb++; else if (e.kind === "cloud") nc++;
+  }
+  if (cd > 1){ birdsPre = Math.max(birdsPre, nb); cloudsPre = Math.max(cloudsPre, nc); }
+  else birdsAt1 = Math.max(birdsAt1, nb);
+  cd = Math.max(0, cd - dt);
+}
+ok(cloudsPre >= 2 && birdsPre === 0,
+   "the countdown sky carries clouds but no birds before T-1 (" +
+   cloudsPre + " clouds, " + birdsPre + " birds)");
+ok(birdsAt1 >= 2, "birds arrive as soon as the countdown reaches 1 (" +
+   birdsAt1 + " birds)");
+
+/* the opening sky: seedClouds puts the clouds on screen, so the count
+   starts under a lived-in sky instead of an empty one */
+const ws1 = new World();
+ws1.seedClouds(4, 0, W, 0, H, H - 120 - SKY_CLEAR);
+ok(ws1.ents.length === 4 &&
+   ws1.ents.every(e => e.kind === "cloud" && e.x >= 0 && e.x <= W &&
+                       e.y >= 0 && e.y <= H),
+   "seedClouds places the opening clouds on screen (" + ws1.ents.length + ")");
+
 /* birds and clouds are sky-only: with the ground strip inside the view,
    neither spawns nor the evade veer nor the climb stream ever put one over
    the launch complex — the sky band above it is their whole world */
@@ -339,6 +372,91 @@ ok(hiS.left === 0 && hiS.right >= 5 && loS.right === 0 && loS.left >= 5 &&
    restS.left >= 3 && restS.right >= 3,
    "side spawns come head-on at a moving ship (" + hiS.right + "R/0L into a rightward ship, " +
    loS.left + "L/0R into a leftward one, a floating ship gets both)");
+
+/* field pressure: calm for the first PRESSURE_T0 seconds, then a linear
+   ramp that never plateaus — the field keeps heating up the longer the
+   run goes on */
+ok(pressureAt(0) === 0 && pressureAt(PRESSURE_T0) === 0,
+   "the field starts calm (grace period)");
+ok(pressureAt(PRESSURE_T0 + PRESSURE_TAU) === 1,
+   "pressure reaches one unit per TAU of flight");
+ok(pressureAt(600) > pressureAt(200) && pressureAt(600) > 3,
+   "pressure keeps growing the longer the run (" +
+   pressureAt(600).toFixed(1) + " at 10 min)");
+
+/* the field heats up: the same hunter runs the ship's ceiling down once
+   pressure is up — kiting through the field stops being free */
+const huntP = (shipVx, pressure) => {
+  const R0 = makeRocket(W, H); R0.y = -6000; R0.vx = shipVx;
+  const w0 = new World();
+  w0.ents.push({ kind: "mon", type: "hunter", big: false, x: 900, y: -6000,
+                 vx: 0, vy: 0, sink: 0, dvx: 0, r: 24, ph: 0, seed: 0,
+                 hue: 120, par: 0.8 });
+  let v = 0;
+  for (let i = 0; i < 10; i++){
+    R0.x += R0.vx * dt;
+    w0.update(dt, { W, H, R: R0, alt: 150, climbPx: 0, groundY: 1e9,
+                    vx0: R0.x - W / 2 - 80, vx1: R0.x + W / 2 + 80,
+                    vy0: -6000 - H / 2, vy1: -6000 + H / 2,
+                    spawn: false, pressure, onHurt(){}, onPoof(){} });
+    const m = w0.ents.find(e => e.kind === "mon");
+    if (m) v = Math.max(v, Math.abs(m.vx));
+  }
+  return v;
+};
+const coldH = huntP(420, 0), hotH = huntP(420, 2);
+ok(coldH < 420 && hotH > 420,
+   "pressure lifts the hunt past the ship's ceiling (hunter " + coldH.toFixed(0) +
+   " → " + hotH.toFixed(0) + " px/s against a 420 px/s ship)");
+
+/* the field thickens: at the same altitude a hot field arrives far more
+   densely than a cold one */
+const fieldDensity = pressure => {
+  const R0 = makeRocket(W, H); R0.y = -6000;
+  const w0 = new World();
+  const seen = new Set();
+  for (let i = 0; i < 60 * 30; i++){
+    w0.update(dt, { W, H, R: R0, alt: 150, climbPx: 0, groundY: 1e9,
+                    vx0: -80, vx1: W + 80, vy0: -6800, vy1: -5200,
+                    spawn: true, pressure, onHurt(){}, onPoof(){} });
+    for (const e of w0.ents) if (e.kind === "mon") seen.add(e);
+  }
+  return seen.size;
+};
+const coldF = fieldDensity(0), hotF = fieldDensity(3);
+ok(hotF > coldF * 1.5, "a hot field arrives far denser (" + coldF +
+   " → " + hotF + " aliens in 30 s)");
+
+/* the population cap holds: a field already at the cap spawns nothing
+   more, so density stays bounded however hot it runs */
+const wcap = new World();
+for (let i = 0; i < MON_CAP; i++)
+  wcap.ents.push({ kind: "mon", type: "drift", big: false, x: 600, y: -6750 - i * 5,
+                   vx: 0, vy: 0, sink: 0, dvx: 0, r: 24, ph: 0, seed: 0,
+                   hue: 120, par: 0.8 });
+for (let i = 0; i < 60 * 5; i++)
+  wcap.update(dt, { W, H, R: Rf, alt: 150, climbPx: 0, groundY: 1e9,
+                    vx0: -80, vx1: W + 80, vy0: -6800, vy1: -5200,
+                    spawn: true, pressure: 3, onHurt(){}, onPoof(){} });
+ok(wcap.ents.length === MON_CAP, "a field at the cap spawns nothing more (" +
+   wcap.ents.length + " aliens)");
+
+/* pressure widens the flanking: a ship on the move gets side spawns far
+   more often once the field runs hot */
+const wf2 = new World();
+const flank = pressure => {
+  let side = 0;
+  for (let i = 0; i < 300; i++){
+    wf2.ents.length = 0;
+    wf2.spawnMonster(0, W, -400, 400, 5, 0, 0, pressure);
+    const e = wf2.ents[0];
+    if (e.x < 0 || e.x > W) side++;
+  }
+  return side;
+};
+const coldSide = flank(0), hotSide = flank(1);
+ok(hotSide > coldSide + 40, "pressure widens the flanking (" + coldSide +
+   " → " + hotSide + " side spawns of 300)");
 
 /* the monster voice: a moving monster chatters in time with its movement —
    pulses fire while it runs, and no monster ever chatters silently */

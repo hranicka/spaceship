@@ -28,7 +28,7 @@ vacuum — the atmosphere is a shell, not a 100 km column.
 | Stars | hidden below 45 km | fade in 45→85 km, stream with climb |
 | Birds | below 4 km — real bird altitudes, in the sky band above the launch complex (`SKY_CLEAR`) | never |
 | Clouds | below 12 km — the cloud deck, sky band only | never |
-| Aliens | never | from 100 km, dropping in from above — a hunt that scales with the ship's speed (the field converges on a cruiser too), awake quirks when it floats still, side spawns head-on while it moves; silent while the god holds the stage, waking ~3 s after he departs |
+| Aliens | never | from 100 km, dropping in from above — a hunt that scales with the ship's speed **and with field pressure** (the field converges on a cruiser too), awake quirks when it floats still, side spawns head-on while it moves; silent while the god holds the stage, waking ~3 s after he departs |
 
 Scale: **1 km = 60 px** (`KM_PX`); the god judges at **100 km** (`GOD_ALT`,
 the real Kármán line). The freefall terminal speed is drag-limited
@@ -39,6 +39,17 @@ changes is the *approach*: from low altitudes terminal is reached in about a
 second, but a dive from 90 km takes ~90 s of gradually accelerating fall —
 a slow, real re-entry feel. Above ~60 km cutting the throttle barely sinks
 the ship at all: up there, coasting is free.
+
+**Field pressure** is the deep-space progression: a scalar that grows with
+flown time, `pressure = max(0, (t − 40 s) / 70 s)` (`PRESSURE_T0`,
+`PRESSURE_TAU`), unbounded — the first 40 s (ascent and the god) stay calm,
+after that the field heats up the longer the run. It scales the alien field
+four ways: the hunt multiplies by `1 + 0.25·pressure` (at p ≈ 1.4 hunters
+run a 420 px/s ship down — kiting through the field stops paying), the
+arrival interval divides by `1 + 0.3·pressure` with its floor dropping to
+`0.45 / (1 + 0.5·pressure)`, the side-spawn chance gains `0.3·min(1, p)`
+and the big share `0.1·min(1, p)` — all inside the `MON_CAP` (24) alien
+population cap, so density stays bounded however hot the field runs.
 
 ## 2. Real vertical motion
 

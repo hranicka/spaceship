@@ -1,12 +1,13 @@
 import Phaser from "phaser";
-import { drawGround, drawShip, drawCrewArm } from "../render/art.js";
+import { drawGround, drawShip, drawCrewArm, drawCloud } from "../render/art.js";
 import { Sky } from "../render/sky.js";
-import { padCamY, FONT } from "../config.js";
+import { World } from "../sim/world.js";
+import { padCamY, FONT, SKY_CLEAR } from "../config.js";
 import { SFX } from "../audio/sfx.js";
 import { showOverlay, updateHud, toggleHelp, syncButtons } from "../ui/hud.js";
 import { onAction } from "../ui/actions.js";
 
-/* splash scene: the launch site at rest, title card over it */
+/* splash scene: the launch site at rest under a cloud sky, title card over it */
 export class TitleScene extends Phaser.Scene {
   constructor(){ super("Title"); }
   create(){
@@ -20,7 +21,15 @@ export class TitleScene extends Phaser.Scene {
     this.t = 0;
     showOverlay("start");
     this.run = { phase: "title", time: 0, dist: 0, alt: 0, hearts: 3, shield: 0,
-                 countdown: 0, paused: false, R: { vx: 0, vy: 0, g: 0 } };
+                 countdown: 0, paused: false,
+                 R: { x: this.scale.width / 2, y: this.scale.height - 196,
+                      vx: 0, vy: 0, g: 0 } };
+    /* a cloud-only sky: clouds already on screen before the countdown ever
+       starts, drifting across until the flight takes over */
+    this.world = new World({ birds: false });
+    const scy = padCamY(this.scale.height);
+    this.world.seedClouds(3, 0, this.scale.width, scy, scy + this.scale.height,
+                          this.scale.height - 120 - SKY_CLEAR);
     updateHud(this.run);
     this.input.keyboard.on("keydown", e => {
       if (e.repeat) return;
@@ -47,10 +56,16 @@ export class TitleScene extends Phaser.Scene {
        re-frames or moves the ship */
     const scy = padCamY(H);
     this.cameras.main.setScroll(0, scy);
+    /* the cloud sky drifts on: clouds cross the view from the sides while
+       the launch site waits */
+    this.world.update(dt, { W, H, R: this.run.R, alt: 0, climbPx: 0,
+      groundY: H - 120, vx0: -80, vx1: W + 80, vy0: scy, vy1: scy + H,
+      spawn: true, onHurt(){}, onPoof(){} });
     this.sky.update(W, H, 0, 0, scy);
     this.gSky.clear();
     drawGround(this.gSky, W, H, H - 120, 0, scy);
     drawCrewArm(this.gSky, W / 2 + 38, H - 220, 0, 1);
+    for (const e of this.world.ents) drawCloud(this.gSky, e);
     this.gShip.clear();
     this.gShip.setPosition(W / 2, H - 196).setRotation(0);
     drawShip(this.gShip, 0, this.t);
