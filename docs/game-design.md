@@ -218,8 +218,9 @@ one simple comic typeface (`--comic` in `index.html`, `FONT` in `config.js`)
 shared by the DOM HUD, the canvas text and the overlays, puffy clouds,
 chunky shapes. Sky gradient stops by altitude
 (`SKY` in `config.js`) and is blitted from one cached screen-fixed gradient
-texture, repainted only when the altitude-quantised colour pair or the
-viewport changes, stars fade in over 45→85 km, and the ground with its
+texture whose rows are dithered when painted, so the smooth ramp never shows
+quantisation bands, repainted only when the altitude-quantised colour pair or
+the viewport changes, stars fade in over 45→85 km, and the ground with its
 **launch complex** — Czech pad flag, launch table with a flame trench and the
 lattice **service tower** (decks, crew arm, top-deck beacon) — **fades out**
 over the last stretch as it recedes. Rocket: white plating body, capped by a

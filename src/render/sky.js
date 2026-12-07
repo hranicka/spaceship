@@ -1,14 +1,22 @@
 import { skyColors } from "./art.js";
 
-/* the vertical sky gradient as one cached, screen-fixed canvas texture:
-   a native linear gradient painted once per (quantized colour pair, viewport)
-   and blitted per frame, instead of redrawing stacked bands every frame.
-   The gradient is vertical-only, so it is cached as a two-pixel-wide strip
+/* the vertical sky gradient as one cached, screen-fixed canvas texture,
+   blitted per frame instead of redrawing stacked bands every frame. The
+   gradient is vertical-only, so it is cached as a two-pixel-wide strip
    stretched to the viewport: a repaint fills thousands of pixels instead of
    millions, which keeps even the 0.5 km colour steps free. 0.5 km colour
    quantisation keeps repaints rare — the step is far below what the eye sees
-   — while hover, coast and pad cost nothing at all. */
-const cssC = c => "#" + c.toString(16).padStart(6, "0");
+   — while hover, coast and pad cost nothing at all.
+   The strip is filled per row in JS, not with a canvas gradient: each row
+   compares the true float colour against a bit-reversed 16-step threshold
+   (ordered dither), so the 8-bit steps become an interleaved one-to-three
+   row pattern — bands stay invisible on engines that do not dither
+   gradients themselves, and at any slope the minority level never clumps. */
+const q255 = v => v < 0 ? 0 : v > 255 ? 255 : Math.floor(v);
+/* bit-reversal of 0..15: the emission order that keeps runs short at every
+   duty cycle — plain ascending thresholds would clump the minority level */
+const THR = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15]
+  .map(i => (i + 0.5) / 16);
 
 export class Sky {
   constructor(scene){
@@ -30,11 +38,20 @@ export class Sky {
     const col = top * 16777216 + bot;
     if (col !== this.col){
       const ctx = this.tex.context;
-      const g = ctx.createLinearGradient(0, 0, 0, ch);
-      g.addColorStop(0, cssC(top));
-      g.addColorStop(1, cssC(bot));
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 2, ch);
+      const im = ctx.createImageData(2, ch);
+      const d = im.data;
+      const tr = top >> 16 & 255, tg = top >> 8 & 255, tb = top & 255;
+      const br = bot >> 16 & 255, bg = bot >> 8 & 255, bb = bot & 255;
+      for (let y = 0; y < ch; y++){
+        const t = y / (ch - 1);
+        const th = THR[y & 15];
+        const i = y * 8;                           // two pixels, RGBA each
+        d[i] = d[i + 4] = q255(tr + (br - tr) * t + th);
+        d[i + 1] = d[i + 5] = q255(tg + (bg - tg) * t + th);
+        d[i + 2] = d[i + 6] = q255(tb + (bb - tb) * t + th);
+        d[i + 3] = d[i + 7] = 255;
+      }
+      ctx.putImageData(im, 0, 0);
       this.tex.refresh();
       this.col = col;
     }
