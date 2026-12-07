@@ -27,8 +27,6 @@ export class OverScene extends Phaser.Scene {
     SFX.laugh();
     this.input.keyboard.on("keydown", e => {
       if (e.repeat) return;
-      /* typing a name on the card must never trigger the flight keys */
-      if (document.activeElement && document.activeElement.tagName === "INPUT") return;
       SFX.ensure();
       if (e.code === "KeyM") SFX.toggleMute();
       else if (e.code === "Space" || e.code === "KeyR") this.startFlight();

@@ -76,12 +76,10 @@ export function setOverCard(title, time, dist, score){
   el.board.classList.remove("done");
   el.boardName.value = meta.lastName;
   renderBoard();
-  /* focus the name input for keyboard players only — auto-focusing on
-     touch pops the software keyboard over the card */
-  if (!document.body.classList.contains("touch")) el.boardName.focus();
 }
 
-/* logging the name is once per run: the form hides after a save */
+/* logging the name is once per run: the form hides after a save, and the
+   field lets go so the card's fly-again keys are back */
 el.boardForm.addEventListener("submit", ev => {
   ev.preventDefault();
   if (!overRun || el.board.classList.contains("done")) return;
@@ -89,6 +87,7 @@ el.boardForm.addEventListener("submit", ev => {
   const entry = meta.addBoard(name, overRun.time, overRun.dist);
   el.board.classList.add("done");
   renderBoard(entry);
+  el.boardName.blur();
 });
 
 /* the flight keys (W/A/S/D/R/P/M/H…) are captured by Phaser's keyboard
@@ -96,6 +95,10 @@ el.boardForm.addEventListener("submit", ev => {
    the name field. Stopping propagation at the field keeps typing pure DOM */
 for (const ev of ["keydown", "keyup"])
   el.boardName.addEventListener(ev, e => e.stopPropagation());
+/* Escape lets go of the field, so the card's fly-again keys come back */
+el.boardName.addEventListener("keydown", e => {
+  if (e.key === "Escape") el.boardName.blur();
+});
 
 /* restart a CSS pop animation on an element */
 function bump(node){

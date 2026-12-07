@@ -139,8 +139,10 @@ with the keyboard state each frame — both schemes are always equivalent.
 `src/ui/hud.js` bridges run state to the DOM once per frame — writing only
 the values that changed, so a static HUD costs no layout per frame — and owns
 the overlays (title card, help, game-over card with distance/score/bests and
-the leaderboard: name entry kept out of Phaser's key capture, tap-to-restart
-ignores it).
+the leaderboard: the name field stops propagation so typing never reaches
+Phaser's key capture, tap-to-restart ignores the board block, and the field
+holds the keyboard only while it is focused — `Esc` or a saved name hands it
+back to the card).
 The sky is one cached canvas texture — a two-pixel-wide strip stretched
 over the view, repainted only when the altitude-quantised colour pair or the
 viewport changes — so a repaint fills thousands of pixels instead of millions
