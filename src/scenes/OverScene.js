@@ -5,7 +5,8 @@ import { SFX } from "../audio/sfx.js";
 import { showOverlay, setOverCard, syncButtons } from "../ui/hud.js";
 import { onAction } from "../ui/actions.js";
 
-/* game-over card over a quiet star field */
+/* game-over card over a quiet star field — the laugh answers the wreck as the
+   card lands, and is cut when the card is left */
 export class OverScene extends Phaser.Scene {
   constructor(){ super("Over"); }
   init(data){ this.cardData = data || {}; }
@@ -21,6 +22,9 @@ export class OverScene extends Phaser.Scene {
                          z: 0.35 + Math.random() * 0.65,
                          s: 1 + Math.random() * 1.6, tw: Math.random() < 0.3 });
     this.t = 0;
+    /* the wreck is answered: the laugh rises as the card lands */
+    SFX.ensure();
+    SFX.laugh();
     this.input.keyboard.on("keydown", e => {
       if (e.repeat) return;
       /* typing a name on the card must never trigger the flight keys */
@@ -34,7 +38,7 @@ export class OverScene extends Phaser.Scene {
       if (a === "start" || a === "restart") this.startFlight();
       else if (a === "mute") SFX.toggleMute();
     });
-    this.events.once("shutdown", () => this.offAction());
+    this.events.once("shutdown", () => { this.offAction(); SFX.stopLaugh(); });
   }
 
   startFlight(){ this.scene.start("Flight"); }

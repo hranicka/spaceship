@@ -53,7 +53,10 @@ a white-hot fireball (a bright core spreading over yellow, orange and red), a
 shockwave ring racing ahead of it, secondary pops keeping the blast alive,
 sparks thrown on an arc and dark smoke billowing up, all under a warm flash
 and a hard shake and the biggest echo'd boom — the hull disappears, and the
-GAME OVER card comes up **only after the explosion has played out** (~1.4 s).
+GAME OVER card comes up **only after the explosion has played out** (~1.4 s) —
+and the wreck is answered: as the card lands a **laugh** rises, five falling
+"ha"s and one long groan, echoing in the same cathedral the blast rolled
+through; leaving the card cuts it.
 
 ## 3. Entities & collisions
 

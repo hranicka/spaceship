@@ -3,9 +3,12 @@
    bus the big blasts echo into. The god's approach carries a synthesized
    pipe-organ chorale through that same reverb. Created on first gesture.
    The mix follows thrust and density so liftoff sounds like a rocket
-   leaving the pad and vacuum burn sounds like a distant thruster. */
+   leaving the pad and vacuum burn sounds like a distant thruster. The
+   finished run is answered by a synthesized laugh on its own bus, so the
+   card can cut it. */
 let ctxA = null, master, rumbleG, rumbleF, subG, subO, crackleG, crackleF, windG, noiseBuf, brownBuf;
 let revIn, churchG = null, churchTimer = null, churchStep = 0, churchNext = 0;
+let laughG = null;
 let muted = false;
 
 function makeNoise(brown){
@@ -63,6 +66,11 @@ function ensure(){
   /* the chorale bus: silent until the god approaches, faded in and out */
   churchG = ctxA.createGain(); churchG.gain.value = 0;
   churchG.connect(master); churchG.connect(revIn);
+  /* the laugh bus: the falling growl that answers the wreck, echoed into
+     the same cathedral and cuttable as one */
+  laughG = ctxA.createGain(); laughG.gain.value = 0;
+  const laughWet = ctxA.createGain(); laughWet.gain.value = 0.45;
+  laughG.connect(master); laughG.connect(laughWet); laughWet.connect(revIn);
   return true;
 }
 function blip(freq, dur, type, vol){
@@ -125,6 +133,57 @@ function chirpAt(t0, f0, vol){
   g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15);
   o.start(t0); o.stop(t0 + 0.18);
+}
+
+/* one "ha" of the laugh: a growling voice syllable — a detuned saw pair
+   shaped by two formant bands, with the same fall an octave down kept low
+   underneath as the growl. `hold` sustains the groan before it falls and puts
+   a throaty quiver under it. */
+function laughHa(t0, f, dur, vol, hold){
+  const g = ctxA.createGain();
+  g.connect(laughG);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+  if (hold) g.gain.setValueAtTime(vol, t0 + hold);
+  g.gain.exponentialRampToValueAtTime(0.0006, t0 + dur);
+  /* the vowel: two formant bands the voice is shaped by */
+  const band = (hz, q, amp) => {
+    const bp = ctxA.createBiquadFilter();
+    bp.type = "bandpass"; bp.frequency.value = hz; bp.Q.value = q;
+    const bg = ctxA.createGain(); bg.gain.value = amp;
+    bp.connect(bg); bg.connect(g);
+    return bp;
+  };
+  const f1 = band(650, 2.5, 1), f2 = band(1100, 4, 0.5);
+  const fall = (o, from, to) => {
+    o.frequency.setValueAtTime(from, t0);
+    o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  };
+  const voice = (freq, amp) => {
+    const o = ctxA.createOscillator();
+    o.type = "sawtooth";
+    const og = ctxA.createGain(); og.gain.value = amp;
+    o.connect(og); og.connect(f1); og.connect(f2);
+    fall(o, freq, freq * 0.86);
+  };
+  voice(f, 0.8);                     // the voice, falling
+  voice(f * 1.008, 0.5);             // detuned: the growl beats
+  /* the growl underneath: the same fall an octave down, kept under 260 Hz */
+  const lp = ctxA.createBiquadFilter();
+  lp.type = "lowpass"; lp.frequency.value = 260;
+  const sub = ctxA.createOscillator();
+  sub.type = "sawtooth";
+  const sg = ctxA.createGain(); sg.gain.value = 0.38;
+  sub.connect(lp); lp.connect(sg); sg.connect(g);
+  fall(sub, f * 0.5, f * 0.43);
+  if (hold){
+    const lfo = ctxA.createOscillator();
+    lfo.type = "sine"; lfo.frequency.value = 6.2;
+    const lg = ctxA.createGain(); lg.gain.value = vol * 0.3;
+    lfo.connect(lg); lg.connect(g.gain);
+    lfo.start(t0); lfo.stop(t0 + dur + 0.05);
+  }
 }
 
 /* ---- church music: a pipe-organ chorale through the cathedral reverb ----
@@ -242,6 +301,31 @@ export const SFX = {
   thunder(){ burst(0.6, 0.7, 120); blip(55, 0.6, "sawtooth", 0.45); },
   bless(){ blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16); },
   over(){ blip(220, 0.4, "sawtooth", 0.3); blip(160, 0.6, "sawtooth", 0.3); },
+  /* the laugh that answers the wreck: five falling "ha"s and one long groan,
+     each step lower than the last, in the room the blast echoed in */
+  laugh(){
+    if (!ctxA) return;
+    const t0 = ctxA.currentTime;
+    laughG.gain.cancelScheduledValues(t0);
+    laughG.gain.setValueAtTime(1, t0);
+    let t = t0 + 0.05;
+    let f = 190;
+    for (let i = 0; i < 5; i++){
+      const dur = 0.12 + Math.random() * 0.05;
+      laughHa(t, f * (0.96 + Math.random() * 0.08), dur, 0.6);
+      t += dur + 0.045 + Math.random() * 0.035;
+      f *= 0.9;
+    }
+    laughHa(t, f * 0.92, 1.1, 0.55, 0.5);   // the long falling groan
+  },
+  /* the laugh leaves with the card: a short fade, no click */
+  stopLaugh(){
+    if (!ctxA || !laughG) return;
+    const t = ctxA.currentTime;
+    laughG.gain.cancelScheduledValues(t);
+    laughG.gain.setValueAtTime(laughG.gain.value, t);
+    laughG.gain.linearRampToValueAtTime(0, t + 0.08);
+  },
   /* the god's chorale: the organ fades in as he approaches and is walked
      back out once he is gone — startChurch/stopChurch are idempotent */
   startChurch(){
