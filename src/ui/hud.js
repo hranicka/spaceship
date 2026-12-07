@@ -23,6 +23,24 @@ export function showOverlay(which){
 }
 export function toggleHelp(){ el.help.classList.toggle("hidden"); }
 
+/* the bottom of the top HUD band inside a horizontal span: the camera keeps
+   the ship below it, so the ship never hides behind a panel. Hidden elements
+   (media queries) contribute nothing. Both columns are scanned — the right
+   stack (hearts / shield / utils) can reach into the ship's column on a
+   narrow phone */
+export function hudTopBottom(x0, x1){
+  let b = 0;
+  const nodes = [...["mission", "phase", "tele", "timeBox"].map(id => $(id)),
+                 ...document.querySelectorAll("#hudRight > *")];
+  for (const node of nodes){
+    if (!node) continue;
+    const r = node.getBoundingClientRect();
+    if (!r.width || r.right < x0 || r.left > x1) continue;
+    b = Math.max(b, r.bottom);
+  }
+  return b;
+}
+
 /* DOM writes only when the shown value actually changed: while coasting or
    holding on the pad most telemetry is static, so the HUD costs nothing per
    frame instead of re-laying-out ten text nodes sixty times a second */

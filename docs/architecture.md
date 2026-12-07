@@ -38,7 +38,8 @@ src/
   audio/sfx.js        synthesized engine + event sounds + cathedral reverb
                       + the god's organ chorale
   ui/
-    hud.js            run state -> DOM HUD bridge, overlays
+    hud.js            run state -> DOM HUD bridge, overlays, and the top-band
+                      measure the camera frames against (hudTopBottom)
     actions.js        one action bus (start/pause/mute/help/restart)
     controls.js       on-screen touch pad state
 sim.test.mjs          headless simulation suite (npm test)
@@ -58,7 +59,10 @@ the launch-site solids (flag pole + tower legs + table side skims bounce)
 and the dropped crew-arm debris, plus
 the camera offset (`this.camOff`, fed to `cameras.main.setScroll`; docked it
 holds the shared pad framing `padCamY`, so title and flight start from one
-identical frame). Per
+identical frame). It also measures the **view scale and the framing margins**
+(the ship's size, the bottom of the top HUD band, the touch pad) once and on
+every resize, so the camera, the ship drawing and the pad framing all follow
+the viewport. Per
 frame: input merge (keyboard + touch) → `stepLaunch` (physics, streaming,
 god, collisions, altitude) → `stepCamera` (dead-zone follow) → `render`
 (all vector layers) → `updateHud` (DOM bridge). The world step runs
@@ -74,7 +78,9 @@ both hand off to `Flight` via the shared action bus.
 ## 4. Engine-agnostic sim layer
 
 `src/sim/physics.js` and `src/sim/world.js` import **no Phaser and no DOM** —
-just `config.js`. That is what makes the flight model, the exponential
+just `config.js`. Entity and ship sizes scale with the view (`viewScale`
+through the same config), so the headless suite covers desktop and phone
+geometry alike. That is what makes the flight model, the exponential
 thin-shell atmosphere, the engine spool, the G telemetry, speed caps, retro
 behaviour and world streaming testable headless:
 `npm test` runs `sim.test.mjs` (density shape — monotone, exact ends, real-
@@ -154,7 +160,10 @@ the true float ramp plus a bit-reversed 16-step ordered-dither threshold, so
 the 8-bit steps become a one-to-three-row texture on every engine instead of
 horizontal bands (no reliance on an engine that dithers canvas gradients).
 The per-frame canvas cost is the blit plus the live layers, not a
-full-screen repaint.
+full-screen repaint. The DOM also publishes the bottom of the top HUD band
+inside the ship's column (`hudTopBottom`); `FlightScene` caches it on resize
+and feeds it, with the view scale and the touch pad, to the camera margins —
+the ship never flies behind a panel.
 
 ## 7. Conventions
 

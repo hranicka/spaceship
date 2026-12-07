@@ -214,22 +214,25 @@ export function drawShield(g, t){
 }
 
 /* ---------------- entities ---------------- */
+/* the bird draws at its collision radius' scale, so a small screen's smaller
+   bird still reads as a bird and not as a speck */
 export function drawBird(g, e){
+  const k = e.sz || 1;
   const dir = Math.sign(e.vx) || 1;
   const w = Math.sin(e.flap) * 0.9;
-  fill(g, 0x8d6e63); g.fillEllipse(e.x, e.y, 28, 18);
-  ink(g, 4); g.strokeEllipse(e.x, e.y, 28, 18);
+  fill(g, 0x8d6e63); g.fillEllipse(e.x, e.y, 28 * k, 18 * k);
+  ink(g, 4 * k); g.strokeEllipse(e.x, e.y, 28 * k, 18 * k);
   const wing = [
-    ...q(e.x - 2 * dir, e.y - 2, e.x - 14 * dir, e.y - 14 - w * 10, e.x - 22 * dir, e.y - 6 - w * 12, 6),
-    ...q(e.x - 22 * dir, e.y - 6 - w * 12, e.x - 12 * dir, e.y + 2, e.x - 2 * dir, e.y + 2, 6),
+    ...q(e.x - 2 * dir * k, e.y - 2 * k, e.x - 14 * dir * k, e.y - 14 * k - w * 10 * k, e.x - 22 * dir * k, e.y - 6 * k - w * 12 * k, 6),
+    ...q(e.x - 22 * dir * k, e.y - 6 * k - w * 12 * k, e.x - 12 * dir * k, e.y + 2 * k, e.x - 2 * dir * k, e.y + 2 * k, 6),
   ];
   fill(g, 0xa1887f); g.fillPoints(wing, true);
-  ink(g, 4); g.strokePoints(wing, true);
-  const beak = [{ x: e.x + 13 * dir, y: e.y - 2 }, { x: e.x + 22 * dir, y: e.y + 1 },
-                { x: e.x + 13 * dir, y: e.y + 4 }];
+  ink(g, 4 * k); g.strokePoints(wing, true);
+  const beak = [{ x: e.x + 13 * dir * k, y: e.y - 2 * k }, { x: e.x + 22 * dir * k, y: e.y + 1 * k },
+                { x: e.x + 13 * dir * k, y: e.y + 4 * k }];
   fill(g, 0xff9800); g.fillPoints(beak, true);
-  ink(g, 3); g.strokePoints(beak, true);
-  fill(g, INK); g.fillCircle(e.x + 7 * dir, e.y - 3, 2);
+  ink(g, 3 * k); g.strokePoints(beak, true);
+  fill(g, INK); g.fillCircle(e.x + 7 * dir * k, e.y - 3 * k, 2 * k);
 }
 export function drawCloud(g, e){
   for (const p of e.puffs){
@@ -239,12 +242,14 @@ export function drawCloud(g, e){
 }
 export function drawMonster(g, e, rx, ry, t){
   const c = hslToHex(e.hue, 70, 58);
-  /* tentacles */
-  g.lineStyle(6, c, 1);
+  /* tentacles: the fixed spread scales with the body, so the whole alien
+     shrinks together on a small view */
+  const k = e.r / 24;
+  g.lineStyle(6 * k, c, 1);
   for (let i = -1; i <= 1; i++){
-    const pts = q(e.x + i * 10, e.y + e.r * 0.6,
-                  e.x + i * 10 + Math.sin(e.ph + i) * 10, e.y + e.r * 1.2,
-                  e.x + i * 12 + Math.sin(e.ph * 1.3 + i) * 14, e.y + e.r * 1.7, 6);
+    const pts = q(e.x + i * 10 * k, e.y + e.r * 0.6,
+                  e.x + i * 10 * k + Math.sin(e.ph + i) * 10 * k, e.y + e.r * 1.2,
+                  e.x + i * 12 * k + Math.sin(e.ph * 1.3 + i) * 14 * k, e.y + e.r * 1.7, 6);
     g.strokePoints(pts, false);
   }
   /* body */
@@ -274,84 +279,92 @@ export function drawMonster(g, e, rx, ry, t){
   g.lineStyle(3, INK, 1); g.strokePoints(grin, false);
 }
 export function drawBolt(g, e, t, H){
+  /* the column and the crack scale with the bolt's own width, so on a small
+     screen the god's aim stays proportionate to the smaller ship */
+  const k = (e.w || 30) / 30;
   if (e.warn > 0){
     /* warning column spans the whole view, from the bolt's spawn point down */
     g.fillStyle(YELLOW, 0.25 + 0.2 * Math.sin(t * 20));
-    g.fillRect(e.x - 14, e.y, 28, H + 80);
+    g.fillRect(e.x - 14 * k, e.y, 28 * k, H + 80);
     return;
   }
   const pts = [];
   let y = e.y, x = e.x;
   pts.push({ x, y });
-  while (y < e.y + 260){
-    y += 26; x += Math.sin(y * 0.35 + e.seed) * 16;
+  while (y < e.y + 260 * k){
+    y += 26 * k; x += Math.sin(y * 0.35 + e.seed) * 16 * k;
     pts.push({ x, y });
   }
-  g.lineStyle(7, YELLOW, 1); g.strokePoints(pts, false);
-  g.lineStyle(3, WHITE, 1); g.strokePoints(pts, false);
+  g.lineStyle(7 * k, YELLOW, 1); g.strokePoints(pts, false);
+  g.lineStyle(3 * k, WHITE, 1); g.strokePoints(pts, false);
 }
 
 /* ---------------- the god ---------------- */
-export function drawGod(g, god, t){
+/* drawn in local space around his own centre and scaled by the view, so on a
+   small screen his throne, face and bolt stay proportionate to the ship */
+export function drawGod(g, god, t, s = 1){
   const a = god.alpha;
   const F = (c, al = 1) => g.fillStyle(c, al * a);
   const S = (c, w, al = 1) => g.lineStyle(w, c, al * a);
   const gy = god.y + Math.sin(t * 2) * 3;
+  g.translateCanvas(god.x, gy);
+  g.scaleCanvas(s, s);
   /* halo */
-  F(0xffe14d, 0.35); g.fillCircle(god.x, gy - 52, 38 + Math.sin(t * 3) * 3);
+  F(0xffe14d, 0.35); g.fillCircle(0, -52, 38 + Math.sin(t * 3) * 3);
   /* cloud throne */
-  F(WHITE); g.fillCircle(god.x - 34, gy + 30, 26); S(INK, 5); g.strokeCircle(god.x - 34, gy + 30, 26);
-  F(WHITE); g.fillCircle(god.x, gy + 38, 30); S(INK, 5); g.strokeCircle(god.x, gy + 38, 30);
-  F(WHITE); g.fillCircle(god.x + 34, gy + 30, 26); S(INK, 5); g.strokeCircle(god.x + 34, gy + 30, 26);
+  F(WHITE); g.fillCircle(-34, 30, 26); S(INK, 5); g.strokeCircle(-34, 30, 26);
+  F(WHITE); g.fillCircle(0, 38, 30); S(INK, 5); g.strokeCircle(0, 38, 30);
+  F(WHITE); g.fillCircle(34, 30, 26); S(INK, 5); g.strokeCircle(34, 30, 26);
   /* robed torso */
   const robe = [
-    ...q(god.x - 24, gy + 30, god.x - 26, gy - 6, god.x - 14, gy - 14, 6),
-    ...q(god.x - 14, gy - 14, god.x, gy - 20, god.x + 14, gy - 14, 6),
-    ...q(god.x + 14, gy - 14, god.x + 26, gy - 6, god.x + 24, gy + 30, 6),
+    ...q(-24, 30, -26, -6, -14, -14, 6),
+    ...q(-14, -14, 0, -20, 14, -14, 6),
+    ...q(14, -14, 26, -6, 24, 30, 6),
   ];
   F(0xe8e4d8); g.fillPoints(robe, true);
   S(INK, 5); g.strokePoints(robe, true);
   /* arms: ink under-stroke then robe colour */
   const arm = (x1, y1, x2, y2) => {
-    const pts = q(god.x + x1, gy + y1, god.x + (x1 + x2) / 2 - 6, gy + (y1 + y2) / 2 + 8,
-                  god.x + x2, gy + y2, 6);
+    const pts = q(x1, y1, (x1 + x2) / 2 - 6, (y1 + y2) / 2 + 8, x2, y2, 6);
     S(INK, 13); g.strokePoints(pts, false);
     S(0xe8e4d8, 8); g.strokePoints(pts, false);
   };
   arm(-14, -8, -26, 10);
   arm(14, -8, 28, -20);
-  F(0xfcd7b0); g.fillCircle(god.x - 26, gy + 12, 6); S(INK, 3); g.strokeCircle(god.x - 26, gy + 12, 6);
-  F(0xfcd7b0); g.fillCircle(god.x + 29, gy - 22, 6); S(INK, 3); g.strokeCircle(god.x + 29, gy - 22, 6);
+  F(0xfcd7b0); g.fillCircle(-26, 12, 6); S(INK, 3); g.strokeCircle(-26, 12, 6);
+  F(0xfcd7b0); g.fillCircle(29, -22, 6); S(INK, 3); g.strokeCircle(29, -22, 6);
   /* head + face */
-  F(0xfcd7b0); g.fillCircle(god.x, gy - 40, 17); S(INK, 5); g.strokeCircle(god.x, gy - 40, 17);
-  F(WHITE); g.fillCircle(god.x - 15, gy - 42, 7); S(INK, 3); g.strokeCircle(god.x - 15, gy - 42, 7);
-  F(WHITE); g.fillCircle(god.x + 15, gy - 42, 7); S(INK, 3); g.strokeCircle(god.x + 15, gy - 42, 7);
+  F(0xfcd7b0); g.fillCircle(0, -40, 17); S(INK, 5); g.strokeCircle(0, -40, 17);
+  F(WHITE); g.fillCircle(-15, -42, 7); S(INK, 3); g.strokeCircle(-15, -42, 7);
+  F(WHITE); g.fillCircle(15, -42, 7); S(INK, 3); g.strokeCircle(15, -42, 7);
   S(WHITE, 4);
-  g.lineBetween(god.x - 10, gy - 49, god.x - 3, gy - 47);
-  g.lineBetween(god.x + 10, gy - 49, god.x + 3, gy - 47);
-  F(WHITE); g.fillCircle(god.x - 6, gy - 41, 3.4); S(INK, 2); g.strokeCircle(god.x - 6, gy - 41, 3.4);
-  F(WHITE); g.fillCircle(god.x + 6, gy - 41, 3.4); S(INK, 2); g.strokeCircle(god.x + 6, gy - 41, 3.4);
-  F(INK); g.fillCircle(god.x - 6, gy - 41, 1.6); g.fillCircle(god.x + 6, gy - 41, 1.6);
+  g.lineBetween(-10, -49, -3, -47);
+  g.lineBetween(10, -49, 3, -47);
+  F(WHITE); g.fillCircle(-6, -41, 3.4); S(INK, 2); g.strokeCircle(-6, -41, 3.4);
+  F(WHITE); g.fillCircle(6, -41, 3.4); S(INK, 2); g.strokeCircle(6, -41, 3.4);
+  F(INK); g.fillCircle(-6, -41, 1.6); g.fillCircle(6, -41, 1.6);
   const nose = [];
   for (let i = 0; i <= 8; i++){
     const an = 0.2 + (Math.PI - 0.4) * i / 8;
-    nose.push({ x: god.x + Math.cos(an) * 3.4, y: gy - 36 + Math.sin(an) * 3.4 });
+    nose.push({ x: Math.cos(an) * 3.4, y: -36 + Math.sin(an) * 3.4 });
   }
   S(0xd99b6c, 3); g.strokePoints(nose, false);
   /* mustache */
-  const mus = [...q(god.x - 9, gy - 31, god.x, gy - 26, god.x + 9, gy - 31, 6),
-               ...q(god.x + 9, gy - 31, god.x, gy - 34, god.x - 9, gy - 31, 6)];
+  const mus = [...q(-9, -31, 0, -26, 9, -31, 6),
+               ...q(9, -31, 0, -34, -9, -31, 6)];
   F(WHITE); g.fillPoints(mus, true); S(INK, 3); g.strokePoints(mus, true);
   /* beard */
-  const beard = [...q(god.x - 14, gy - 32, god.x - 16, gy + 4, god.x, gy + 10, 6),
-                 ...q(god.x, gy + 10, god.x + 16, gy + 4, god.x + 14, gy - 32, 6),
-                 ...q(god.x + 14, gy - 32, god.x, gy - 24, god.x - 14, gy - 32, 6)];
+  const beard = [...q(-14, -32, -16, 4, 0, 10, 6),
+                 ...q(0, 10, 16, 4, 14, -32, 6),
+                 ...q(14, -32, 0, -24, -14, -32, 6)];
   F(WHITE); g.fillPoints(beard, true); S(INK, 4); g.strokePoints(beard, true);
   /* lightning bolt in the raised hand */
-  const boltPts = [{ x: god.x + 30, y: gy - 34 }, { x: god.x + 24, y: gy - 20 },
-                   { x: god.x + 31, y: gy - 20 }, { x: god.x + 22, y: gy - 6 }];
+  const boltPts = [{ x: 30, y: -34 }, { x: 24, y: -20 },
+                   { x: 31, y: -20 }, { x: 22, y: -6 }];
   S(YELLOW, 6); g.strokePoints(boltPts, false);
   S(WHITE, 2.5); g.strokePoints(boltPts, false);
+  g.scaleCanvas(1 / s, 1 / s);
+  g.translateCanvas(-god.x, -gy);
 }
 
 /* small hsl→rgb hex helper for monster hues */

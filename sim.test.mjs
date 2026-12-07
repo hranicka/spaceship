@@ -1,8 +1,9 @@
 /* headless simulation test for the engine-agnostic sim layer */
 import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt, SPOOL_START,
-         pressureAt, PRESSURE_T0, PRESSURE_TAU, MON_CAP } from "./src/config.js";
+         pressureAt, PRESSURE_T0, PRESSURE_TAU, MON_CAP, viewScale, VIEW_MIN,
+         padGroundY } from "./src/config.js";
 import { makeRocket, stepRocket } from "./src/sim/physics.js";
-import { World } from "./src/sim/world.js";
+import { World, shipHits } from "./src/sim/world.js";
 
 const W = 1280, H = 800;
 const dt = 1 / 60;
@@ -509,6 +510,34 @@ ws.update(dt, { W, H, R: Rs, alt: 3, climbPx: 0, groundY: 1e9,
                 onHurt: () => hits++, onPoof(){}, onDie(){} });
 ok(hits === 4, "nose tip, cone and both fins register as ship touches (" +
    hits + "/4)");
+
+/* view scale: views whose short side reaches 780 px fly at full size;
+   smaller ones shrink the ship and the sky entities so a phone screen
+   stays readable */
+ok(viewScale(1280, 800) === 1 && viewScale(1280, 720) < 1 &&
+   viewScale(390, 844) >= VIEW_MIN && viewScale(390, 844) < 0.7,
+   "viewScale keeps desktop views full-size and shrinks phone views (" +
+   viewScale(390, 844).toFixed(2) + ")");
+/* the collision silhouette scales with the view: the shrunken fin tip is a
+   touch on a small ship and air at full size */
+const Rh = makeRocket(W, H);
+const finTip = { x: Rh.x + 34 * VIEW_MIN, y: Rh.y + 42 * VIEW_MIN, r: 0 };
+ok(shipHits(finTip, Rh, VIEW_MIN) && !shipHits(finTip, Rh, 1),
+   "shipHits scales the silhouette with the view");
+/* entity sizes follow the view: seeded clouds and spawned aliens stay inside
+   the shrunken ranges on a phone view */
+const wsc = new World();
+wsc.seedClouds(6, 0, 390, 0, 844, padGroundY(844, VIEW_MIN) - SKY_CLEAR, VIEW_MIN);
+ok(wsc.ents.length === 6 &&
+   wsc.ents.every(e => e.kind === "cloud" &&
+     e.r <= 60 * VIEW_MIN + 1e-9 && e.r >= 38 * VIEW_MIN - 1e-9 &&
+     e.puffs.every(p => p.r <= 34 * VIEW_MIN + 1e-9)),
+   "seedClouds scales the puff cluster with the view");
+const wsm = new World();
+for (let i = 0; i < 40; i++) wsm.spawnMonster(0, 390, 0, 844, 0, 0, 0, 0, VIEW_MIN);
+ok(wsm.ents.length === 40 &&
+   wsm.ents.every(e => e.r === (e.big ? 40 : 24) * VIEW_MIN),
+   "alien radii scale with the view");
 
 /* boost lifts the ceiling: a boosted climb out-runs the plain cap */
 const Rb = makeRocket(W, H), Rn = makeRocket(W, H);

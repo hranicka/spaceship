@@ -65,6 +65,9 @@ fins) rotated with its hull, so **any part of the ship touching anything is a
 collision** — clipping the tip or a fin hurts like a mid-body hit. Entities
 are circles on squared distances against those: bird (damage), alien
 (damage), lightning bolt (damage column), cloud (soft obstacle, no damage).
+The ship and every entity draw — and collide — at a **view scale**
+(`viewScale`): on a phone the whole sky shrinks together, so clouds never
+swallow the screen and a touch hurts like it looks.
 **A bird or alien the ship touches dies on impact** — its cry (a squawk, an
 alien squeal) and a burst in its place (a spray of feathers for birds, a
 splatter of green blood for aliens) — and the hurt still lands. 3 hearts; hit →
@@ -143,16 +146,18 @@ and grey leak gas streams from the cracked pod the whole time.
 ## 4. The god (event at 100 km, once per run)
 
 Human-like old man: face with eyes, nose, mustache and beard, halo, cloud
-throne, lightning bolt in a raised hand. He **descends to 16 % of the view**
+throne, lightning bolt in a raised hand — drawn at the view scale, so his
+throne stays proportionate to the ship on a phone. He **descends to 16 % of
+the view — or below the top HUD band when the view is too short for that —**
 straight above the ship and **follows it** — the throne eases horizontally
 onto the rocket, so wherever the ship roams the god keeps its place above it
 while the flight continues around him:
 
-- **Divine ceiling** a throne-width (`god.y + 300`) below him: above it the
-  climb bleeds off (exponential damping) and the ship eases back — a **soft
-  press, never a slam** — so the ship always keeps a clear distance under
-  the throne instead of hovering at the god; the flight stays under your
-  control either way.
+- **Divine ceiling** a throne-width (`god.y + 300 · viewScale`) below him:
+  above it the climb bleeds off (exponential damping) and the ship eases
+  back — a **soft press, never a slam** — so the ship always keeps a clear
+  distance under the throne instead of hovering at the god; the flight stays
+  under your control either way.
 - Speech bubble under the cloud throne (ink border + upward tail), lines
   cycling every 1.5 s ("MORTAL CHILD…", "THIS SKY IS MINE.", "BEHOLD:",
   "DODGE MY BOLTS!").
@@ -229,10 +234,16 @@ after liftoff.
 
 The HUD rescales at ≤900 px with one compact token set (smaller gutter,
 gap, border and fonts), the keyboard hint bar is replaced by the touch pad,
-and at ≤420 px the mission chip yields space to the score box. Short landscape
+and at ≤420 px the mission chip yields space to the score box. At ≤480 px
+the phase chip stays narrow of the score box (its long status lines wrap)
+and the telemetry panel starts below the score box, so no two panels ever
+overlap. Short landscape
 screens drop the telemetry panel. `touch-action:
 none`, `100dvh` and safe-area insets keep the stage inside mobile browser
-chrome without pinch/scroll gestures fighting the controls.
+chrome without pinch/scroll gestures fighting the controls. The camera
+frames the ship below the whole top band — the DOM publishes the bottom of
+the panels that reach into the ship's column (`hudTopBottom`) — so the
+flight never hides behind a panel on any screen.
 
 ## 7. Visual style
 

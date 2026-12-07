@@ -1,17 +1,19 @@
-import { rnd, clamp, MON_HUES, MON_CAP, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_CLEAR } from "../config.js";
+import { rnd, clamp, MON_HUES, MON_CAP, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_CLEAR, viewScale } from "../config.js";
 
 /* squared distance — compare against squared radii */
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 
 /* the ship's silhouette as a few circles in local space — nose cone, mid
    body, tail and both fins: any of them touching an entity counts as a hit,
-   so clipping the tip or a fin is a collision like any other */
+   so clipping the tip or a fin is a collision like any other. `s` scales the
+   silhouette with the view, so a small screen's smaller ship still collides
+   with what its eyes see */
 const SHIP_PARTS = [[0, -48, 14], [0, -4, 22], [0, 34, 22], [-34, 42, 9], [34, 42, 9]];
-export function shipHits(e, R){
+export function shipHits(e, R, s = 1){
   const ca = Math.cos(R.ang), sa = Math.sin(R.ang);
   for (const [px, py, pr] of SHIP_PARTS){
-    const x = R.x + px * ca - py * sa, y = R.y + px * sa + py * ca;
-    const rr = pr + e.r;
+    const x = R.x + (px * ca - py * sa) * s, y = R.y + (px * sa + py * ca) * s;
+    const rr = pr * s + e.r;
     if ((e.x - x) ** 2 + (e.y - y) ** 2 < rr * rr) return true;
   }
   return false;
@@ -41,7 +43,7 @@ export class World {
      floor of their sky, so no bird ever appears over the ground and a view
      with no sky left simply gets no spawns. Hovering birds enter inside the
      view; a climb lets them stream in from above it, floor still applied */
-  spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover, skyBot){
+  spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover, skyBot, s = 1){
     const dir = fromLeft ? 1 : -1;
     const lo = hover ? vy0 + 20 : vy0 - 240, hi = Math.min(vy1 - 20, skyBot);
     if (hi <= lo) return;              // the ground fills the view — no sky to enter
@@ -49,33 +51,34 @@ export class World {
     this.ents.push({ kind: "bird",
       x: (fromLeft ? vx0 - 40 : vx1 + 40) - dir * i * rnd(34, 50),
       y,
-      vx: dir * rnd(120, 220), vy: 0, r: 15,
+      vx: dir * rnd(120, 220), vy: 0, r: 15 * s, sz: s,
       bvx: 0, bvy: 0, flap: Math.random() * 6, ph: 0, par: 0.55 });
   }
   /* clouds cross the same sky band from one side, so a still sky is never
      empty and the ground strip never carries one; a climb streams them in
      from above the view, hovering drifts them across what is visible */
-  spawnCloud(vx0, vx1, vy0, vy1, hover, skyBot){
+  spawnCloud(vx0, vx1, vy0, vy1, hover, skyBot, s = 1){
     const lo = hover ? vy0 + 60 : vy0 - 240, hi = Math.min(vy1 - 60, skyBot);
     if (hi <= lo) return;              // no sky in the view — nothing enters
     const fromLeft = Math.random() < 0.5;
-    this.cloudAt(fromLeft ? vx0 - 20 : vx1 + 20, rnd(lo, hi), fromLeft);
+    this.cloudAt(fromLeft ? vx0 - 20 : vx1 + 20, rnd(lo, hi), fromLeft, s);
   }
   /* one cloud body: a puff cluster drifting across the sky band */
-  cloudAt(x, y, fromLeft){
+  cloudAt(x, y, fromLeft, s = 1){
     const puffs = [];
     const n = 3 + (Math.random() * 3 | 0);
-    for (let i = 0; i < n; i++) puffs.push({ dx: rnd(-40, 40), dy: rnd(-16, 16), r: rnd(20, 34) });
+    for (let i = 0; i < n; i++)
+      puffs.push({ dx: rnd(-40, 40) * s, dy: rnd(-16, 16) * s, r: rnd(20, 34) * s });
     this.ents.push({ kind: "cloud", x, y,
       vx: fromLeft ? rnd(30, 55) : -rnd(30, 55),
-      vy: 0, r: rnd(38, 60), puffs, ph: 0, par: 0.4 });
+      vy: 0, r: rnd(38, 60) * s, puffs, ph: 0, par: 0.4 });
   }
   /* the opening sky: clouds already on screen when the run starts, so the
      count begins under a lived-in sky instead of an empty one */
-  seedClouds(n, vx0, vx1, vy0, vy1, skyBot){
+  seedClouds(n, vx0, vx1, vy0, vy1, skyBot, s = 1){
     const lo = vy0 + 60, hi = Math.min(vy1 - 60, skyBot);
     for (let i = 0; i < n && hi > lo; i++)
-      this.cloudAt(rnd(vx0 + 80, vx1 - 80), rnd(lo, hi), Math.random() < 0.5);
+      this.cloudAt(rnd(vx0 + 80, vx1 - 80), rnd(lo, hi), Math.random() < 0.5, s);
   }
   /* aliens drift in from above like debris in a field — slow sinkers —
      but they hunt at every speed: the pursuit scales with the ship's
@@ -86,7 +89,7 @@ export class World {
      flanking and the big share. `sink` is the base sink and
      `dvx` the drift direction: the wake movement a floating ship gets
      (see update) builds on both */
-  spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, shipVx = 0, pressure = 0){
+  spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, shipVx = 0, pressure = 0, s = 1){
     const big = Math.random() < 0.18 + 0.1 * Math.min(1, pressure);
     const type = ["drift", "hunter", "zig"][Math.random() * 3 | 0];
     const fromSide = Math.random() < 0.3 + 0.4 * still + 0.3 * Math.min(1, pressure);
@@ -98,11 +101,11 @@ export class World {
       y: fromSide ? rnd(vy0 + 60, vy1 - 60) : vy0 - 60,
       vx: 0, vy: sink, sink,
       dvx: (Math.random() < 0.5 ? -1 : 1) * rnd(40, 75),
-      r: big ? 40 : 24, ph: Math.random() * 6.28, seed: Math.random() * 6.28,
+      r: (big ? 40 : 24) * s, ph: Math.random() * 6.28, seed: Math.random() * 6.28,
       hue: MON_HUES[Math.random() * 4 | 0], par: 0.8, sndT: rnd(0.05, 0.5) });
   }
-  spawnBolt(x, vy0){
-    this.ents.push({ kind: "bolt", x, y: vy0 - 40, vy: 800, r: 12,
+  spawnBolt(x, vy0, s = 1){
+    this.ents.push({ kind: "bolt", x, y: vy0 - 40, vy: 800, r: 12 * s, w: 30 * s,
       warn: 0.7, seed: Math.random() * 10, ph: 0, par: 1 });
   }
 
@@ -120,17 +123,19 @@ export class World {
   update(dt, env){
     const { W, H, R, alt, climbPx, vx0, vx1, vy0, vy1, groundY } = env;
     const cd = env.cd || 0, pressure = env.pressure || 0;
+    /* entity sizes follow the view, so a phone sky stays readable */
+    const s = viewScale(W, H);
     this.t += dt;
     this.cloudSlow = Math.max(0, this.cloudSlow - this.cloudSlow * 1.5 * dt);
 
     /* stars: vertical stream + horizontal parallax against strafe speed */
-    for (const s of this.stars){
-      s.y += climbPx * s.z * 0.12 / H * dt;
-      s.x -= R.vx * 0.02 * s.z * dt / 60;
-      if (s.y > 1){ s.y -= 1; s.x = Math.random(); }
-      if (s.y < 0){ s.y += 1; s.x = Math.random(); }
-      if (s.x > 1) s.x -= 1;
-      if (s.x < 0) s.x += 1;
+    for (const pt of this.stars){
+      pt.y += climbPx * pt.z * 0.12 / H * dt;
+      pt.x -= R.vx * 0.02 * pt.z * dt / 60;
+      if (pt.y > 1){ pt.y -= 1; pt.x = Math.random(); }
+      if (pt.y < 0){ pt.y += 1; pt.x = Math.random(); }
+      if (pt.x > 1) pt.x -= 1;
+      if (pt.x < 0) pt.x += 1;
     }
 
     const speedKms = Math.hypot(R.vx, R.vy) / 60;
@@ -163,7 +168,7 @@ export class World {
         if (e.y > skyBot - 90){ e.bvy -= 420 * dt; e.flap += dt * 10; }
         if (e.y > skyBot + 30) e.gone = true;
         /* a bird the ship touches dies on impact */
-        if (!e.dead && shipHits(e, R)){
+        if (!e.dead && shipHits(e, R, s)){
           e.dead = true;
           env.onDie && env.onDie(e);
           env.onHurt("bird");
@@ -172,7 +177,7 @@ export class World {
         /* a cloud streamed down onto the sky floor dissolves instead of
            settling on the ground strip */
         if (e.y > skyBot + 40) e.gone = true;
-        if (dist2(e, R) < (e.r + 24) ** 2){
+        if (dist2(e, R) < (e.r + 24 * s) ** 2){
           /* soft obstacle: one shove impulse on first touch plus a climb
              penalty while inside — never a continuous pin */
           if (!e.poofed){
@@ -223,7 +228,7 @@ export class World {
           env.onMon(e);
         }
         /* a monster the ship touches dies on impact */
-        if (!e.dead && shipHits(e, R)){
+        if (!e.dead && shipHits(e, R, s)){
           e.dead = true;
           env.onDie && env.onDie(e);
           env.onHurt("mon");
@@ -232,7 +237,9 @@ export class World {
         if (e.warn > 0){ e.warn -= dt; }
         else {
           e.y += e.vy * dt;
-          if (R.y > e.y - 20 && R.y < e.y + 270 && Math.abs(R.x - e.x) < 30)
+          const k = (e.w || 30) / 30;   // the column and its reach share the view scale
+          if (R.y > e.y - 20 * k && R.y < e.y + 270 * k &&
+              Math.abs(R.x - e.x) < (e.w || 30))
             env.onHurt("bolt");
         }
       }
@@ -266,7 +273,7 @@ export class World {
         const fromLeft = Math.random() < 0.5;
         const flock = 2 + (Math.random() * 3 | 0);
         for (let i = 0; i < flock && nb + i < 12; i++)
-          this.spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover, skyBot);
+          this.spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover, skyBot, s);
       }
     }
     if (spawnOn && this.tCloud <= 0 && alt < CLOUD_ALT){
@@ -276,7 +283,7 @@ export class World {
       const low = alt < CLOUD_LOW_ALT;
       if (nc < (low ? 16 : 10)){
         this.tCloud = low ? rnd(0.3, 0.65) : rnd(0.7, 1.6);
-        this.spawnCloud(vx0, vx1, vy0, vy1, hover, skyBot);
+        this.spawnCloud(vx0, vx1, vy0, vy1, hover, skyBot, s);
       }
     }
     if (alt >= GOD_ALT && this.tMon <= 0){
@@ -288,7 +295,7 @@ export class World {
         / (1 + 0.3 * pressure);
       let nm = 0; for (const e of this.ents) if (e.kind === "mon") nm++;
       if (nm < MON_CAP)
-        this.spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, R.vx, pressure);
+        this.spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, R.vx, pressure, s);
     }
     if (alt >= 45)
       for (let i = this.ents.length - 1; i >= 0; i--)

@@ -167,6 +167,16 @@
   @media (max-width:420px){
     #mission{display:none;}
   }
+  /* phones: no two panels ever overlap — the phase chip stays narrow of the
+     score box (wrapping its long status lines) and the telemetry panel starts
+     below it */
+  @media (max-width:480px){
+    #phase{font-size:11px;padding:4px 10px;max-width:36vw;}
+    #tele{margin-top:36px;}
+    .card{padding:14px 20px;border-width:5px;}
+    .card h1{font-size:24px;} .card p{font-size:12px;}
+    #boardList{font-size:11px;}
+  }
   @media (max-height:430px){
     #tele{display:none;}          /* landscape phones: keep the play area clear */
   }

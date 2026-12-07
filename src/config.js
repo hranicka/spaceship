@@ -16,11 +16,26 @@ export const BOOST_CAP = 1.35;
    ship (platformer-style), so there are no walls anywhere */
 export const CAM = { x0: 0.3, x1: 0.7, y0: 0.3, y1: 0.66 };
 
+/* view scale: small viewports draw and collide the ship and the sky entities
+   smaller, so a phone screen stays readable — 1 on desktop-class views,
+   floored so nothing ever turns into a speck */
+export const VIEW_MIN = 0.62;
+export const viewScale = (W, H) => Math.max(VIEW_MIN, Math.min(1, Math.min(W, H) / 780));
+
+/* ship silhouette extents in local px (fin tips, nose tip, tail): the camera
+   framing margins and the pad gap key off them, so a scaled ship still sits
+   flush on the launch table and never touches a border */
+export const SHIP_EXT = { x: 44, top: 62, bottom: 51 };
+
 /* the pad framing shared by title and flight: the docked rocket (centre
    196 px above the viewport bottom) rests exactly on the dead zone's bottom
    edge, so both scenes frame the launch site identically and liftoff never
    pans the camera */
 export const padCamY = H => H - 196 - H * CAM.y1;
+
+/* the ground line under a docked rocket: the launch table meets the ship's
+   tail at any view scale (s = 1 is the classic 76 px centre-to-ground gap) */
+export const padGroundY = (H, s) => H - 170 + 50 * s;
 
 /* atmosphere density drives every physical constant (1 = ground, 0 = space):
    an exponential thin shell (scale height 20 km) times a Kármán fade that

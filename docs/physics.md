@@ -40,6 +40,13 @@ second, but a dive from 90 km takes ~90 s of gradually accelerating fall —
 a slow, real re-entry feel. Above ~60 km cutting the throttle barely sinks
 the ship at all: up there, coasting is free.
 
+**View scale** (`viewScale` in `config.js`: `min(W, H) / 780`, floored at
+0.62): small viewports draw **and collide** the ship and the sky entities
+smaller, so a phone's sky reads like a desktop's instead of swallowing the
+screen. The collision silhouette scales with the same factor, so a touch
+hurts like it looks, and the launch table meets the ship's tail at every
+scale (`padGroundY`).
+
 **Field pressure** is the deep-space progression: a scalar that grows with
 flown time, `pressure = max(0, (t − 40 s) / 70 s)` (`PRESSURE_T0`,
 `PRESSURE_TAU`), unbounded — the first 40 s (ascent and the god) stay calm,
@@ -53,9 +60,9 @@ population cap, so density stays bounded however hot the field runs.
 
 ## 2. Real vertical motion
 
-The **ground is derived, not stored**: `groundY = shipY + 76 + alt·60 px` —
-the gap below the ship *is* the altitude, so background, V/S and ALT always
-agree. The world scroll **is the ship's vertical speed**:
+The **ground is derived, not stored**: `groundY = shipY + 26 + 50·viewScale +
+alt·60 px` — the gap below the ship *is* the altitude, so background, V/S and
+ALT always agree. The world scroll **is the ship's vertical speed**:
 
 ```
 climb = −R.vy − cloudSlow        // px/s, + = world streams down
@@ -180,14 +187,22 @@ the player: a **dead zone** around the screen centre
 - **Inside the zone** the camera holds still — small movements never pan the
   view, the ship roams freely within it.
 - **Outside the zone** the camera glides after the ship toward the position
-  that re-frames it at the zone edge: an exponential ease
-  (`1 − e^(−k·dt)`, k = 5/s lateral, k = max(4.5, 3600/H)/s vertical — the
-  viewport scaling keeps the steady-state lag `|v|/k` of a sustained climb or
-  dive on screen at any size). Approaching a corner is just both axes easing
-  at once: **no wall, no snap**, and the flight itself is never touched —
-  the ship's world position and velocity integrate undisturbed.
-- A small **velocity lead** (≤ 30 px) shifts the lateral zone so the view
-  looks where the ship is heading.
+  that re-frames it at the zone edge: an exponential ease (`1 − e^(−k·dt)`).
+  The rate **grows with the ship's speed** on each axis (k ≥ |v| / room), so
+  the steady-state lag `|v|/k` of a sustained climb, dive or strafe never
+  eats the room between the zone edge and the framing margin: at any viewport
+  size a boosted climb or a hard strafe still leaves the ship fully on screen.
+  Approaching a corner is just both axes easing at once: **no wall, no snap**,
+  and the flight itself is never touched — the ship's world position and
+  velocity integrate undisturbed.
+- The **framing margins** reshape the zone: a ship-length inside every border
+  (`SHIP_EXT` in `config.js`), below the **top HUD band** (the bottom of the
+  panels that reach into the ship's column, measured from the DOM) and above
+  the **touch pad** — so the ship never hides behind a panel or a thumb. The
+  zone edges move to respect the margins with at least a 24 px sliver of lag
+  room, and the **velocity lead** (≤ 30 px) only spends room the margins
+  leave. On a phone that means the camera locks onto a climbing ship just
+  under the HUD instead of letting it crawl into the top border.
 - **Docked on the pad the camera holds the pad framing** (`padCamY`): the
   rocket rests exactly on the dead zone's bottom edge, so title and flight
   frame the launch site identically and **liftoff never pans** — the camera

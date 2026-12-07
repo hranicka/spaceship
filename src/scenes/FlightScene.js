@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { KM_PX, CAM, GOD_ALT, GOD_LINES, FONT, SKY_CLEAR, rnd, clamp, INK, WHITE,
-         padCamY, pressureAt, SPOOL_START, SPOOL_TAU } from "../config.js";
+         padCamY, padGroundY, viewScale, SHIP_EXT, pressureAt, SPOOL_START, SPOOL_TAU } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
@@ -10,7 +10,7 @@ import {
 import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
 import { meta } from "../state.js";
-import { showOverlay, setOverCard, updateHud, toggleHelp } from "../ui/hud.js";
+import { showOverlay, setOverCard, updateHud, toggleHelp, hudTopBottom } from "../ui/hud.js";
 import { onAction } from "../ui/actions.js";
 import { touch } from "../ui/controls.js";
 
@@ -21,6 +21,29 @@ export class FlightScene extends Phaser.Scene {
 
   create(){
     const W = this.scale.width, H = this.scale.height;
+    /* the framing margins follow the view and the HUD: measured once and on
+       every resize; the panels also appear and re-wrap independently of the
+       viewport (the touch pad with the menu, the phase chip with its status
+       text), so their boxes are observed and re-measured whenever they move */
+    this.measureHud = () => {
+      const w = this.scale.width, h = this.scale.height;
+      this.sz = viewScale(w, h);
+      this.hudTop = hudTopBottom(w * 0.3 - 90, w * 0.7 + 90);
+      const ctl = document.getElementById("ctl");
+      const cr = ctl && ctl.getBoundingClientRect();
+      this.ctlTop = cr && cr.height ? cr.top : h;
+    };
+    this.measureHud();
+    this.scale.on("resize", this.measureHud);
+    this.hudObs = new ResizeObserver(this.measureHud);
+    for (const id of ["mission", "phase", "tele", "timeBox", "hudRight", "ctl"]){
+      const node = document.getElementById(id);
+      if (node) this.hudObs.observe(node);
+    }
+    this.events.once("shutdown", () => {
+      this.scale.off("resize", this.measureHud);
+      this.hudObs.disconnect();
+    });
     this.run = {
       phase: "launch", t: 0, countdown: 5, time: 0, dist: 0, alt: 0, climb: 0,
       hearts: 3, shield: 0, invuln: 0,
@@ -28,7 +51,7 @@ export class FlightScene extends Phaser.Scene {
       god: null, godTimer: 0, godFired: 0, godStep: 0,
       godBless: false,
       paused: false,
-      groundY: H - 120, R: makeRocket(W, H),
+      groundY: padGroundY(H, this.sz), R: makeRocket(W, H),
     };
     this.world = new World();
     this.camOff = { x: 0, y: padCamY(H) };   // the shared pad framing
@@ -36,7 +59,7 @@ export class FlightScene extends Phaser.Scene {
        lived-in sky, and the birds join it from T-1 */
     this.cameras.main.setScroll(this.camOff.x, this.camOff.y);
     this.world.seedClouds(3, 0, W, this.camOff.y, this.camOff.y + H,
-                          H - 120 - SKY_CLEAR);
+                          padGroundY(H, this.sz) - SKY_CLEAR, this.sz);
     /* the crew access arm: held against the hull until the first liftoff
        drops it (then it tumbles onto the table and fades for good) */
     this.arm = { held: true, y: 0, vy: 0, ang: 0, rv: 0, a: 1, landed: false };
@@ -257,7 +280,7 @@ export class FlightScene extends Phaser.Scene {
     const run = this.run, R = run.R;
     /* derived ground line: the true distance below the ship — background,
        V/S and ALT always agree with it */
-    run.groundY = (run.onPad ? H - 196 : R.y) + 76 + run.alt * KM_PX;
+    run.groundY = (run.onPad ? H - 196 : R.y) + 26 + 50 * this.sz + run.alt * KM_PX;
     /* the last heart crushes one side for good: pick it once */
     if (run.hearts === 1 && !run.dmgSide) run.dmgSide = Math.random() < 0.5 ? -1 : 1;
 
@@ -266,7 +289,7 @@ export class FlightScene extends Phaser.Scene {
       run.countdown -= dt;
       if (Math.ceil(run.countdown) !== prev) SFX.beep(run.countdown <= 3);
       R.vx = 0; R.vy = 0; R.rv = 0;
-      R.y = run.groundY - 76;
+      R.y = run.groundY - 26 - 50 * this.sz;
       run.climb = 0;
       /* pre-spool: holding burn through the countdown spins the engines up
          to match the sound already playing — at T-0 thrust answers the roar;
@@ -298,7 +321,7 @@ export class FlightScene extends Phaser.Scene {
       R.vx = 0; R.vy = 0; R.rv = 0;
       R.ang += (0 - R.ang) * Math.min(1, 10 * dt);
       R.x = clamp(R.x, 50, W - 50);
-      R.y = run.groundY - 76;
+      R.y = run.groundY - 26 - 50 * this.sz;
       run.climb = 0;
       const lift = input.burn ? C.ACC * (input.boost ? 1.7 : 1) * R.m * Math.cos(R.ang) : 0;
       if (lift > C.G * 1.02){ run.onPad = false; SFX.ignition(); this.dropArm(); }
@@ -427,11 +450,12 @@ export class FlightScene extends Phaser.Scene {
 
   /* platformer camera: a dead zone around the screen centre. Inside it the
      camera holds still and the ship roams free; outside it the camera glides
-     after the ship toward the position that re-frames it at the zone edge —
-     an exponential ease (rate scaled to the viewport, so the steady-state
-     lag of a sustained climb never pushes the ship off screen). Corners are
-     just both axes easing at once: no walls, no snaps, and the flight itself
-     is never touched */
+     after the ship toward the position that re-frames it at the zone edge.
+     The zone is reshaped by the framing margins — the borders, the top HUD
+     band and the touch pad — and the ease rate grows with the ship's speed,
+     so the steady-state lag of a sustained climb or strafe (|v|/k) never
+     eats the room left inside the zone: the ship always stays a ship-length
+     inside every edge and below the HUD, at any viewport size */
   stepCamera(dt, W, H){
     const run = this.run, R = run.R;
     const cam = this.camOff;
@@ -444,18 +468,43 @@ export class FlightScene extends Phaser.Scene {
       this.cameras.main.setScroll(cam.x, cam.y);
       return;
     }
-    const kx = 1 - Math.exp(-5 * dt);
-    const ky = 1 - Math.exp(-Math.max(4.5, 3600 / H) * dt);
-    /* lateral: dead zone with a small velocity lead so the view looks ahead */
-    const lead = clamp(R.vx * 0.10, -30, 30);
-    const zx0 = W * CAM.x0 + lead, zx1 = W * CAM.x1 + lead;
+    const s = this.sz;
+    /* the margins: a ship-length inside every border, below the top HUD band
+       and above the touch pad */
+    const mTop = this.hudTop + SHIP_EXT.top * s + 8;
+    const mSide = SHIP_EXT.x * s + 10;
+    const mBot = (this.ctlTop < H ? H - this.ctlTop : 0) + SHIP_EXT.bottom * s + 8;
+    /* the reshaped zone keeps at least a sliver of room (24 px) between its
+       edges and the margins, so the lag budget below is never negative; on
+       a viewport too short for both, the zone wins and the margins give */
+    const zy0 = Math.max(H * CAM.y0, mTop + 24);
+    const zy1 = Math.max(Math.min(H * CAM.y1, H - mBot - 24), zy0 + 24);
+    const zx0 = Math.max(W * CAM.x0, mSide + 24);
+    const zx1 = Math.max(Math.min(W * CAM.x1, W - mSide - 24), zx0 + 24);
+    const roomUp = zy0 - mTop;
+    const roomDown = Math.max(24, (H - mBot) - zy1);
+    let kyRate = Math.max(4.5, 3600 / H);
+    if (R.vy < 0) kyRate = Math.max(kyRate, -R.vy / roomUp);
+    else if (R.vy > 0) kyRate = Math.max(kyRate, R.vy / roomDown);
+    /* lateral: dead zone with a small velocity lead so the view looks ahead —
+       the lead only spends room the margins leave */
+    const leadMax = Math.max(0, Math.min(30,
+      Math.min(zx0 - mSide, (W - mSide) - zx1) - 24));
+    const lead = clamp(R.vx * 0.10, -leadMax, leadMax);
+    const zx0l = zx0 + lead, zx1l = zx1 + lead;
+    const roomLeft = zx0l - mSide;
+    const roomRight = Math.max(24, (W - mSide) - zx1l);
+    let kxRate = 5;
+    if (R.vx < 0) kxRate = Math.max(5, -R.vx / roomLeft);
+    else if (R.vx > 0) kxRate = Math.max(5, R.vx / roomRight);
+    const kx = 1 - Math.exp(-kxRate * dt);
+    const ky = 1 - Math.exp(-kyRate * dt);
     const sx = R.x - cam.x;
     let tx = cam.x;
-    if (sx < zx0) tx = R.x - zx0;
-    else if (sx > zx1) tx = R.x - zx1;
+    if (sx < zx0l) tx = R.x - zx0l;
+    else if (sx > zx1l) tx = R.x - zx1l;
     /* vertical: dead zone, ease keeps a climbing ship framed near the top
        edge and a diving ship near the bottom one */
-    const zy0 = H * CAM.y0, zy1 = H * CAM.y1;
     const sy = R.y - cam.y;
     let ty = cam.y;
     if (sy < zy0) ty = R.y - zy0;
@@ -483,13 +532,15 @@ export class FlightScene extends Phaser.Scene {
       /* he follows the ship: the throne eases horizontally onto the rocket,
          so wherever the ship roams the god keeps its place above it */
       g.x += (R.x - g.x) * Math.min(1, dt * 3);
-      /* he holds his throne at 16 % of the *view*, so he stays framed while
-         the camera glides; the divine ceiling a throne-width below him keeps
-         the ship at a clear distance — eased down, a soft press, never a
-         slam, and the flight stays fully controllable */
-      const throne = this.cameras.main.scrollY + H * 0.16;
+      /* he holds his throne at 16 % of the *view* — or below the top HUD
+         band when the view is too short for that — so he stays framed and
+         never hides behind a panel; the divine ceiling a throne-width below
+         him keeps the ship at a clear distance — eased down, a soft press,
+         never a slam, and the flight stays fully controllable */
+      const throne = this.cameras.main.scrollY +
+        Math.max(H * 0.16, this.hudTop + 90 * this.sz + 16);
       g.y += (throne - g.y) * Math.min(1, dt * 1.6);
-      const ceil = g.y + 300;
+      const ceil = g.y + 300 * this.sz;
       if (R.y < ceil){
         R.vy *= Math.exp(-6 * dt);
         R.y += (ceil - R.y) * Math.min(1, 4 * dt);
@@ -506,7 +557,7 @@ export class FlightScene extends Phaser.Scene {
         this.bubble.setScale(0.82);
       }
       this.bubble.setScale(this.bubble.scaleX + (1 - this.bubble.scaleX) * Math.min(1, 10 * dt));
-      this.bubble.setVisible(vis).setPosition(g.x, g.y + 72).setText(line);
+      this.bubble.setVisible(vis).setPosition(g.x, g.y + 72 * this.sz).setText(line);
       /* classic bubble look: ink border + upward tail */
       this.gBub.clear();
       if (vis){
@@ -522,7 +573,7 @@ export class FlightScene extends Phaser.Scene {
       const shots = [6.0, 6.7, 7.4, 8.1, 8.8, 9.5];
       while (run.godFired < shots.length && run.godTimer >= shots[run.godFired]){
         this.world.spawnBolt(R.x + R.vx * 0.35 + rnd(-40, 40),
-                             this.cameras.main.scrollY);
+                             this.cameras.main.scrollY, this.sz);
         SFX.bolt();
         run.godFired++;
       }
@@ -670,7 +721,7 @@ export class FlightScene extends Phaser.Scene {
   stepStatics(){
     const run = this.run, R = run.R;
     if (run.onPad) return;
-    const gy = run.groundY, px = this.scale.width / 2, r = 30;
+    const gy = run.groundY, px = this.scale.width / 2, r = 30 * this.sz;
     const bounce = (nx, ny) => {
       const vn = R.vx * nx + R.vy * ny;
       if (vn < 0){
@@ -732,7 +783,7 @@ export class FlightScene extends Phaser.Scene {
       else if (e.kind === "mon") drawMonster(this.gEnt, e, R.x, R.y, run.t);
       else if (e.kind === "bolt") drawBolt(this.gEnt, e, run.t, H);
     }
-    if (run.god) drawGod(this.gEnt, run.god, run.t);
+    if (run.god) drawGod(this.gEnt, run.god, run.t, this.sz);
     /* the crew arm rides the entity layer: held against the hull while
        docked, tumbling once the first liftoff drops it */
     const arm = this.arm;
@@ -746,15 +797,16 @@ export class FlightScene extends Phaser.Scene {
     this.gShip.setVisible(!wreck);
     this.shipLabel.setVisible(!wreck);
     this.gShip.clear();
-    this.gShip.setPosition(sx, sy).setRotation(R.ang);
+    this.gShip.setPosition(sx, sy).setRotation(R.ang).setScale(this.sz);
     /* hit feedback: a soft pulse, not a square-wave strobe */
     this.gShip.alpha = run.invuln > 0 ? 0.55 + 0.3 * Math.sin(run.t * 18) : 1;
     /* the hull is drawn from the live run, every frame — even through the
        countdown, when no physics step runs, a restart shows a pristine ship */
     drawShip(this.gShip, thrust, run.t, this.dmgView(run));
     if (run.shield > 0) drawShield(this.gShip, run.t);
-    this.shipLabel.setPosition(sx - Math.sin(R.ang) * 29.4, sy + Math.cos(R.ang) * 29.4)
-      .setRotation(R.ang);
+    this.shipLabel.setPosition(sx - Math.sin(R.ang) * 29.4 * this.sz,
+                               sy + Math.cos(R.ang) * 29.4 * this.sz)
+      .setRotation(R.ang).setScale(this.sz);
 
     this.gFx.clear();
     if (run.countdown > 0 && run.phase === "launch"){
