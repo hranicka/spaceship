@@ -45,6 +45,10 @@ stale statements survive (if you find one while working, fix it).
    `.scene.getScene("Flight")`, `.canvas`), `__err` (uncaught errors),
    `__sfx`. The embedded/in-app browser throttles rAF burstily, so put state
    on `window` and poll it with short evals.
+5. CI (`.github/workflows/ci.yml`) runs the suite and the build on every push
+   to `main` and on pull requests; `pages.yml` publishes `dist/` to GitHub
+   Pages and a `v*` tag cuts a release (`release.yml`) carrying the built site
+   and a single-file `play.html` in a zip.
 
 ## Conventions
 
