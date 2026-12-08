@@ -3,7 +3,7 @@ import { meta } from "../state.js";
 import { SFX } from "../audio/sfx.js";
 import { t, num, fmtTime } from "./i18n.js";
 import { resetTouch } from "./controls.js";
-import { gyro } from "./gyro.js";
+import { gyro, GYRO, stickPos } from "./gyro.js";
 
 const $ = id => document.getElementById(id);
 const el = {
@@ -210,11 +210,11 @@ function bar(key, i, v, max){
   }
 }
 
-/* the gyro dial, bottom-center while tilt flies the ship: a polar readout
-   of the gravity needle — the direction from the calibrated neutral
-   steers, the length is the pitch — plus the turn and thrust bars the
-   flight input actually uses. Diagnostic by design: it shows exactly
-   what the sensors report, so a bad hold is visible at a glance */
+/* the tilt stick, bottom-center while the gyro flies the ship: the dot is
+   the hold over the dead zones the input ignores — a band either side of
+   straight, a slot between the throttle and the retro — beside the turn and
+   thrust bars the flight input actually reads. Diagnostic by design: it
+   shows exactly what the sensors report, so a bad hold is visible at a glance */
 let gctx = null;
 function rrect(g, x, y, w, h, r){
   g.beginPath();
@@ -235,23 +235,27 @@ function drawGyro(){
   g.fillStyle = "rgba(18,22,36,.62)";
   rrect(g, 1.5, 1.5, 277, 109, 16); g.fill(); g.stroke();
   const stale = gyro.enabled && performance.now() - d.lastAt > 600;
-  /* the polar dial: needle direction = steering, length = pitch */
-  const cx = 56, cy = 60, R = 42;
-  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2);
-  g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 2; g.stroke();
-  g.beginPath(); g.moveTo(cx, cy - R + 4); g.lineTo(cx, cy - R + 16);
-  g.strokeStyle = "rgba(255,255,255,.4)"; g.stroke();   // the neutral tick
+  /* the stick box: x is the wheel, y the tip (up = thrust, down = retro) */
+  const cx = 57, cy = 56, R = 42, at = (x, y) => [cx + x * (R - 6), cy + y * (R - 6)];
+  rrect(g, cx - R, cy - R, 2 * R, 2 * R, 12);
+  g.fillStyle = "rgba(255,255,255,.08)"; g.fill();
+  g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = 2; g.stroke();
+  g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 1.5;
+  const vline = x => { g.beginPath(); g.moveTo(x, cy - R + 5); g.lineTo(x, cy + R - 5); g.stroke(); };
+  const hline = y => { g.beginPath(); g.moveTo(cx - R + 5, y); g.lineTo(cx + R - 5, y); g.stroke(); };
+  vline(at(-GYRO.DZ_STEER / GYRO.RANGE_STEER, 0)[0]);
+  vline(at(GYRO.DZ_STEER / GYRO.RANGE_STEER, 0)[0]);
+  hline(at(0, stickPos(0, -GYRO.DZ_BURN, d.burnRange).y)[1]);
+  hline(at(0, stickPos(0, GYRO.DZ_RETRO, d.burnRange).y)[1]);
   if (stale || d.calibrating){
-    g.fillStyle = "#fff"; g.font = "bold 15px " + FONT;
+    g.fillStyle = "#fff"; g.font = "bold 13px " + FONT;
     g.textAlign = "center"; g.textBaseline = "middle";
     g.fillText(d.calibrating ? t("gyro.cal") : t("gyro.stale"), cx, cy);
   } else {
-    const a = (d.steer - 90) * Math.PI / 180, L = Math.min(1, d.pitch) * (R - 8);
-    g.beginPath(); g.moveTo(cx, cy);
-    g.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L);
-    g.strokeStyle = "#ffd200"; g.lineWidth = 4; g.stroke();
-    g.beginPath(); g.arc(cx + Math.cos(a) * L, cy + Math.sin(a) * L, 6, 0, Math.PI * 2);
+    const p = stickPos(d.steer, d.pitch, d.burnRange), [px, py] = at(p.x, p.y);
+    g.beginPath(); g.arc(px, py, 8, 0, Math.PI * 2);
     g.fillStyle = "#ffd200"; g.fill();
+    g.strokeStyle = "#1a1a1a"; g.lineWidth = 2; g.stroke();
   }
   /* the bars the flight input reads: turn, burn, retro */
   const barRow = (y, label, v, color) => {
@@ -268,9 +272,6 @@ function drawGyro(){
   barRow(20, "\u2194", gyro.turn, "#ffd200");
   barRow(50, "\u25b2", gyro.burn, "#58e08a");
   barRow(80, "\u25bc", gyro.reverse, "#e63329");
-  g.fillStyle = "rgba(255,255,255,.85)"; g.font = "bold 14px " + FONT;
-  g.textAlign = "center";
-  g.fillText(Math.round(d.steer) + "\u00b0", cx, 106);
 }
 
 export function updateHud(run){

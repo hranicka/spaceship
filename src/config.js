@@ -66,10 +66,13 @@ export const constsAt = alt => {
   };
 };
 
-/* free 360-degree attitude control (rad/s^2, rad/s, 1/s) */
+/* free 360-degree attitude control (rad/s^2, rad/s, 1/s). TURN_RATE_EASE is
+   the rad/s of turn-rate error over which an analog stick's torque fades
+   out as the hull settles on the commanded rate */
 export const TURN_ACC = 19;
 export const TURN_MAX = 3.5;
 export const TURN_DAMP = 11;
+export const TURN_RATE_EASE = 0.6;
 
 /* engines have weight: thrust eases from SPOOL_START to 1 while firing
    (time constant SPOOL_TAU) and spins back down when cut — the spool gates

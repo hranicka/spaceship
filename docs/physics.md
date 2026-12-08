@@ -21,7 +21,7 @@ vacuum — the atmosphere is a shell, not a 100 km column.
 | Air drag | `exp(−2·density·dt)` | none (frictionless) |
 | Main engine | 1300 px/s² (`420 + 880·d`, fast liftoff) | 420 px/s² (heavy ship) |
 | Speed cap | 800 px/s (`420 + 380·d`; **×1.35 with Shift**) | 420 px/s (×1.35 with Shift) |
-| Rotation (RCS) | free 360° (`TURN_ACC` 19 rad/s², `TURN_MAX` 3.5 rad/s, `TURN_DAMP` 11/s, ×1.45 counter-spin) | identical (works in vacuum) |
+| Rotation (RCS) | free 360° (`TURN_ACC` 19 rad/s², `TURN_MAX` 3.5 rad/s, `TURN_DAMP` 11/s, `TURN_RATE_EASE` 0.6 rad/s, ×1.45 counter-spin) | identical (works in vacuum) |
 | Retro shove | 0.6× engine, nose-aft (2.2/s slip & forward bleed) | same ratio |
 | Hull attitude | unbounded 360° (loops, flies upside down freely) | same 360° attitude |
 | Sky | daylight blue | star-field black |
@@ -119,7 +119,7 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
 ## 3. Flight model
 
 - **360° Free Flight**: `←→`/`AD` **rotate the ship freely 360°** (`TURN_ACC` 19 rad/s², `TURN_MAX` 3.5 rad/s, ×1.45 counter-spin, crisp `TURN_DAMP` 11/s when released) with zero angle limits — loops and upside-down thrusting work naturally. `↑`/`W` fires the main engine **along the nose** (`nx = sin(ang), ny = -cos(ang)`); `Shift` = 1.7× boost.
-- **Analog axes**: `input.axisTurn` (−1..1) and `input.throttle` (0..1) scale the same turn torque and engine force proportionally — the gyro tilt flies through them (`src/ui/gyro.js` maps calibrated pitch/roll with a 6° dead zone, full authority at 22° roll / 18° pitch). The throttle axis is analog only while gyro mode is on; every other burn source (keys, pad, sky-finger) flies full throttle. The digital keys override the turn axis while held; everything else (counter-spin, damage-side weakness, spool, caps) applies unchanged.
+- **Analog axes**: `input.axisTurn` (−1..1) **commands a turn rate**: the hull takes the full `TURN_ACC` until it comes within `TURN_RATE_EASE` (0.6 rad/s) of `axisTurn · TURN_MAX`, then the torque eases in proportionally and the rate is held — half a stick holds half the top rate. The counter-spin bonus and the damage-side weakness apply as for the keys. `input.throttle` (0..1) scales the main engine force proportionally. The gyro tilt stick flies through both (`src/ui/gyro.js`: a 3° dead zone and the full rate at 30° of wheel; the throttle opens 5° forward of the neutral hold and is full 25° further, the retro fires from 12° behind it). The throttle axis is analog only while gyro mode is on; every other burn source (keys, pad, sky-finger) flies full throttle. The digital keys never pass through the analog axis — they keep their plain spin-up toward `TURN_MAX` — and take over from the stick while held; everything else (spool, caps) applies unchanged.
 - **Retro**: `↓`/`S` fires front nozzles in hull space: an exponential brake (`2.2/s`) that bleeds perpendicular slip always and forward nose speed when moving forward, plus a strong nose-aft shove (`0.6×` engine along `(-nx, -ny)`), so retro dives or brakes at any angle.
 - **The engines have weight**: thrust eases from a 0.55 ignition-ready spool
   to full over ~0.5 s of burn and spins back down when cut (time constant

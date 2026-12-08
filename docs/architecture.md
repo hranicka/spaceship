@@ -48,9 +48,10 @@ src/
                       measure the camera frames against (hudTopBottom)
     actions.js        one action bus (start/pause/mute/music/help/restart/shield/gyro)
     controls.js       on-screen pad + hold-the-sky touch state
-    gyro.js           gravity-needle tilt steering + shake detection (pure
-                      gravity/map/shake helpers, averaged calibration, sensor
-                      listeners attach on enable, iOS permission flow)
+    gyro.js           tilt-stick steering + shake detection (pure tilt /
+                      stick / shake helpers, neutral calibrated from the
+                      first sample, sensor listeners attach on enable, iOS
+                      permission flow)
     i18n.js           language tables (en / cs), t() lookups, locale numbers,
                       the boot-time browser-locale pick
 sim.test.mjs          headless suite: sim layer + locale parity (npm test)
@@ -128,8 +129,8 @@ kills vs two-hit bigs, pass-through of ship and orbs, rescaling, monster
 hit points, the upgrade-token gate (one at a time, pickup, view-anchored
 persistence through a fast climb) and the power-drop roll; the shield
 toggle — free when down, draining and absorbing when up; the analog flight
-axes — proportional turn and throttle, keys overriding; and the gyro's
-pure tilt map and shake detector). When
+axes — a commanded turn rate and a proportional throttle; and the gyro's
+pure tilt model, stick map and shake detector). When
 touching physics, extend the suite in
 the same change. World spawns also pause on a re-docked ship (`env.spawn`),
 run through the countdown via `env.cd` and scale with field pressure via
@@ -206,27 +207,35 @@ keyboard state each frame (`Space` doubles as the fire key in flight, `E`
 toggles the shields); both
 schemes are always equivalent, and the
 flight scene turns the held point into burn and strafe toward the finger.
-The **GYR** utility button switches to gyro steering (`src/ui/gyro.js`):
-the flight input reads the **world gravity projected into screen
-coordinates** — the needle's angle from the calibrated neutral steers
-the analog turn axis (wide dead zone, expo curve for center finesse,
-light smoothing against hand tremor, and a graduated auto-trim that
-recenters the neutral while the wheel sits near it) and its shortening
-throttles — a shake
-emits the
-shield action, `body.gyro` yields the pad's steer/thrust buttons (FIRE and
-BST stay), and the sky-finger rests while tilt flies. On pure-touch devices
-(no fine pointer) the first run start self-serves the enable from the tap
-gesture and the neutral recalibrates on every later auto-enabled start; an
-explicit GYR tap wins for the session. Enabling counts as real
-only after a live sensor sample arrives within a grace window — a sensorless
-or insecure-origin device keeps the pad, toasted once; sensor silence
-relaxes the axes to neutral. A **canvas dial at the bottom of the screen**
-(`#gyroHud`, drawn by `hud.js`) mirrors the sensors live — needle
-direction/length plus the turn and thrust bars — so a bad hold is
-diagnosable at a glance. The sensor listeners
-attach only on enable (iOS permission prompted on the tap); the pure
-gravity, tilt map and shake helpers are exported for the headless suite.
+The **G** utility button switches to gyro steering (`src/ui/gyro.js`), a
+**tilt stick**: both axes come from the **world gravity vector resolved in
+the screen frame** and stay independent — steer is its component along the
+screen's right axis (the steering-wheel angle, clockwise positive), pitch
+the ratio of its out-of-screen to up-the-screen components (the tip from
+vertical) — so turning never bends the throttle and tipping never bends the
+turn, in portrait and landscape alike (the screen angle remaps the device
+frame). The neutral is the hold at the moment the mode engages, averaged
+over a window that opens with the **first sensor sample** (a slow sensor
+still calibrates) and easing after a grip that drifts inside the dead
+zones. The flight input reads the stick as an analog **turn rate** (3°
+dead zone, full at 30° of wheel, expo curve) and an analog **throttle**
+(opening 5° forward of the neutral, full 25° further) plus the retro (from
+12° behind it); all filtering is time-based, so every sensor rate flies
+the same, and the axes hold while a **shake** — detected on
+`devicemotion` — lasts and emits the shield action. `body.gyro` yields the
+pad's steer/thrust buttons (FIRE and BST stay), and the sky-finger rests
+while the stick flies. On pure-touch devices (no fine pointer) the first
+run start self-serves the enable from the tap gesture and the neutral
+recalibrates on every later auto-enabled start; an explicit G tap wins for
+the session. Enabling counts as real only after a live sensor sample
+arrives within a grace window — a sensorless or insecure-origin device
+keeps the pad, toasted once; sensor silence relaxes the axes to neutral. A
+**canvas stick indicator at the bottom of the screen** (`#gyroHud`, drawn
+by `hud.js`) mirrors the hold live — the dot over the dead zones, beside
+the turn and thrust bars — so a bad hold is diagnosable at a glance. The
+sensor listeners attach only on enable (iOS permission prompted on the
+tap); the pure tilt, stick and shake helpers are exported for the headless
+suite.
 `src/ui/hud.js` bridges run state to the DOM once per frame — writing only
 the values that changed, so a static HUD costs no layout per frame —
 drives the battleship power meter (`#powerTag`: quantized pool fill, three

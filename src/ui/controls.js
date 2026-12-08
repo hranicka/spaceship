@@ -96,7 +96,7 @@ export function initControls(){
   }
   /* phones self-serve tilt flight: the first run start enables the gyro
      with the neutral pose calibrated from how the pilot holds the device
-     at the tap. An explicit GYR tap wins for the session, and hybrids
+     at the tap. An explicit G tap wins for the session, and hybrids
      with a mouse are left to the pad + touch-to-fly. Reports itself once. */
   const autoGyro = async () => {
     if (gyroTouched || !document.body.classList.contains("touch") ||

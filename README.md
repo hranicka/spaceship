@@ -28,7 +28,7 @@ npm run standalone # emits dist-standalone/play.html — the whole game in one f
 
 | Key | Action |
 |---|---|
-| `←` `→` / `A` `D` | strafe (hull banks into it) |
+| `←` `→` / `A` `D` | rotate freely 360° |
 | `↑` / `W` | main engine |
 | `↓` / `S` | retro brake / dive |
 | `Shift` | boost — 1.7× thrust and a higher speed cap |
@@ -37,8 +37,9 @@ npm run standalone # emits dist-standalone/play.html — the whole game in one f
 | `P` / `M` / `H` / `R` | pause / mute / help / restart |
 
 Touch devices get an on-screen pad (shown on coarse pointers / first touch)
-and optional **gyro steering** via the GYR button: incline the phone to turn
-and throttle, shake to toggle shields.
+and optional **gyro steering** via the G button — a tilt stick: turn the
+phone like a wheel to steer, tip it forward to thrust and back to brake,
+shake to toggle shields.
 The interface follows the browser's language — a `cs*` locale gets Czech,
 every other browser English.
 

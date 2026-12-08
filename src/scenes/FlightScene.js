@@ -410,12 +410,12 @@ export class FlightScene extends Phaser.Scene {
         input.reverse = this.keys.DOWN.isDown || this.keys.S.isDown || touch.reverse || gyro.reverse > 0.05;
         input.boost = this.keys.SHIFT.isDown || touch.boost;
         input.fire = this.keys.SPACE.isDown || touch.fire;
-        /* gyro tilt flies analog: the gravity needle steers and throttles —
-           the keys still override the tilt while held, and every non-gyro
-           burn source (keys, pad, sky-finger) flies full throttle */
+        /* the tilt stick flies analog: the hold commands a turn rate and
+           opens the throttle — the keys take over while held, and every
+           non-gyro burn source (keys, pad, sky-finger) flies full throttle */
         gyroTick();
         const kbTurn = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-        input.axisTurn = gyro.enabled ? (kbTurn !== 0 ? kbTurn : gyro.turn) : 0;
+        input.axisTurn = gyro.enabled && kbTurn === 0 ? gyro.turn : 0;
         input.throttle = kbBurn || !gyro.enabled ? 1 : gyro.burn;
         /* touch-to-fly: holding the sky steers the ship 360° toward the finger
            and fires the main engine once roughly pointed toward it */

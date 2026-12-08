@@ -201,10 +201,9 @@
   #btnGyro.on{background:var(--yellow);}
   /* gyro mode: tilt flies the ship — the pad yields except FIRE and BST */
   body.gyro #ctlL,body.gyro #ctlRev,body.gyro #ctlBurn{display:none;}
-  /* the gyro dial, bottom-center while tilt owns the flight: a polar
-     readout of the gravity needle (the direction from the calibrated
-     neutral steers, the length is the pitch) with the turn and thrust
-     bars the flight input actually uses */
+  /* the tilt stick, bottom-center while the gyro owns the flight: the dot
+     is the hold over the dead zones the input ignores, beside the turn and
+     thrust bars the flight input actually reads */
   #gyroHud{position:absolute;left:50%;transform:translateX(-50%);
     bottom:max(12px,env(safe-area-inset-bottom));z-index:12;
     pointer-events:none;display:none;}
@@ -385,7 +384,7 @@
       <button id="btnPause" type="button" data-i18n-title="util.pause" data-i18n-aria="util.pause" title="pause (P)" aria-label="pause">II</button>
       <button id="btnMute" type="button" data-i18n-title="util.sound" data-i18n-aria="util.sound" title="sound (M)" aria-label="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg></button>
       <button id="btnMusic" type="button" data-i18n-title="util.music" data-i18n-aria="util.music" title="music (N)" aria-label="music">&#9834;</button>
-      <button id="btnGyro" type="button" data-i18n-title="util.gyro" data-i18n-aria="util.gyro" title="gyro steering" aria-label="gyro steering">GYR</button>
+      <button id="btnGyro" type="button" data-i18n-title="util.gyro" data-i18n-aria="util.gyro" title="gyro steering" aria-label="gyro steering">G</button>
       <button id="btnHelp" type="button" data-i18n-title="util.help" data-i18n-aria="util.help" title="help (H)" aria-label="help">?</button>
       <button id="btnRestart" type="button" data-i18n-title="util.restart" data-i18n-aria="util.restart" title="restart (R)" aria-label="restart">&#8635;</button>
     </div>
@@ -403,8 +402,8 @@
     <span data-i18n="help.gravity2">space has neither. Survive for time!</span>
     <span class="touch-only" data-i18n="help.touch">touch: hold the sky — the ship flies toward it ·
       ◀▶ strafe · ▲ thrust · ▼ reverse · BST boost · FIRE lasers</span>
-    <span class="touch-only" data-i18n="help.gyro">GYR: tilt to steer &amp; thrust · shake toggles shields ·
-      tap the power meter too</span>
+    <span class="touch-only" data-i18n="help.gyro">G: turn the phone like a wheel to steer · tip it forward to thrust,
+      back to brake · shake toggles shields</span>
   </div>
 
   <div id="pauseBanner" role="button" tabindex="-1" data-i18n="pause.banner">PAUSED — press P to resume</div>

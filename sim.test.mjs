@@ -4,11 +4,12 @@ import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt, SPOOL_START,
          ORB_MAGNET_R, ORB_MAGNET_ACC, BALLOON_MIN_ALT, UFO_MIN_ALT, MAX_HEARTS,
          viewScale, VIEW_MIN, padGroundY, camZone, padCamY, CAM_LAG,
          POWER_MAX, LASER_COST, FIRE_CD, LASER_SPEED, LASER_LIFE,
-         SHIELD_LEVELS, SHIELD_DRAIN, SHIELD_HIT_COST, POWER_REFILL } from "./src/config.js";
+         SHIELD_LEVELS, SHIELD_DRAIN, SHIELD_HIT_COST, POWER_REFILL,
+         TURN_ACC, TURN_MAX } from "./src/config.js";
 import { makeRocket, stepRocket } from "./src/sim/physics.js";
 import { World, shipHits } from "./src/sim/world.js";
 import { makeCombat, upgradeShip, stepCombat, absorbHit, refillPower, toggleShield } from "./src/sim/combat.js";
-import { mapTilt, shakeStep, gravityScreen } from "./src/ui/gyro.js";
+import { mapTilt, stickPos, thrustRange, tiltScreen, shakeStep, GYRO } from "./src/ui/gyro.js";
 import { LOCALES, t as tr, setLang, detectLang, num, fmtTime } from "./src/ui/i18n.js";
 
 const W = 1280, H = 800;
@@ -1141,18 +1142,27 @@ const cSw0 = makeCombat(); upgradeShip(cSw0);
 cSw0.shieldLvl = 0;
 ok(!toggleShield(cSw0), "no levels left — nothing to switch");
 
-/* analog flight axes: gyro tilt turns and throttles proportionally */
+/* analog flight axes: a tilt stick commands a turn rate — half stick holds
+   half the top rate — while the keys keep their plain spin-up */
+const idle = { burn: false, reverse: false, left: false, right: false, boost: false };
 const Ra1 = makeRocket(W, H), Ra2 = makeRocket(W, H);
-for (let i = 0; i < 10; i++){
-  stepRocket(Ra1, { burn: false, reverse: false, left: false, right: false, boost: false, axisTurn: 0.5 }, 120, dt);
-  stepRocket(Ra2, { burn: false, reverse: false, left: false, right: false, boost: false, axisTurn: 1 }, 120, dt);
+for (let i = 0; i < 60; i++){
+  stepRocket(Ra1, { ...idle, axisTurn: 0.5 }, 120, dt);
+  stepRocket(Ra2, { ...idle, axisTurn: 1 }, 120, dt);
 }
-ok(Ra1.rv > 0 && Math.abs(Ra1.rv - Ra2.rv / 2) < 0.05,
-   "half tilt turns at half authority (" + Ra1.rv.toFixed(2) + " vs " + Ra2.rv.toFixed(2) + ")");
+ok(Math.abs(Ra1.rv - TURN_MAX / 2) < 0.01 && Math.abs(Ra2.rv - TURN_MAX) < 1e-9,
+   "half a stick holds half the turn rate, a full one the top rate (" +
+   Ra1.rv.toFixed(2) + " / " + Ra2.rv.toFixed(2) + " rad/s)");
+const Ra4 = makeRocket(W, H);
+for (let i = 0; i < 60; i++) stepRocket(Ra4, { ...idle, axisTurn: 1 }, 120, dt);
+for (let i = 0; i < 60; i++) stepRocket(Ra4, { ...idle, axisTurn: -0.5 }, 120, dt);
+ok(Math.abs(Ra4.rv + TURN_MAX / 2) < 0.01, "reversing the stick settles on the opposite rate");
 const Ra3 = makeRocket(W, H);
-for (let i = 0; i < 10; i++)
-  stepRocket(Ra3, { burn: false, reverse: false, left: true, right: false, boost: false, axisTurn: 0.8 }, 120, dt);
+for (let i = 0; i < 10; i++) stepRocket(Ra3, { ...idle, left: true, axisTurn: 0.8 }, 120, dt);
 ok(Ra3.rv > 0, "the analog axis overrides the digital keys");
+const Rk = makeRocket(W, H);
+for (let i = 0; i < 10; i++) stepRocket(Rk, { ...idle, left: true }, 120, dt);
+ok(Math.abs(Rk.rv + TURN_ACC * 10 * dt) < 1e-9, "the keys still spin the hull up at the plain torque");
 const Rt1 = makeRocket(W, H), Rt2 = makeRocket(W, H);
 Rt1.m = 1; Rt2.m = 1;
 for (let i = 0; i < 60; i++){
@@ -1165,40 +1175,60 @@ const Rt0 = makeRocket(W, H); Rt0.m = 1; Rt0.vy = -100;
 stepRocket(Rt0, { burn: true, reverse: false, left: false, right: false, boost: false, throttle: 0 }, 120, dt);
 ok(Rt0.vy === -100, "zero throttle coasts even with burn held");
 
-/* gyro tilt map: the needle's angle (deg) from the calibrated neutral
-   steers — dead zone, expo curve — and the needle drop (g) throttles
-   and retros */
-const m0 = mapTilt(0, 0), mDz = mapTilt(-15, 0.05);
+/* tilt stick map: the wheel angle (deg, clockwise) from the neutral steers
+   through a small dead zone and an expo curve to the full rate; the tip
+   opens the throttle forward of the neutral and the retro well behind it */
+const m0 = mapTilt(0, 0), mDz = mapTilt(GYRO.DZ_STEER, -GYRO.DZ_BURN);
 ok(m0.turn === 0 && m0.burn === 0 && m0.reverse === 0 &&
    mDz.turn === 0 && mDz.burn === 0 && mDz.reverse === 0,
-   "the neutral pose and the dead zone fly straight");
-ok(mapTilt(80, 0).turn === 1 && Math.abs(mapTilt(49, 0).turn - 0.33) < 0.01,
-   "the wheel steers with center finesse, both ways");
-ok(mapTilt(0, -0.45).burn === 1 && mapTilt(0, -0.45).reverse === 0 &&
-   Math.abs(mapTilt(0, -0.275).burn - 0.5) < 1e-9,
-   "tipping flatter throttles up proportionally");
-ok(mapTilt(0, 0.45).reverse === 1 && mapTilt(0, 0.45).burn === 0,
-   "pulling more upright fires the retro");
+   "the neutral pose and the dead zones fly straight and cold");
+ok(mapTilt(GYRO.RANGE_STEER, 0).turn === 1 && mapTilt(-GYRO.RANGE_STEER, 0).turn === -1,
+   GYRO.RANGE_STEER + "° of wheel is the full turn rate, both ways");
+ok(Math.abs(mapTilt(10, 0).turn - Math.pow(7 / (GYRO.RANGE_STEER - GYRO.DZ_STEER), 1.4)) < 1e-9 &&
+   mapTilt(10, 0).turn < 7 / (GYRO.RANGE_STEER - GYRO.DZ_STEER),
+   "a slight turn rotates gentler than proportional");
+ok(mapTilt(0, -30).burn === 1 && mapTilt(0, -30).reverse === 0 &&
+   Math.abs(mapTilt(0, -(GYRO.DZ_BURN + GYRO.RANGE_BURN / 2)).burn - 0.5) < 1e-9,
+   "tipping forward opens the throttle proportionally");
+ok(mapTilt(0, GYRO.DZ_RETRO + GYRO.RANGE_RETRO).reverse === 1 &&
+   mapTilt(0, GYRO.DZ_RETRO + GYRO.RANGE_RETRO).burn === 0 && mapTilt(0, 8).reverse === 0,
+   "tipping well back fires the retro; a small sag does not");
+ok(thrustRange(40) === GYRO.RANGE_BURN && thrustRange(10) === 17 && thrustRange(-20) === 6 &&
+   mapTilt(0, -(GYRO.DZ_BURN + 17), thrustRange(10)).burn === 1,
+   "full thrust stays within reach of an upright neutral");
+const sp = stickPos(30, 0), spUp = stickPos(0, -30), spDn = stickPos(0, 32);
+ok(sp.x === 1 && spUp.y === -1 && spDn.y === 1 && stickPos(0, 0).x === 0 && stickPos(0, 0).y === 0,
+   "the stick point fills its box at full wheel, full thrust and full retro");
 
-/* gravity-in-screen model: the upright hold — the Tait-Bryan gimbal zone
-   that spun the ship with raw beta/gamma — reads as a steady needle, and
-   the wheel sign pins the steering direction */
-const gFlat = gravityScreen(30, 0, 0, 0);
-ok(Math.abs(gFlat.gx) < 1e-9 && Math.abs(gFlat.gy) < 1e-9 &&
-   Math.abs(gFlat.gz + 1) < 1e-9,
-   "flat on the table: gravity straight out of the screen, no needle");
-const gUp = gravityScreen(20, 90, 0, 0);
-ok(Math.abs(gUp.gx) < 1e-9 && Math.abs(gUp.gy + 1) < 1e-9,
-   "held upright: the needle points down the screen, steady");
-const gWheel = gravityScreen(-90, 0, 90, 0);
-ok(Math.abs(gWheel.gx - 1) < 1e-9 && Math.abs(gWheel.gy) < 1e-9,
-   "a quarter wheel turn swings the needle sideways — no gimbal spin");
-ok(Math.abs(Math.hypot(gWheel.gx, gWheel.gy) -
-            Math.hypot(gUp.gx, gUp.gy)) < 1e-9,
-   "the wheel never changes the needle's length — steering and pitch are free");
-const gLand = gravityScreen(90, 0, -90, 90);
-ok(Math.abs(gLand.gx) < 1e-9 && Math.abs(gLand.gy + 1) < 1e-9,
-   "upright in landscape: the screen angle remaps to the same steady needle");
+/* tilt in the screen frame: the wheel angle and the tip from vertical read
+   independently — steering never bends the throttle, tipping never bends
+   the turn — in portrait, both landscapes and upside down */
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+/* the orientation angles of a screen-frame hold (wheel steer°, tip pitch°) */
+const pose = (steer, pitch, angle = 0) => {
+  const p = steer * Math.PI / 180, t = pitch * Math.PI / 180, a = angle * Math.PI / 180;
+  const sx = Math.sin(p), sy = -Math.cos(p) * Math.cos(t), sz = -Math.cos(p) * Math.sin(t);
+  const gdx = sx * Math.cos(a) + sy * Math.sin(a), gdy = -sx * Math.sin(a) + sy * Math.cos(a);
+  return [Math.atan2(-gdy, Math.hypot(gdx, sz)) * 180 / Math.PI, Math.atan2(gdx, -sz) * 180 / Math.PI];
+};
+const hold = (s, p, a = 0) => tiltScreen(0, ...pose(s, p, a), a);
+const up = tiltScreen(0, 90, 0, 0), flat = tiltScreen(0, 0, 0, 0), down = tiltScreen(0, 180, 0, 0);
+ok(near(up.steer, 0) && near(up.pitch, 0) && near(flat.steer, 0) && near(flat.pitch, 90) &&
+   near(down.steer, 0) && near(down.pitch, -90),
+   "upright is no wheel and no tip, flat is tipped fully back, face-down fully forward");
+let all = true;
+for (const [s, p] of [[30, 45], [-20, 10], [12, 70]])
+  if (!near(hold(s, p).steer, s) || !near(hold(s, p).pitch, p)) all = false;
+ok(all, "the wheel angle and the tip read true together");
+ok(near(hold(30, 45).pitch, hold(0, 45).pitch) && near(hold(30, 45).steer, hold(30, 5).steer),
+   "turning never bends the throttle and tipping never bends the turn");
+ok(near(hold(25, 40, 90).steer, 25) && near(hold(25, 40, 90).pitch, 40) &&
+   near(hold(25, 40, 270).steer, 25) && near(hold(25, 40, 270).pitch, 40) &&
+   near(hold(25, 40, 180).steer, 25) && near(hold(25, 40, 180).pitch, 40),
+   "the stick reads the same in portrait, both landscapes and upside down");
+const spec = tiltScreen(0, 0, 90, 270);
+ok(near(spec.steer, 0) && near(spec.pitch, 0) && near(spec.pitch, up.pitch),
+   "the spec's landscape hold — screen vertical, top edge to the right — reads upright and straight");
 
 /* shake detector: one sharp jolt toggles once, the cooldown holds */
 const sh = { last: 9.8, at: -1200 };

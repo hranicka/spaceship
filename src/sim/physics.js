@@ -1,4 +1,4 @@
-import { constsAt, clamp, BOOST_CAP, TURN_ACC, TURN_MAX, TURN_DAMP,
+import { constsAt, clamp, BOOST_CAP, TURN_ACC, TURN_MAX, TURN_DAMP, TURN_RATE_EASE,
          DMG_LEAK, DMG_SIDE_POWER, DMG_SIDE_JITTER, DMG_TORQUE,
          SPOOL_START, SPOOL_TAU, G_UNIT } from "../config.js";
 
@@ -17,13 +17,17 @@ export function makeRocket(W, H){
 export function stepRocket(R, input, alt, dt, dmg){
   const C = constsAt(alt);
   const side = dmg ? dmg.side : 0;
-  /* analog turn axis (gyro tilt) replaces the digital keys when present;
-     throttle scales the main engine the same way */
-  const turn = input.axisTurn ? input.axisTurn : (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  /* an analog turn axis (the tilt stick) commands a turn rate: full torque
+     until the hull nears it, easing in over TURN_RATE_EASE, and held there —
+     the digital keys keep their plain spin-up toward TURN_MAX */
+  const stick = input.axisTurn ? clamp(input.axisTurn, -1, 1) : 0;
+  const turn = stick || (input.right ? 1 : 0) - (input.left ? 1 : 0);
   if (turn !== 0){
     const dmgHit = (side < 0 && turn < 0) || (side > 0 && turn > 0);
     const rev = turn * R.rv < 0 ? 1.45 : 1;
     let tAcc = turn * TURN_ACC * rev * (dmgHit ? DMG_SIDE_POWER : 1);
+    if (stick) tAcc = TURN_ACC * rev * clamp((stick * TURN_MAX - R.rv) / TURN_RATE_EASE, -1, 1) *
+                     (dmgHit ? DMG_SIDE_POWER : 1);
     if (dmgHit) tAcc += (Math.random() * 2 - 1) * DMG_SIDE_JITTER;
     R.rv = clamp(R.rv + tAcc * dt, -TURN_MAX, TURN_MAX);
   } else {

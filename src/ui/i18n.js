@@ -31,7 +31,7 @@ const en = {
   "toast.upgrade": "BATTLESHIP ONLINE — HOLD SPACE TO FIRE!",
   "toast.upgradeTouch": "BATTLESHIP ONLINE — HOLD THE FIRE BUTTON!",
   "pop.upgrade": "BATTLESHIP!",
-  "toast.gyro": "TILT TO FLY — SHAKE FOR SHIELDS!",
+  "toast.gyro": "TIP FORWARD TO FLY · TURN TO STEER",
   "toast.gyroNo": "GYRO UNAVAILABLE ON THIS DEVICE",
   "gyro.cal": "HOLD STILL…",
   "gyro.stale": "NO SIGNAL",
@@ -58,7 +58,7 @@ const en = {
   "util.pause": "pause (P)",
   "util.sound": "sound effects (M)",
   "util.music": "music (N)",
-  "util.gyro": "gyro steering (tilt to fly)",
+  "util.gyro": "gyro steering (tilt stick)",
   "util.help": "help (H)",
   "util.restart": "restart (R)",
 
@@ -81,8 +81,8 @@ const en = {
   "help.gravity2": "space has neither. Survive for time!",
   "help.touch": "touch: hold the sky — ship turns and burns toward it · " +
                 "↺↻ rotate · ▲ thrust · ▼ reverse · BST boost · FIRE lasers",
-  "help.gyro": "GYR: tilt to steer & thrust · shake toggles shields · " +
-               "tap the power meter too",
+  "help.gyro": "G: turn the phone like a wheel to steer · tip it forward to thrust, " +
+               "back to brake · shake toggles shields",
 
   "start.tag": "launch · survive · race for time",
   "start.sub": "rotate & thrust 360° · UFOs & orbit debris · monsters in deep space",
@@ -175,7 +175,7 @@ const cs = {
   "toast.upgrade": "BOJOVÁ LOĎ ONLINE — DRŽ SPACE A PAL!",
   "toast.upgradeTouch": "BOJOVÁ LOĎ ONLINE — DRŽ TLAČÍTKO PAL!",
   "pop.upgrade": "BOJOVÁ LOĎ!",
-  "toast.gyro": "NAKLÁNĚJ PRO LET — TRHNI PRO ŠTÍTY!",
+  "toast.gyro": "NAKLOŇ DOPŘEDU PRO LET · OTÁČEJ JAKO VOLANTEM",
   "toast.gyroNo": "GYRO NA TOMTO ZAŘÍZENÍ NENÍ DOSTUPNÉ",
   "gyro.cal": "NEPOHYBUJ…",
   "gyro.stale": "ŽÁDNÝ SIGNÁL",
@@ -225,8 +225,8 @@ const cs = {
   "help.gravity2": "vesmír nic z toho. Přežij co nejdéle!",
   "help.touch": "dotyk: drž prst na obloze — loď se otočí a letí k němu · " +
                 "↺↻ otočení · ▲ tah · ▼ retro · BST boost · FIRE lasers",
-  "help.gyro": "GYR: nakláněním řiď a přidej plyn · trhnutí přepíná štíty · " +
-               "klepat můžeš i na ukazatel energie",
+  "help.gyro": "G: otáčej telefonem jako volantem · nakloň dopředu pro tah, " +
+               "zpět pro brzdu · trhnutí přepíná štíty",
 
   "start.tag": "vzlétni · přežij · závoď s časem",
   "start.sub": "otoč se o 360° a leť · balónky i UFO · trosky na oběžné dráze · monstra",
