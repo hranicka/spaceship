@@ -371,6 +371,40 @@ export const SFX = {
     drop(1680, 740, 0.18, "sine", 0.16, 1);
     burst(0.16, 0.14, 2400, 1);
   },
+  /* the battleship's laser: a bright sawtooth pew diving through a thin
+     snap — every shot a slightly different pitch, so held fire never drones */
+  laser(){
+    if (!ctxA) return;
+    const j = 0.92 + Math.random() * 0.16;
+    drop(1560 * j, 240 * j, 0.12, "sawtooth", 0.13, 0);
+    blip(2350 * j, 0.05, "square", 0.05);
+    burst(0.07, 0.05, 3200, 0);
+  },
+  /* the upgrade token: the ship re-forms as a battleship — a rising power
+     arpeggio over a saturated punch, ringing out into the cathedral */
+  transform(){
+    if (!ctxA) return;
+    music && music.duck(0.18, 0.7);
+    punch(120, 240, 0.3, 0.4, 1);
+    [392, 523, 659, 784, 1046].forEach((f, i) =>
+      setTimeout(() => blip(f, i === 4 ? 0.4 : 0.1, i === 4 ? "square" : "triangle", 0.17), i * 70));
+    drop(300, 1200, 0.5, "sawtooth", 0.08, 1);
+    burst(0.2, 0.35, 1800, 1);
+  },
+  /* a battleship shield level eats a hit: a short crystalline ping, higher
+     and tighter than the bubble's full break */
+  shieldHit(){
+    drop(1500, 900, 0.1, "triangle", 0.18, 1);
+    blip(2100, 0.06, "sine", 0.1);
+    burst(0.1, 0.07, 3000, 1);
+  },
+  /* the power pool runs dry: guns and shields die together — a sagging
+     two-tone descent into a dead hum */
+  powerDown(){
+    drop(420, 70, 0.55, "sawtooth", 0.16, 0);
+    drop(300, 52, 0.6, "triangle", 0.14, 1);
+    sweep(0.12, 0.5, 900, 90, 0);
+  },
   /* 80s arcade pickup, powerup, near-miss graze, milestone and hunter lunge */
   pickup(streak = 0){
     const k = 1 + 0.06 * Math.min(5, streak);

@@ -36,7 +36,7 @@
     display:flex;flex-direction:column;align-items:flex-end;gap:var(--gap);
     pointer-events:none;}
   /* every HUD panel shares border weight, corner radius and shadow */
-  #mission,#phase,#tele,#timeBox,#shieldTag,#dmgTag{border:var(--bw) solid var(--ink);
+  #mission,#phase,#tele,#timeBox,#shieldTag,#dmgTag,#powerTag{border:var(--bw) solid var(--ink);
     border-radius:var(--rad);box-shadow:var(--shadow);font-weight:bold;}
   #mission{background:var(--yellow);padding:6px 14px;font-size:var(--fs-chip);}
   /* the mission chip carries the ship's insignia, lettered like the hull badge */
@@ -46,6 +46,7 @@
   /* the chip dresses for the regime: deep space navy, the god's visit
      golden; the pad and the pause keep the neutral white */
   #phase.deep{background:#0d2149;color:var(--yellow);}
+  #phase.battle{background:#0d3320;color:#7dff9b;}
   #phase.god{background:var(--yellow);
     box-shadow:0 0 12px 3px rgba(255,210,63,.6),var(--shadow);}
   #phase.dmg{border-color:var(--red);box-shadow:0 0 10px 2px rgba(230,51,41,.6),var(--shadow);}
@@ -84,6 +85,24 @@
   #hearts .h.extra.show{display:inline;}
   #shieldTag{background:#7ec8ff;padding:6px 14px;font-size:var(--fs-chip);display:none;}
   #shieldTag.show{display:block;}
+  /* battleship power: the shared gun/shield pool as a fill bar, one pip per
+     shield level — essential combat state, so it survives the phone breakpoints
+     that drop the shield chip (the hull draws its own rings, but power has no
+     other readout) */
+  #powerTag{display:none;align-items:center;gap:7px;background:rgba(0,0,0,.45);
+    padding:5px 10px;font-size:var(--fs-chip);pointer-events:auto;cursor:pointer;}
+  #powerTag.show{display:flex;}
+  /* shields down: the pips dim — the levels are there but not raised */
+  #powerTag.shields-off #pwPips b{opacity:.3;}
+  #powerTag .pwIco{color:var(--yellow);text-shadow:1px 1px 0 var(--ink);}
+  #powerTag .pwBar{position:relative;width:64px;height:9px;background:rgba(255,255,255,.18);
+    border-radius:5px;overflow:hidden;}
+  #powerTag .pwBar i{position:absolute;top:0;bottom:0;left:0;width:0;background:#58e08a;}
+  #powerTag.low .pwBar i{background:var(--red);}
+  #pwPips{display:flex;gap:3px;}
+  #pwPips b{width:9px;height:9px;border-radius:50%;background:#7ec8ff;border:2px solid var(--ink);}
+  #pwPips b.off{background:#555;}
+  #powerTag.bump{animation:bump .35s ease-out;}
   #dmgTag{background:var(--red);color:#fff;padding:5px 12px;font-size:var(--fs-tele);
     display:none;white-space:nowrap;}
   #dmgTag.show{display:block;animation:dmgPulse 1.1s ease-in-out infinite alternate;}
@@ -174,6 +193,12 @@
   #util button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(0,0,0,.35);}
   #util button.off{color:#888;text-decoration:line-through;}
   #util button.off svg{opacity:.45;}
+  /* gyro steering is a touch-device affair; its button toggles the mode */
+  #btnGyro{display:none;}
+  body.touch #btnGyro{display:block;}
+  #btnGyro.on{background:var(--yellow);}
+  /* gyro mode: tilt flies the ship — the pad yields except FIRE and BST */
+  body.gyro #ctlL,body.gyro #ctlRev,body.gyro #ctlBurn{display:none;}
 
   /* ---------- on-screen flight controls (touch devices) ---------- */
   /* one row of round buttons, one consistent gap: space-between anchors the
@@ -195,6 +220,15 @@
   #ctl button.on{background:var(--yellow);transform:scale(.93);}
   #ctl button.big{width:78px;height:78px;font-size:30px;}
   #ctl button.small{width:52px;height:52px;font-size:13px;font-family:var(--comic);}
+  /* the fire button floats above the engine button — out of the pad row, so
+     the five flight buttons keep their fit on a 320 px phone — and only
+     exists once the ship is a battleship */
+  #ctl button#ctlFire{position:absolute;display:none;pointer-events:auto;
+    right:max(14px,env(safe-area-inset-right));bottom:106px;
+    width:62px;height:62px;font-size:13px;font-family:var(--comic);
+    background:rgba(88,224,138,.55);}
+  body.touch.battleship #ctl button#ctlFire{display:block;}
+  #ctl button#ctlFire.on{background:#58e08a;transform:scale(.93);}
 
   /* phones & small windows: one compact HUD scale. The phase chip sits
      under the score box so the long status lines never collide with it. */
@@ -242,6 +276,9 @@
     #tele .unit{grid-area:unit;font-size:9px;align-self:end;}
     #tele .bar{display:none;}
     #hearts{font-size:15px;letter-spacing:1px;}
+    #powerTag{padding:3px 6px;gap:4px;}
+    #powerTag .pwBar{width:40px;height:6px;}
+    #pwPips b{width:6px;height:6px;border-width:1.5px;}
     #util{flex-direction:row;gap:3px;}
     #util button{width:26px;height:26px;font-size:12px;}
     #util button svg{width:14px;height:14px;}
@@ -261,6 +298,7 @@
     #ctl button{width:50px;height:50px;font-size:20px;}
     #ctl button.big{width:62px;height:62px;font-size:24px;}
     #ctl button.small{width:44px;height:44px;font-size:11px;}
+    #ctl button#ctlFire{width:50px;height:50px;font-size:11px;bottom:88px;}
   }
   /* the narrowest phones: the utility row stays clear of the score box */
   @media (max-width:400px){
@@ -319,6 +357,7 @@
       <kbd>&#8593;</kbd>/<kbd>W</kbd> <span data-i18n="hint.thrust">thrust</span> &nbsp;
       <kbd>&#8595;</kbd>/<kbd>S</kbd> <span data-i18n="hint.retro">retro</span> &nbsp;
       <kbd>Shift</kbd> <span data-i18n="hint.boost">boost</span> &nbsp;
+      <kbd>E</kbd> <span data-i18n="hint.shield">shields</span> &nbsp;
       <kbd>P</kbd> <span data-i18n="hint.pause">pause</span> &nbsp;
       <kbd>M</kbd> <span data-i18n="hint.sound">sound</span> &nbsp;
       <kbd>N</kbd> <span data-i18n="hint.music">music</span> &nbsp;
@@ -328,12 +367,14 @@
 
   <div id="hudRight">
     <div id="hearts"><span class="h">&#9829;</span><span class="h">&#9829;</span><span class="h">&#9829;</span><span class="h extra">&#9829;</span></div>
+    <div id="powerTag" data-i18n-title="hud.power" title="weapon &amp; shield power"><span class="pwIco">&#9889;</span><span class="pwBar"><i id="pwFill"></i></span><span id="pwPips"><b></b><b></b><b></b></span></div>
     <div id="shieldTag">&#128737; <span data-i18n="hud.shield">SHIELD</span></div>
     <div id="dmgTag" data-i18n="hud.dmg">&#9888; LOSING CONTROL</div>
     <div id="util">
       <button id="btnPause" type="button" data-i18n-title="util.pause" data-i18n-aria="util.pause" title="pause (P)" aria-label="pause">II</button>
       <button id="btnMute" type="button" data-i18n-title="util.sound" data-i18n-aria="util.sound" title="sound (M)" aria-label="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg></button>
       <button id="btnMusic" type="button" data-i18n-title="util.music" data-i18n-aria="util.music" title="music (N)" aria-label="music">&#9834;</button>
+      <button id="btnGyro" type="button" data-i18n-title="util.gyro" data-i18n-aria="util.gyro" title="gyro steering" aria-label="gyro steering">GYR</button>
       <button id="btnHelp" type="button" data-i18n-title="util.help" data-i18n-aria="util.help" title="help (H)" aria-label="help">?</button>
       <button id="btnRestart" type="button" data-i18n-title="util.restart" data-i18n-aria="util.restart" title="restart (R)" aria-label="restart">&#8635;</button>
     </div>
@@ -345,11 +386,14 @@
     <kbd>&#8593;</kbd>/<kbd>W</kbd> <span data-i18n="help.thrust">main engine (nose direction)</span><br>
     <kbd>&#8595;</kbd>/<kbd>S</kbd> <span data-i18n="help.retro">retro brake (kills drift, even in vacuum)</span><br>
     <kbd>Shift</kbd> <span data-i18n="help.boost">boost (higher speed cap)</span><br>
-    <kbd>Space</kbd> <span data-i18n="help.start">start / restart</span><br>
+    <kbd>Space</kbd> <span data-i18n="help.start">start / restart</span> &nbsp;<span data-i18n="help.fire">· fire lasers once upgraded</span><br>
+    <kbd>E</kbd> <span data-i18n="help.shield">toggle battleship shields (or tap the power meter)</span><br>
     <span data-i18n="help.gravity1">Earth has gravity &amp; air drag —</span><br>
     <span data-i18n="help.gravity2">space has neither. Survive for time!</span>
     <span class="touch-only" data-i18n="help.touch">touch: hold the sky — the ship flies toward it ·
-      ◀▶ strafe · ▲ thrust · ▼ reverse · BST boost</span>
+      ◀▶ strafe · ▲ thrust · ▼ reverse · BST boost · FIRE lasers</span>
+    <span class="touch-only" data-i18n="help.gyro">GYR: tilt to steer &amp; thrust · shake toggles shields ·
+      tap the power meter too</span>
   </div>
 
   <div id="pauseBanner" role="button" tabindex="-1" data-i18n="pause.banner">PAUSED — press P to resume</div>
@@ -360,6 +404,7 @@
       <button id="ctlRight" type="button" data-i18n-title="ctl.right" title="rotate right">&#8635;</button>
     </div>
     <div id="ctlR">
+      <button id="ctlFire" type="button" data-i18n-title="ctl.fire" title="fire lasers">FIRE</button>
       <button id="ctlBoost" class="small" type="button" data-i18n-title="ctl.boost" title="boost">BST</button>
       <button id="ctlRev" type="button" data-i18n-title="ctl.rev" title="reverse thrust">&#9660;</button>
       <button id="ctlBurn" class="big" type="button" data-i18n-title="ctl.burn" title="main engine">&#9650;</button>

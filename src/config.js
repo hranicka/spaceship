@@ -146,5 +146,23 @@ export const ORB_MAGNET_R = 175;  // px (at full scale): orbs curve toward boost
 export const ORB_MAGNET_ACC = 460; // px/s^2 pull acceleration while boosting
 export const pressureAt = t => Math.max(0, (t - PRESSURE_T0) / PRESSURE_TAU);
 
+/* battleship upgrade: after BSHIP_AT s of post-god space flight an upgrade
+   token waits on screen — flying into it transforms the ship. Gunfire and
+   shields share one power pool: shots cost power, raised shields drain it
+   per level (the pilot toggles them), absorbed hits cost a chunk and a
+   level. At 0 power the shields collapse and the guns go silent; power
+   drops refill the pool and raise a level */
+export const BSHIP_AT = 30;        // s after the god departs before the upgrade token arrives
+export const POWER_MAX = 100;      // shared weapon/shield pool
+export const LASER_COST = 3;       // power per shot
+export const FIRE_CD = 0.22;       // s between shots while holding fire
+export const LASER_SPEED = 900;    // px/s at full view scale
+export const LASER_LIFE = 0.9;     // s before a bolt fizzes out
+export const SHIELD_LEVELS = 3;    // battleship shield levels on upgrade
+export const SHIELD_DRAIN = 1.5;   // power/s per raised shield level (toggleable)
+export const SHIELD_HIT_COST = 12; // power per absorbed hit (also one level)
+export const POWER_REFILL = 40;    // power per power drop (also +1 shield level)
+export const KILL_BONUS = 20;      // score per laser kill
+
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

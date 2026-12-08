@@ -33,11 +33,12 @@ src/
   sim/
     physics.js        rocket integration — engine-agnostic
     world.js          star field, entity pool, spawns/culling — engine-agnostic
+    combat.js         battleship power pool, shield levels, fire gating — engine-agnostic
   scenes/
     TitleScene.js     splash over the pad
     FlightScene.js    the whole flight: run state, camera, god, rendering
     OverScene.js      game-over card
-  render/art.js       all vector drawing (hills, soft nebulae & subtle space backdrop, stars, ground + launch complex, joyful HOOMAN ship + Mach glow, visitors, satellites, debris, comets, meteors, god)
+  render/art.js       all vector drawing (hills, soft nebulae & subtle space backdrop, stars, ground + launch complex, joyful HOOMAN ship + battleship hull + Mach glow, shield bubbles & level rings, laser bolts, visitors, satellites, debris, comets, meteors, god)
   render/sky.js       cached screen-fixed sky-gradient texture
   audio/
     music.js          80s/90s Web Audio music engine (pad, earth, god organ, space synthwave)
@@ -45,8 +46,10 @@ src/
   ui/
     hud.js            run state -> DOM HUD bridge, overlays, and the top-band
                       measure the camera frames against (hudTopBottom)
-    actions.js        one action bus (start/pause/mute/music/help/restart)
+    actions.js        one action bus (start/pause/mute/music/help/restart/shield/gyro)
     controls.js       on-screen pad + hold-the-sky touch state
+    gyro.js           tilt steering + shake detection (pure map/shake helpers,
+                      sensor listeners attach on enable, iOS permission flow)
     i18n.js           language tables (en / cs), t() lookups, locale numbers,
                       the boot-time browser-locale pick
 sim.test.mjs          headless suite: sim layer + locale parity (npm test)
@@ -58,8 +61,10 @@ sim.test.mjs          headless suite: sim layer + locale parity (npm test)
 phase (`launch`, plus the internal `dying` state — the ship goes up as a
 fire bomb and the card waits for the blast to settle — and `over`), countdown, time,
 distance, altitude, hearts, shield, god state, the
-rocket `R`, the derived `groundY` and the crushed side `dmgSide` (picked
-once when the last heart lands). Everything the renderer draws is derived
+rocket `R`, the derived `groundY`, the crushed side `dmgSide` (picked
+once when the last heart lands) and the battleship combat object `c`
+(`sim/combat.js`: power pool, shield levels, fire cooldown) plus the laser
+`kills` counter. Everything the renderer draws is derived
 from `run` per frame — the hull-damage view included — so a restart always
 opens on one pristine pad state. It also owns the `World` instance,
 the launch-site solids (flag pole + tower legs + table side skims bounce)
@@ -90,8 +95,8 @@ both hand off to `Flight` (and toggle help with `H`) via the shared action bus.
 
 ## 4. Engine-agnostic sim layer
 
-`src/sim/physics.js` and `src/sim/world.js` import **no Phaser and no DOM** —
-just `config.js`. Entity and ship sizes **and movement rates** scale with the
+`src/sim/physics.js`, `src/sim/world.js` and `src/sim/combat.js` import
+**no Phaser and no DOM** — just `config.js`. Entity and ship sizes **and movement rates** scale with the
 view (`viewScale` through the same config), so the headless suite covers
 desktop and phone geometry alike. That is what makes the flight model, the exponential
 thin-shell atmosphere, the engine spool, the G telemetry, speed caps, retro
@@ -115,7 +120,15 @@ field); orb magnet pull under boost, bird tint variants, Golden Comet and
 Meteor Shower spawns/rescaling, weather balloons, omnidirectional UFOs,
 orbital belt satellites and space debris, `MAX_HEARTS = 4` heart orb drop,
 bolt `onBoltStrike`, free 360° unbounded rotation and damping;
-the subtle hull-damage leak and torque). When
+the subtle hull-damage leak and torque; the battleship combat pool —
+upgrade, per-level drain, pad idle, shot cost and cooldown, collapse at
+zero, hit absorption, refills — laser flight along the attitude, expiry,
+kills vs two-hit bigs, pass-through of ship and orbs, rescaling, monster
+hit points, the upgrade-token gate (one at a time, pickup, view-anchored
+persistence through a fast climb) and the power-drop roll; the shield
+toggle — free when down, draining and absorbing when up; the analog flight
+axes — proportional turn and throttle, keys overriding; and the gyro's
+pure tilt map and shake detector). When
 touching physics, extend the suite in
 the same change. World spawns also pause on a re-docked ship (`env.spawn`),
 run through the countdown via `env.cd` and scale with field pressure via
@@ -140,7 +153,11 @@ randomized chirps while a flock is on screen), **monster chatter** (a dry
 and fastest loudest), bird squawk and monster squeal (impact deaths), cloud
 poof, distant thunder rumble paired with the god's diving bolt zap on drop, the ship's death boom, blessing chime,
 shield-break shimmer, boost dash whoosh, caution alarm,
-balloon pop, UFO warble, structure thud (launch-site solids), plus gentle
+balloon pop, UFO warble, structure thud (launch-site solids), the
+battleship's voice — a pitch-varied diving sawtooth laser pew per shot, a
+rising power arpeggio over a saturated punch for the transformation, a
+short crystalline ping per absorbed shield hit and a sagging two-tone
+power-down when the pool runs dry — plus gentle
 title-screen wind/birdsong and game-over cosmic drone ambience.
 **The 80s/90s soundtrack** (`src/audio/music.js`) drives four thematic modes
 through a look-ahead scheduler: `pad` (launchpad bass & hi-hat groove), `earth`
@@ -165,9 +182,10 @@ state; restart rebuilds the run, world and HUD from scratch.
 
 ## 6. UI wiring
 
-UI actions (start / pause / mute / help / restart) flow through
-`src/ui/actions.js`, so keyboard handlers, utility buttons and overlay taps
-share one handler per scene; subscribers unsubscribe on scene shutdown.
+UI actions (start / pause / mute / help / restart / shield / gyro on-off)
+flow through `src/ui/actions.js`, so keyboard handlers, utility buttons,
+the tappable power meter, the shake detector and overlay taps share one
+handler per scene; subscribers unsubscribe on scene shutdown.
 The UI language is picked once at boot from the browser's locale
 (`src/ui/i18n.js`): any `cs*` tag gets Czech, everything else English. Both
 dictionaries hold the same keys — the suite checks parity — static DOM text
@@ -177,11 +195,22 @@ titles and the touch-device hint overrides go through `t()` (titles travel
 as keys through the Over scene), and
 numbers follow the locale decimal comma (`num`, `fmtTime`).
 Touch controls (`src/ui/controls.js`) expose a plain state object — the pad
-buttons plus the held point in the sky for touch-to-fly — merged with the
-keyboard state each frame; both schemes are always equivalent, and the
+buttons (including `FIRE`, shown by the `body.battleship` class only once
+upgraded) plus the held point in the sky for touch-to-fly — merged with the
+keyboard state each frame (`Space` doubles as the fire key in flight, `E`
+toggles the shields); both
+schemes are always equivalent, and the
 flight scene turns the held point into burn and strafe toward the finger.
+The **GYR** utility button switches to gyro steering (`src/ui/gyro.js`):
+calibrated tilt drives the analog turn/throttle axes, a shake emits the
+shield action, `body.gyro` yields the pad's steer/thrust buttons (FIRE and
+BST stay), and the sky-finger rests while tilt flies. The sensor listeners
+attach only on enable (iOS permission prompted on the tap); the pure tilt
+map and shake detector are exported for the headless suite.
 `src/ui/hud.js` bridges run state to the DOM once per frame — writing only
 the values that changed, so a static HUD costs no layout per frame —
+drives the battleship power meter (`#powerTag`: quantized pool fill, three
+shield pips, low-power red state) and the battle phase-chip regime,
 flashes the hurt's red edge vignette (`hitFlash`), toggles the centered pause
 banner and milestone toasts, clears held touch inputs when opening overlays, and owns the overlays
 (title card, help, game-over card with distance/score/bests and

@@ -279,7 +279,50 @@ function shipPart(key, make){
 }
 /* hull damage by hearts: `dmg` { level: 0..2, side: -1|0|1 } — 0 pristine,
    1 bold scratches, 2 the scratches plus a crushed leaking side (bite,
-   bent fin, cracked pod) */
+   bent fin, cracked pod). Shared by both hulls: the scars sit in the same
+   local space on the rocket and the battleship */
+function drawHullDamage(g, t, dmg){
+  if (!dmg || dmg.level < 1) return;
+  g.lineStyle(3, INK, 1);
+  g.lineBetween(-13, 4, -6, 10);
+  g.lineBetween(9, -16, 15, -9);
+  g.lineBetween(-3, 26, 4, 31);
+  g.lineBetween(-16, -8, -10, -2);
+  g.lineBetween(6, 16, 12, 22);
+  g.fillStyle(0x6b5a44, 0.55);
+  g.fillEllipse(-9, 15, 12, 7);
+  g.fillEllipse(11, -4, 10, 6);
+  g.fillEllipse(2, 34, 8, 5);
+  if (dmg.level < 2) return;
+  const s = dmg.side || 1;
+  const bite = shipPart("bite" + s, () => [
+    { x: s * 10, y: -10 }, { x: s * 20, y: -14 }, { x: s * 27, y: -4 },
+    { x: s * 22, y: 4 }, { x: s * 28, y: 12 }, { x: s * 16, y: 14 },
+    { x: s * 11, y: 2 }]);
+  g.fillStyle(0x2f2117, 1); g.fillPoints(bite, true);
+  ink(g, 3); g.strokePoints(bite, true);
+  g.lineStyle(2, 0x9a9a9a, 1);            // exposed ribs
+  g.lineBetween(s * 14, -4, s * 24, -2);
+  g.lineBetween(s * 13, 5, s * 22, 7);
+  g.fillStyle(0x4a3b2a, 0.45);            // scorch trailing aft
+  g.fillEllipse(s * 17, 24, 15, 8);
+  g.fillEllipse(s * 21, 34, 9, 5);
+  const pod = shipPart("pod" + s, () => [ // the cracked side thruster
+    { x: s * 22, y: 6 }, { x: s * 31, y: 3 },
+    { x: s * 33, y: 12 }, { x: s * 24, y: 15 }]);
+  g.fillStyle(0x777c83, 1); g.fillPoints(pod, true);
+  g.lineStyle(2, INK, 1); g.strokePoints(pod, true);
+  g.lineBetween(s * 26, 6, s * 28, 9);
+  g.lineBetween(s * 28, 9, s * 26, 12);
+  if (Math.sin(t * 23) > 0.65){
+    const spx = s * 32, spy = 8;
+    g.lineStyle(2.5, YELLOW, 1);
+    g.lineBetween(spx, spy, spx + s * 6, spy - 5);
+    g.lineBetween(spx + s * 6, spy - 5, spx + s * 3, spy - 10);
+    g.lineStyle(1.5, WHITE, 1);
+    g.lineBetween(spx, spy, spx + s * 5, spy + 4);
+  }
+}
 export function drawShip(g, thrust, t, dmg, boost = false){
   /* 3-layer flame behind the nozzle: throttle + boost animate length */
   if (thrust > 0){
@@ -356,52 +399,150 @@ export function drawShip(g, thrust, t, dmg, boost = false){
   g.lineStyle(3.2, YELLOW, 1); g.strokeCircle(0, -7, 11);
   ink(g, 3); g.strokeCircle(0, -7, 12);
   drawMeatball(g, 0, 24, 13.5);
-  /* hull damage: scratches — bold ink nicks and soot smudges — from two
-     hearts down, and one heart adds the crushed leaking side on top of
-     them: bite out of the plating, exposed ribs, scorch and the cracked
-     thruster pod the leak escapes from */
-  if (dmg && dmg.level >= 1){
-    g.lineStyle(3, INK, 1);
-    g.lineBetween(-13, 4, -6, 10);
-    g.lineBetween(9, -16, 15, -9);
-    g.lineBetween(-3, 26, 4, 31);
-    g.lineBetween(-16, -8, -10, -2);
-    g.lineBetween(6, 16, 12, 22);
-    g.fillStyle(0x6b5a44, 0.55);
-    g.fillEllipse(-9, 15, 12, 7);
-    g.fillEllipse(11, -4, 10, 6);
-    g.fillEllipse(2, 34, 8, 5);
-  }
-  if (dmg && dmg.level >= 2){
-    const s = dmg.side || 1;
-    const bite = shipPart("bite" + s, () => [
-      { x: s * 10, y: -10 }, { x: s * 20, y: -14 }, { x: s * 27, y: -4 },
-      { x: s * 22, y: 4 }, { x: s * 28, y: 12 }, { x: s * 16, y: 14 },
-      { x: s * 11, y: 2 }]);
-    g.fillStyle(0x2f2117, 1); g.fillPoints(bite, true);
-    ink(g, 3); g.strokePoints(bite, true);
-    g.lineStyle(2, 0x9a9a9a, 1);            // exposed ribs
-    g.lineBetween(s * 14, -4, s * 24, -2);
-    g.lineBetween(s * 13, 5, s * 22, 7);
-    g.fillStyle(0x4a3b2a, 0.45);            // scorch trailing aft
-    g.fillEllipse(s * 17, 24, 15, 8);
-    g.fillEllipse(s * 21, 34, 9, 5);
-    const pod = shipPart("pod" + s, () => [ // the cracked side thruster
-      { x: s * 22, y: 6 }, { x: s * 31, y: 3 },
-      { x: s * 33, y: 12 }, { x: s * 24, y: 15 }]);
-    g.fillStyle(0x777c83, 1); g.fillPoints(pod, true);
-    g.lineStyle(2, INK, 1); g.strokePoints(pod, true);
-    g.lineBetween(s * 26, 6, s * 28, 9);
-    g.lineBetween(s * 28, 9, s * 26, 12);
-    if (Math.sin(t * 23) > 0.65){
-      const spx = s * 32, spy = 8;
-      g.lineStyle(2.5, YELLOW, 1);
-      g.lineBetween(spx, spy, spx + s * 6, spy - 5);
-      g.lineBetween(spx + s * 6, spy - 5, spx + s * 3, spy - 10);
-      g.lineStyle(1.5, WHITE, 1);
-      g.lineBetween(spx, spy, spx + s * 5, spy + 4);
+  drawHullDamage(g, t, dmg);
+}
+
+/* the battleship hull: armored steel plating over the same silhouette as
+   the rocket (nose, fins and tail reach the same extents, so collisions,
+   camera margins and the pad rest all stay valid), twin nose cannons,
+   twin engine bells and a red ram nose — the HOOMAN still flies it */
+const BS_BODY = [
+  { x: -18, y: -30 }, { x: -26, y: -12 }, { x: -24, y: 30 }, { x: -16, y: 44 },
+  { x: 16, y: 44 }, { x: 24, y: 30 }, { x: 26, y: -12 }, { x: 18, y: -30 },
+];
+const BS_SHADE_R = [
+  { x: 12, y: -29 }, { x: 20, y: -12 }, { x: 18, y: 30 }, { x: 12, y: 43 },
+  { x: 16, y: 44 }, { x: 24, y: 30 }, { x: 26, y: -12 }, { x: 18, y: -30 },
+];
+const BS_NOSE = [
+  { x: 0, y: -60 }, { x: 12, y: -44 }, { x: 18, y: -30 },
+  { x: -18, y: -30 }, { x: -12, y: -44 },
+];
+const BS_NOZZLE_L = [{ x: -16, y: 44 }, { x: -4, y: 44 }, { x: -2, y: 51 }, { x: -18, y: 51 }];
+const BS_NOZZLE_R = [{ x: 4, y: 44 }, { x: 16, y: 44 }, { x: 18, y: 51 }, { x: 2, y: 51 }];
+export function drawBattleship(g, thrust, t, dmg, boost = false){
+  /* twin flames: shorter and angrier than the rocket's single plume */
+  if (thrust > 0){
+    const f = 1 + Math.sin(t * 46) * 0.16;
+    const len = 40 * thrust * f;
+    for (const nx of [-10, 10]){
+      const outer = poolTake(9);
+      qInto(outer, nx - 8, 48, nx, 48 + len, nx + 8, 48, 8);
+      fill(g, 0xff6a1a); g.fillPoints(outer, true);
+      ink(g, 3.5); g.strokePoints(outer, true);
+      const mid = poolTake(9);
+      qInto(mid, nx - 5, 48, nx, 48 + len * 0.66, nx + 5, 48, 8);
+      fill(g, YELLOW); g.fillPoints(mid, true);
+      const core = poolTake(9);
+      qInto(core, nx - 2.5, 48, nx, 48 + len * 0.34, nx + 2.5, 48, 8);
+      fill(g, WHITE); g.fillPoints(core, true);
     }
   }
+  /* twin nozzle bells */
+  for (const bell of [BS_NOZZLE_L, BS_NOZZLE_R]){
+    fill(g, 0x565b63); g.fillPoints(bell, true);
+    ink(g, 3.5); g.strokePoints(bell, true);
+  }
+  if (thrust > 0.04){
+    g.fillStyle(0xff8c1a, Math.min(1, thrust));
+    g.fillRect(-15, 45, 10, 3); g.fillRect(5, 45, 10, 3);
+  }
+  /* armored fins: angular plates, bent and cracked on the crushed side */
+  for (const s of [-1, 1]){
+    const bent = dmg && dmg.level >= 2 && dmg.side === s;
+    const fin = shipPart("bsfin_" + s + (bent ? 1 : 0), () => bent
+      ? [{ x: s * 22, y: 16 }, { x: s * 33, y: 28 }, { x: s * 30, y: 44 }, { x: s * 20, y: 40 }]
+      : [{ x: s * 22, y: 14 }, { x: s * 44, y: 30 }, { x: s * 40, y: 50 }, { x: s * 20, y: 42 }]);
+    fill(g, 0x8a95a1); g.fillPoints(fin, true);
+    ink(g, 4.5); g.strokePoints(fin, true);
+    if (!bent){
+      g.lineStyle(2.5, RED, 0.9);
+      g.lineBetween(s * 26, 22, s * 38, 42);
+    } else {
+      g.lineStyle(2, INK, 1);
+      g.lineBetween(s * 26, 26, s * 30, 32);
+      g.lineBetween(s * 30, 32, s * 27, 37);
+    }
+  }
+  /* steel body with plate lines and rivets */
+  fill(g, 0xb8c2cc); g.fillPoints(BS_BODY, true);
+  g.fillStyle(0x8a95a1, 0.8); g.fillPoints(BS_SHADE_R, true);
+  ink(g, 5.5); g.strokePoints(BS_BODY, true);
+  g.lineStyle(2, 0x6b7684, 0.9);
+  g.lineBetween(-24, 2, 24, 2);
+  g.lineBetween(-22, 18, 22, 18);
+  g.fillStyle(0x6b7684, 1);
+  for (const [rx, ry] of [[-19, -6], [19, -6], [-18, 10], [18, 10], [-16, 26], [16, 26]])
+    g.fillCircle(rx, ry, 1.6);
+  /* red ram nose + yellow collar */
+  fill(g, RED); g.fillPoints(BS_NOSE, true);
+  g.lineStyle(2.5, 0xff7b73, 0.85); g.lineBetween(-3, -52, -10, -38);
+  ink(g, 5); g.strokePoints(BS_NOSE, true);
+  fill(g, YELLOW); g.fillRect(-18, -31, 36, 4);
+  ink(g, 2.5); g.strokeRect(-18, -31, 36, 4);
+  /* twin laser cannons flanking the nose */
+  for (const s of [-1, 1]){
+    fill(g, 0x5b6570); g.fillRect(s * 12 - 2.6, -54, 5.2, 28);
+    ink(g, 2.8); g.strokeRect(s * 12 - 2.6, -54, 5.2, 28);
+    fill(g, YELLOW); g.fillRect(s * 12 - 2.6, -54, 5.2, 3);
+    fill(g, 0x8a95a1); g.fillRect(s * 12 - 4, -30, 8, 7);
+    ink(g, 2.2); g.strokeRect(s * 12 - 4, -30, 8, 7);
+  }
+  /* armored cockpit: steel bezel, the same HOOMAN face — brow set for war */
+  fill(g, 0x3b78b8); g.fillCircle(0, -7, 10.5);
+  fill(g, WHITE); g.fillCircle(0, -5, 8.2);
+  fill(g, 0xfcd7b0); g.fillCircle(0, -5, 6.2);
+  fill(g, 0xff8a80); g.fillCircle(-3.6, -3.4, 1.5); g.fillCircle(3.6, -3.4, 1.5);
+  fill(g, INK); g.fillCircle(-2.2, -6.4, 1.3); g.fillCircle(2.2, -6.4, 1.3);
+  g.fillStyle(WHITE, 0.9); g.fillCircle(-2.6, -6.9, 0.55); g.fillCircle(1.8, -6.9, 0.55);
+  g.lineStyle(1.6, INK, 1);
+  g.lineBetween(-3.8, -9.2, -1, -8.2);
+  g.lineBetween(3.8, -9.2, 1, -8.2);
+  if (dmg && dmg.level >= 2){
+    fill(g, INK); g.fillCircle(0, -2.5, 1.7);
+  } else if (boost || thrust > 1.25){
+    fill(g, 0xd84315); g.fillEllipse(0, -2.8, 5, 3.6);
+  } else {
+    g.lineStyle(1.7, INK, 1);
+    const sm = poolTake(5);
+    qInto(sm, -2.6, -2.6, 0, -1.4, 2.6, -2.6, 4);
+    g.strokePoints(sm, false);
+  }
+  g.fillStyle(WHITE, 0.45); g.fillCircle(-4.5, -11.5, 2.5);
+  g.lineStyle(3.2, 0x8a95a1, 1); g.strokeCircle(0, -7, 11);
+  ink(g, 3); g.strokeCircle(0, -7, 12);
+  drawMeatball(g, 0, 28, 10);
+  drawHullDamage(g, t, dmg);
+}
+
+/* the battleship's own shield: one breathing ring per remaining level with
+   a node orbiting for each — the pips read the same as the HUD's */
+export function drawBattleshipShield(g, t, lvl){
+  const w = Math.sin(t * 5);
+  const r = 52 + lvl * 5 + w * 3;
+  g.lineStyle(3 + lvl, 0x7ec8ff, 0.3 + 0.12 * lvl + 0.15 * w);
+  g.strokeCircle(0, 0, r);
+  g.lineStyle(1.6, WHITE, 0.4 - 0.2 * w);
+  g.strokeCircle(0, 0, r - 6);
+  for (let i = 0; i < lvl; i++){
+    const a = t * 2.6 + i * (6.283 / lvl);
+    g.fillStyle(WHITE, 0.6 + 0.3 * Math.sin(t * 8 + i * 2.1));
+    g.fillCircle(Math.cos(a) * r, Math.sin(a) * r, 2.6);
+  }
+}
+
+/* a player laser bolt: two-pass glow-over-core tracer along its flight,
+   the house energy-beam style in weapon green */
+export function drawLaser(g, e){
+  const k = e.r / 6;
+  const sp = Math.hypot(e.vx, e.vy) || 1;
+  const ux = e.vx / sp, uy = e.vy / sp;
+  const tx = e.x - ux * 24 * k, ty = e.y - uy * 24 * k;
+  g.lineStyle(7 * k, 0x58ff9b, 0.5);
+  g.lineBetween(tx, ty, e.x, e.y);
+  g.lineStyle(2.6 * k, WHITE, 0.95);
+  g.lineBetween(tx, ty, e.x, e.y);
+  g.fillStyle(0xb9ffd6, 0.9); g.fillCircle(e.x, e.y, 2.6 * k);
 }
 export function drawMach(g, mach, t){
   if (mach <= 0.05) return;
@@ -478,11 +619,18 @@ export function drawCloud(g, e){
 export function drawOrb(g, e, t){
   const k = e.r / 18;
   const pulse = 1 + 0.1 * Math.sin(t * 5 + e.ph);
-  const core = e.sub === "shield" ? 0x7ec8ff : e.sub === "repair" ? 0xff6b8b : e.sub === "heart" ? 0xff4747 : YELLOW;
-  const aura = e.sub === "shield" ? 0xc5e8ff : e.sub === "repair" ? 0xffb3c4 : e.sub === "heart" ? 0xffdf70 : 0xffe994;
+  const core = e.sub === "shield" ? 0x7ec8ff : e.sub === "repair" ? 0xff6b8b
+    : e.sub === "heart" ? 0xff4747 : e.sub === "power" ? 0x58e08a : YELLOW;
+  const aura = e.sub === "shield" ? 0xc5e8ff : e.sub === "repair" ? 0xffb3c4
+    : e.sub === "heart" ? 0xffdf70 : e.sub === "power" ? 0xb9ffd6 : 0xffe994;
   if (e.pulled){
     g.lineStyle(2.5 * k, WHITE, 0.55 + 0.35 * Math.sin(t * 22));
     g.strokeCircle(e.x, e.y, e.r * 1.62);
+  }
+  if (e.sub === "upgrade"){
+    /* the token announces itself: a slow gold beacon ring around the orb */
+    g.lineStyle(3 * k, YELLOW, 0.45 + 0.3 * Math.sin(t * 3.4 + e.ph));
+    g.strokeCircle(e.x, e.y, e.r * 1.75 * pulse);
   }
   g.fillStyle(aura, e.sub === "heart" ? 0.45 : 0.32); g.fillCircle(e.x, e.y, e.r * 1.38 * pulse);
   fill(g, core); g.fillCircle(e.x, e.y, e.r);
@@ -502,6 +650,22 @@ export function drawOrb(g, e, t){
     g.fillCircle(e.x - 4 * k, e.y - 2 * k, 4.4 * k);
     g.fillCircle(e.x + 4 * k, e.y - 2 * k, 4.4 * k);
     g.fillTriangle(e.x - 8.2 * k, e.y - 0.5 * k, e.x + 8.2 * k, e.y - 0.5 * k, e.x, e.y + 8.5 * k);
+  } else if (e.sub === "power"){
+    const bolt = poolTake(6);
+    const bp = [[2, -8], [-5, 1], [-1, 1], [-2, 8], [5, -1], [1, -1]];
+    for (let i = 0; i < 6; i++){
+      bolt[i].x = e.x + bp[i][0] * k;
+      bolt[i].y = e.y + bp[i][1] * k;
+    }
+    fill(g, WHITE); g.fillPoints(bolt, true);
+  } else if (e.sub === "upgrade"){
+    /* a tiny battleship glyph: ram nose, hull and fins */
+    fill(g, WHITE);
+    g.fillTriangle(e.x, e.y - 9 * k, e.x + 5 * k, e.y - 1 * k, e.x - 5 * k, e.y - 1 * k);
+    g.fillRect(e.x - 4 * k, e.y - 1 * k, 8 * k, 7 * k);
+    g.fillTriangle(e.x - 4 * k, e.y + 1 * k, e.x - 9 * k, e.y + 7 * k, e.x - 4 * k, e.y + 6 * k);
+    g.fillTriangle(e.x + 4 * k, e.y + 1 * k, e.x + 9 * k, e.y + 7 * k, e.x + 4 * k, e.y + 6 * k);
+    fill(g, RED); g.fillTriangle(e.x, e.y - 9 * k, e.x + 2.4 * k, e.y - 5 * k, e.x - 2.4 * k, e.y - 5 * k);
   } else {
     const pts = poolTake(8);
     for (let i = 0; i < 8; i++){
@@ -599,6 +763,11 @@ export function drawMonster(g, e, rx, ry, t){
     grin[i].y = e.y + e.r * (i % 2 ? 0.4 : 0.55);
   }
   g.lineStyle(Math.max(2, 3 * k), INK, 1); g.strokePoints(grin, false);
+  /* a laser hit flashes the creature white for a beat */
+  if (e.hitT > 0){
+    g.fillStyle(WHITE, Math.min(0.85, e.hitT * 4.5));
+    g.fillEllipse(e.x, e.y, e.r * 2.05, e.r * 1.75);
+  }
 }
 export function drawSatellite(g, e, t){
   const k = e.r / 25;

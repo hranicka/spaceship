@@ -1,4 +1,4 @@
-import { rnd, clamp, MON_HUES, MON_CAP, ORB_LOW_ALT, ORB_CAP, ORB_MAGNET_R, ORB_MAGNET_ACC, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, BALLOON_MIN_ALT, BALLOON_MAX_ALT, UFO_MIN_ALT, SKY_CLEAR, viewScale, WHITE, STAR_WARM, STAR_COOL } from "../config.js";
+import { rnd, clamp, MON_HUES, MON_CAP, ORB_LOW_ALT, ORB_CAP, ORB_MAGNET_R, ORB_MAGNET_ACC, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, BALLOON_MIN_ALT, BALLOON_MAX_ALT, UFO_MIN_ALT, SKY_CLEAR, LASER_SPEED, LASER_LIFE, POWER_MAX, viewScale, WHITE, STAR_WARM, STAR_COOL } from "../config.js";
 
 /* squared distance — compare against squared radii */
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
@@ -55,6 +55,7 @@ export class World {
     this.tBalloon = rnd(1.8, 3.2); this.tUfo = rnd(2.2, 4.0);
     this.tSat = rnd(1.6, 2.8); this.tDebris = rnd(0.8, 1.5);
     this.tComet = rnd(26, 38); this.tShower = rnd(30, 44);
+    this.tUpg = 0;
     this.cloudSlow = 0;
     this.t = 0;
   }
@@ -129,11 +130,14 @@ export class World {
       dvx: (Math.random() < 0.5 ? -1 : 1) * rnd(40, 75) * s,
       r: (big ? 40 : 24) * s, ph: Math.random() * 6.28, seed: Math.random() * 6.28,
       hue: MON_HUES[Math.random() * 4 | 0], par: 0.8, sndT: rnd(0.05, 0.5),
+      hp: big ? 2 : 1, hitT: 0,
       lunge: 0, lungeCd: rnd(1.5, 3.0) });
   }
-  spawnOrb(vx0, vx1, vy0, vy1, alt, hearts, hasShield, pressure, s = 1){
+  spawnOrb(vx0, vx1, vy0, vy1, alt, hearts, hasShield, pressure, s = 1,
+           battleship = false, power = POWER_MAX){
     let sub = "score";
-    if (alt >= 24){
+    if (battleship && alt >= 50 && power < POWER_MAX && Math.random() < 0.30) sub = "power";
+    else if (alt >= 24){
       if (hearts < 3 && Math.random() < 0.28) sub = "repair";
       else if (hearts === 3 && alt >= 45 && Math.random() < 0.14) sub = "heart";
       else if (!hasShield && alt >= 50 && Math.random() < 0.20) sub = "shield";
@@ -142,6 +146,23 @@ export class World {
       x: rnd(vx0 + 110, vx1 - 110), y: vy0 - 40,
       vx: rnd(-28, 28) * s, vy: rnd(30, 60) * s,
       r: 18 * s, ph: Math.random() * 6.28, par: 0.75 });
+  }
+  /* the battleship upgrade token: a bigger gold orb that arrives inside
+     the view and waits there — distinctive enough to read as "the thing
+     you are waiting for" among the drops */
+  spawnUpgrade(vx0, vx1, vy0, vy1, s = 1){
+    this.ents.push({ kind: "orb", sub: "upgrade",
+      x: rnd(vx0 + 110, vx1 - 110),
+      y: rnd(vy0 + 100 * s, vy0 + (vy1 - vy0) * 0.35),
+      vx: 0, vy: 0,
+      r: 26 * s, ph: Math.random() * 6.28, par: 0.75 });
+  }
+  /* a player laser bolt: straight flight along the ship's nose direction,
+     short-lived, deadly to monsters only */
+  spawnLaser(x, y, ang, s = 1){
+    this.ents.push({ kind: "laser", x, y, ang,
+      vx: Math.sin(ang) * LASER_SPEED * s, vy: -Math.cos(ang) * LASER_SPEED * s,
+      r: 6 * s, life: LASER_LIFE, ph: 0, par: 1 });
   }
   spawnBalloon(vx0, vx1, vy0, vy1, s = 1, hover = false){
     const fromLeft = Math.random() < 0.5;
@@ -212,6 +233,7 @@ export class World {
       else if (e.kind === "bird"){ e.r *= k; e.sz *= k; }
       else if (e.kind === "mon"){ e.r *= k; e.sink *= k; e.dvx *= k; }
       else if (e.kind === "bolt"){ e.r *= k; e.w *= k; }
+      else if (e.kind === "laser"){ e.r *= k; e.vx *= k; e.vy *= k; }
       else if (e.kind === "orb"){ e.r *= k; e.vx *= k; e.vy *= k; }
       else if (e.kind === "comet" || e.kind === "meteor"){ e.r *= k; e.vx *= k; e.vy *= k; }
       else if (e.kind === "balloon" || e.kind === "ufo" || e.kind === "satellite" || e.kind === "debris"){
@@ -309,6 +331,7 @@ export class World {
           this.cloudSlow = Math.min(180, this.cloudSlow + 600 * s * dt);
         }
       } else if (e.kind === "mon"){
+        if (e.hitT > 0) e.hitT = Math.max(0, e.hitT - dt);
         /* space fauna: debris-like sink, bob and sway — and a hunt that
            scales with the ship's speed, so a cruising ship is under real
            pressure: hunters dive at 325 px/s, zigs weave in at 174, and
@@ -387,8 +410,19 @@ export class World {
             if (sp > maxSp){ e.vx = e.vx / sp * maxSp; e.vy = e.vy / sp * maxSp; }
           } else e.pulled = false;
         } else e.pulled = false;
-        e.y += e.vy * dt;
-        e.x += Math.sin(e.ph * 0.9) * 26 * s * dt;
+        if (e.sub === "upgrade"){
+          /* the token waits on screen: it cancels the world stream, bobs
+             gently and stays inside the view until the ship takes it —
+             the upgrade is never missed to the scroll */
+          e.y -= climbPx * dt * (e.par || 1);
+          if (!e.pulled){ e.vx = 0; e.vy = 0; }
+          e.y += (e.vy || 0) * dt + Math.sin(e.ph * 0.8) * 16 * s * dt;
+          e.x = clamp(e.x, vx0 + 60 * s, vx1 - 60 * s);
+          e.y = clamp(e.y, vy0 + 80 * s, vy1 - 80 * s);
+        } else {
+          e.y += e.vy * dt;
+          e.x += Math.sin(e.ph * 0.9) * 26 * s * dt;
+        }
         if (!e.dead && shipHits(e, R, s)){
           e.dead = true;
           env.onOrb && env.onOrb(e);
@@ -485,6 +519,29 @@ export class World {
               e.grazed = true; e.near = false;
               env.onGraze && env.onGraze(e);
             }
+          }
+        }
+      } else if (e.kind === "laser"){
+        e.y += (e.vy || 0) * dt;
+        e.life -= dt;
+        if (e.life <= 0){ e.gone = true; continue; }
+        /* monsters only: a bolt hits the first creature it touches — big
+           ones soak two shots — and dies with it, never hurting the ship */
+        for (const m of this.ents){
+          if (m.kind !== "mon" || m.dead) continue;
+          const rr = e.r + m.r;
+          if ((e.x - m.x) ** 2 + (e.y - m.y) ** 2 < rr * rr){
+            e.dead = true;
+            m.hp = (m.hp ?? 1) - 1;
+            m.hitT = 0.18;
+            if (m.hp <= 0){
+              m.dead = true;
+              env.onDie && env.onDie(m);
+              env.onLaserHit && env.onLaserHit(m, true);
+            } else {
+              env.onLaserHit && env.onLaserHit(m, false);
+            }
+            break;
           }
         }
       }
@@ -594,7 +651,19 @@ export class World {
       let no = 0; for (const e of this.ents) if (e.kind === "orb") no++;
       this.tOrb = alt >= GOD_ALT ? rnd(2.8, 4.6) : rnd(1.8, 3.0);
       if (no < ORB_CAP)
-        this.spawnOrb(vx0, vx1, vy0, vy1, alt, env.hearts ?? 3, !!env.hasShield, pressure, s);
+        this.spawnOrb(vx0, vx1, vy0, vy1, alt, env.hearts ?? 3, !!env.hasShield, pressure, s,
+                      !!env.battleship, env.power ?? POWER_MAX);
+    }
+    /* the upgrade token: once earned, one waits on screen at a time — it
+       never scrolls away, so the gate only ever spawns the first one */
+    if (env.upgradeReady && !env.battleship && cd <= 0 && !env.godActive){
+      this.tUpg -= dt;
+      let has = false;
+      for (const e of this.ents) if (e.kind === "orb" && e.sub === "upgrade") has = true;
+      if (!has && this.tUpg <= 0){
+        this.tUpg = rnd(10, 16);
+        this.spawnUpgrade(vx0, vx1, vy0, vy1, s);
+      }
     }
     if (spawnOn && cd <= 0 && !env.godActive && alt >= GOD_ALT){
       this.tComet -= dt;

@@ -2,9 +2,13 @@
 import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt, SPOOL_START,
          pressureAt, PRESSURE_T0, PRESSURE_TAU, MON_CAP, ORB_LOW_ALT, ORB_CAP,
          ORB_MAGNET_R, ORB_MAGNET_ACC, BALLOON_MIN_ALT, UFO_MIN_ALT, MAX_HEARTS,
-         viewScale, VIEW_MIN, padGroundY, camZone, padCamY, CAM_LAG } from "./src/config.js";
+         viewScale, VIEW_MIN, padGroundY, camZone, padCamY, CAM_LAG,
+         POWER_MAX, LASER_COST, FIRE_CD, LASER_SPEED, LASER_LIFE,
+         SHIELD_LEVELS, SHIELD_DRAIN, SHIELD_HIT_COST, POWER_REFILL } from "./src/config.js";
 import { makeRocket, stepRocket } from "./src/sim/physics.js";
 import { World, shipHits } from "./src/sim/world.js";
+import { makeCombat, upgradeShip, stepCombat, absorbHit, refillPower, toggleShield } from "./src/sim/combat.js";
+import { mapTilt, shakeStep } from "./src/ui/gyro.js";
 import { LOCALES, t as tr, setLang, detectLang, num, fmtTime } from "./src/ui/i18n.js";
 
 const W = 1280, H = 800;
@@ -907,6 +911,269 @@ for (const [w, h] of [[1280, 800], [390, 844], [844, 390], [640, 480]]){
   if (Math.abs(((h - 196) - padCamY(w, h)) - h * z.y1) > 1e-9) padOk = false;
 }
 ok(padOk, "the pad framing rests the docked rocket on the zone's bottom edge");
+
+/* battleship combat: one shared power pool for guns and shields */
+const c0 = makeCombat();
+ok(!c0.battleship && c0.power === 0 && stepCombat(c0, dt, true, true) === 0,
+   "a plain rocket has no combat systems — fire does nothing");
+upgradeShip(c0);
+ok(c0.battleship && c0.power === POWER_MAX && c0.shieldLvl === SHIELD_LEVELS,
+   "the upgrade token fills the pool and raises all shield levels");
+const cDrain = makeCombat(); upgradeShip(cDrain);
+for (let i = 0; i < 60; i++) stepCombat(cDrain, dt, false, true);
+ok(Math.abs(cDrain.power - (POWER_MAX - SHIELD_DRAIN * SHIELD_LEVELS)) < 0.05,
+   "active shields drain the pool per level (" + cDrain.power.toFixed(1) + " after 1 s)");
+const cPad = makeCombat(); upgradeShip(cPad);
+for (let i = 0; i < 60; i++) stepCombat(cPad, dt, true, false);
+ok(cPad.power === POWER_MAX && cPad.shieldLvl === SHIELD_LEVELS,
+   "docked on the pad the systems idle — no drain, no gunfire");
+const cFire = makeCombat(); upgradeShip(cFire);
+ok((stepCombat(cFire, dt, true, true) & 1) === 1 &&
+   Math.abs(cFire.power - (POWER_MAX - LASER_COST - SHIELD_DRAIN * SHIELD_LEVELS * dt)) < 1e-9,
+   "holding fire pays the shot cost immediately");
+let held = 0;
+for (let i = 0; i < 5; i++) held += stepCombat(cFire, dt, true, true) & 1;
+ok(held === 0, "the cooldown gates held fire");
+let after = 0;
+for (let i = 0; i < 10; i++) after += stepCombat(cFire, dt, true, true) & 1;
+ok(after === 1, "fire answers again once the cooldown expires");
+const cDry = makeCombat(); upgradeShip(cDry);
+cDry.power = 0.01; cDry.shieldLvl = 1;
+ok((stepCombat(cDry, dt, false, true) & 2) === 2 && cDry.power === 0 && cDry.shieldLvl === 0,
+   "the last sliver of power collapses the shields");
+ok(stepCombat(cDry, dt, true, true) === 0, "an empty pool fires nothing");
+const cLast = makeCombat(); upgradeShip(cLast);
+cLast.power = LASER_COST; cLast.shieldLvl = 0;
+ok(stepCombat(cLast, dt, true, true) === 3 && cLast.power === 0,
+   "a shot that exactly empties the pool reports fire and collapse together");
+const cGuns = makeCombat(); upgradeShip(cGuns);
+cGuns.shieldLvl = 0;
+ok((stepCombat(cGuns, dt, true, true) & 1) === 1,
+   "guns still fire with the shields down while power remains");
+const cHit = makeCombat(); upgradeShip(cHit);
+ok(absorbHit(cHit) && cHit.shieldLvl === SHIELD_LEVELS - 1 &&
+   cHit.power === POWER_MAX - SHIELD_HIT_COST,
+   "an absorbed hit costs one level and a chunk of power");
+while (cHit.shieldLvl > 0) absorbHit(cHit);
+ok(!absorbHit(cHit), "no levels left — the hit goes through to the hull");
+const cSliver = makeCombat(); upgradeShip(cSliver);
+cSliver.power = 5;
+ok(absorbHit(cSliver) && cSliver.power === 0 && cSliver.shieldLvl === 0,
+   "absorbing on the last sliver collapses whatever levels remain");
+const cRef = makeCombat(); upgradeShip(cRef);
+cRef.power = 0; cRef.shieldLvl = 0;
+refillPower(cRef);
+ok(cRef.power === POWER_REFILL && cRef.shieldLvl === 1,
+   "a power drop refills the pool and raises one level");
+refillPower(cRef); refillPower(cRef); refillPower(cRef);
+ok(cRef.power === POWER_MAX && cRef.shieldLvl === SHIELD_LEVELS,
+   "refills cap at the pool maximum and full shields");
+
+/* laser bolts: straight flight along the nose direction, monsters only */
+const wbz = new World();
+const Rbz = makeRocket(W, H); Rbz.y = -6000;
+wbz.spawnLaser(640, -6100, 0, 1);
+const lz = wbz.ents[0];
+ok(Math.abs(lz.vx) < 1e-9 && Math.abs(lz.vy + LASER_SPEED) < 1e-9,
+   "a nose-up laser flies straight up at laser speed");
+wbz.update(dt, { W, H, R: Rbz, alt: 50, climbPx: 0, groundY: 1e9,
+                vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
+                onHurt(){}, onPoof(){} });
+ok(Math.abs(lz.y - (-6100 - LASER_SPEED * dt)) < 1e-9, "the bolt advances one speed-step");
+wbz.spawnLaser(640, -6100, Math.PI / 2, 1);
+const lzSide = wbz.ents.find(e => e.kind === "laser" && e !== lz);
+ok(Math.abs(lzSide.vx - LASER_SPEED) < 1e-9 && Math.abs(lzSide.vy) < 1e-9,
+   "a rotated ship fires along its own attitude");
+const wlLife = new World();
+wlLife.spawnLaser(640, -6000, 0, 1);
+for (let i = 0; i < Math.ceil(LASER_LIFE / dt) + 2; i++)
+  wlLife.update(dt, { W, H, R: Rbz, alt: 50, climbPx: 0, groundY: 1e9,
+                      vx0: 0, vx1: W, vy0: -6800, vy1: -5200, spawn: false,
+                      onHurt(){}, onPoof(){} });
+ok(wlLife.ents.length === 0, "a bolt fizzes out when its life expires");
+
+/* a laser kill: the monster dies and pays out, the ship is never hurt */
+const wk = new World();
+wk.ents.push({ kind: "mon", type: "drift", big: false, x: 640, y: -6150,
+               vx: 0, vy: 0, sink: 0, dvx: 0, r: 24, ph: 0, seed: 0,
+               hue: 120, par: 0.8, hp: 1, hitT: 0 });
+wk.spawnLaser(640, -6050, 0, 1);
+const killDied = [], killHits = [];
+let killHurt = 0;
+for (let i = 0; i < 30 && wk.ents.some(e => e.kind === "mon"); i++)
+  wk.update(dt, { W, H, R: Rbz, alt: 50, climbPx: 0, groundY: 1e9,
+                  vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
+                  onHurt(){ killHurt++; }, onPoof(){},
+                  onDie: e => killDied.push(e.kind),
+                  onLaserHit: (m, killed) => killHits.push(killed) });
+ok(killDied.length === 1 && killDied[0] === "mon" && killHits.length === 1 &&
+   killHits[0] === true && killHurt === 0 && wk.ents.length === 0,
+   "a laser kill reports the death and the payout, never a hurt");
+
+/* big monsters soak two shots: the first flashes, the second kills */
+const wbig = new World();
+wbig.ents.push({ kind: "mon", type: "drift", big: true, x: 640, y: -6200,
+                 vx: 0, vy: 0, sink: 0, dvx: 0, r: 40, ph: 0, seed: 0,
+                 hue: 120, par: 0.8, hp: 2, hitT: 0 });
+const bigHits = [];
+const bigEnv = { W, H, R: Rbz, alt: 50, climbPx: 0, groundY: 1e9,
+                 vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
+                 onHurt(){}, onPoof(){}, onDie(){},
+                 onLaserHit: (m, killed) => bigHits.push(killed) };
+wbig.spawnLaser(640, -6050, 0, 1);
+for (let i = 0; i < 30 && bigHits.length < 1; i++) wbig.update(dt, bigEnv);
+const bigMon = wbig.ents.find(e => e.kind === "mon");
+ok(bigHits.length === 1 && bigHits[0] === false && bigMon && bigMon.hp === 1 &&
+   bigMon.hitT > 0 && !bigMon.dead,
+   "the first bolt only flashes a big monster");
+wbig.spawnLaser(640, -6050, 0, 1);
+for (let i = 0; i < 30 && bigHits.length < 2; i++) wbig.update(dt, bigEnv);
+ok(bigHits.length === 2 && bigHits[1] === true && !wbig.ents.some(e => e.kind === "mon"),
+   "the second bolt finishes it");
+
+/* lasers pass through the ship and its pickups untouched */
+const wp = new World();
+wp.ents.push({ kind: "orb", sub: "score", x: 640, y: -6200,
+               vx: 0, vy: 0, r: 18, ph: 0, par: 0.75 });
+wp.spawnLaser(640, -6100, Math.PI, 1);
+let passHurt = 0, passOrb = 0;
+for (let i = 0; i < 30; i++)
+  wp.update(dt, { W, H, R: Rbz, alt: 50, climbPx: 0, groundY: 1e9,
+                  vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
+                  onHurt(){ passHurt++; }, onPoof(){}, onOrb(){ passOrb++; } });
+ok(passHurt === 0 && passOrb === 0 && wp.ents.some(e => e.kind === "orb"),
+   "a bolt crossing the ship and an orb hurts and collects nothing");
+
+/* laser sizes and speeds rescale with the view */
+const wlr = new World();
+wlr.spawnLaser(640, -6000, 0.4, 1);
+const lr0 = wlr.ents[0];
+const lrVx = lr0.vx, lrVy = lr0.vy, lrR = lr0.r;
+wlr.rescale(1, VIEW_MIN);
+ok(Math.abs(lr0.r - lrR * VIEW_MIN) < 1e-9 &&
+   Math.abs(lr0.vx - lrVx * VIEW_MIN) < 1e-9 &&
+   Math.abs(lr0.vy - lrVy * VIEW_MIN) < 1e-9,
+   "laser bolts rescale with the view");
+
+/* spawned monsters carry their hit points: big ones two, the rest one */
+const whp = new World();
+for (let i = 0; i < 40; i++) whp.spawnMonster(0, W, 0, H, 0, 0, 0, 0, 1);
+ok(whp.ents.every(e => e.hp === (e.big ? 2 : 1)), "monsters spawn with their hit points");
+
+/* the upgrade token: one at a time once earned, gone once taken */
+const wu = new World();
+const upEnv = { W, H, R: Rbz, alt: 50, climbPx: 0, groundY: 1e9,
+                vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: true,
+                upgradeReady: true, battleship: false,
+                onHurt(){}, onPoof(){} };
+wu.update(dt, upEnv);
+const tokens = () => wu.ents.filter(e => e.kind === "orb" && e.sub === "upgrade");
+ok(tokens().length === 1 && tokens()[0].r === 26, "the earned upgrade token arrives on screen");
+for (let i = 0; i < 60 * 5; i++) wu.update(dt, upEnv);
+ok(tokens().length === 1, "no second token while one is in flight");
+const tok = tokens()[0];
+tok.x = Rbz.x; tok.y = Rbz.y;
+let upOrb = null;
+wu.update(dt, { ...upEnv, onOrb: e => { upOrb = e; } });
+ok(upOrb && upOrb.sub === "upgrade" && tokens().length === 0,
+   "flying into the token collects it");
+wu.update(dt, { ...upEnv, battleship: true });
+ok(tokens().length === 0, "an upgraded ship gets no more tokens");
+const wuCold = new World();
+for (let i = 0; i < 60; i++)
+  wuCold.update(dt, { ...upEnv, upgradeReady: false });
+ok(!wuCold.ents.some(e => e.kind === "orb" && e.sub === "upgrade"),
+   "no token before it is earned");
+/* the token waits on screen: a fast climb never scrolls it away */
+const wuStay = new World();
+wuStay.update(dt, upEnv);
+const stayTok = wuStay.ents.find(e => e.kind === "orb" && e.sub === "upgrade");
+for (let i = 0; i < 60 * 4; i++)
+  wuStay.update(dt, { ...upEnv, climbPx: 600 });
+ok(stayTok && wuStay.ents.includes(stayTok) &&
+   stayTok.y >= -6400 + 80 - 1 && stayTok.y <= -5600 - 80 + 1 &&
+   stayTok.x >= 60 - 1 && stayTok.x <= W - 60 + 1,
+   "the upgrade token stays inside the view through a fast climb");
+
+/* power drops: the battleship's refill roll, gated on a hungry pool */
+const wpw = new World();
+for (let i = 0; i < 300; i++)
+  wpw.spawnOrb(0, W, 0, H, 120, 3, false, 0, 1, true, 0);
+const nPower = wpw.ents.filter(e => e.sub === "power").length;
+ok(nPower > 50 && nPower < 130, "a hungry battleship rolls power drops (~30%: " +
+   nPower + "/300)");
+const wpwFull = new World();
+for (let i = 0; i < 100; i++)
+  wpwFull.spawnOrb(0, W, 0, H, 120, 3, false, 0, 1, true, POWER_MAX);
+ok(!wpwFull.ents.some(e => e.sub === "power"), "a full pool rolls no power drops");
+const wpwPlain = new World();
+for (let i = 0; i < 100; i++)
+  wpwPlain.spawnOrb(0, W, 0, H, 120, 3, false, 0, 1, false, 0);
+ok(!wpwPlain.ents.some(e => e.sub === "power"), "a plain rocket never rolls power drops");
+
+/* shields are the pilot's switch: off is free but unprotected, on drains */
+const cSw = makeCombat();
+ok(!toggleShield(cSw), "a plain rocket has no shields to toggle");
+upgradeShip(cSw);
+ok(cSw.shieldOn, "the upgrade raises the shields switched on");
+ok(toggleShield(cSw) && !cSw.shieldOn, "the toggle drops the shields");
+const cSwPow = cSw.power;
+for (let i = 0; i < 60; i++) stepCombat(cSw, dt, false, true);
+ok(cSw.power === cSwPow && !absorbHit(cSw),
+   "shields down: no drain and hits go through to the hull");
+toggleShield(cSw);
+for (let i = 0; i < 60; i++) stepCombat(cSw, dt, false, true);
+ok(Math.abs(cSw.power - (cSwPow - SHIELD_DRAIN * SHIELD_LEVELS)) < 0.05 && absorbHit(cSw),
+   "shields up: the pool drains per level and hits are absorbed again");
+const cSw0 = makeCombat(); upgradeShip(cSw0);
+cSw0.shieldLvl = 0;
+ok(!toggleShield(cSw0), "no levels left — nothing to switch");
+
+/* analog flight axes: gyro tilt turns and throttles proportionally */
+const Ra1 = makeRocket(W, H), Ra2 = makeRocket(W, H);
+for (let i = 0; i < 10; i++){
+  stepRocket(Ra1, { burn: false, reverse: false, left: false, right: false, boost: false, axisTurn: 0.5 }, 120, dt);
+  stepRocket(Ra2, { burn: false, reverse: false, left: false, right: false, boost: false, axisTurn: 1 }, 120, dt);
+}
+ok(Ra1.rv > 0 && Math.abs(Ra1.rv - Ra2.rv / 2) < 0.05,
+   "half tilt turns at half authority (" + Ra1.rv.toFixed(2) + " vs " + Ra2.rv.toFixed(2) + ")");
+const Ra3 = makeRocket(W, H);
+for (let i = 0; i < 10; i++)
+  stepRocket(Ra3, { burn: false, reverse: false, left: true, right: false, boost: false, axisTurn: 0.8 }, 120, dt);
+ok(Ra3.rv > 0, "the analog axis overrides the digital keys");
+const Rt1 = makeRocket(W, H), Rt2 = makeRocket(W, H);
+Rt1.m = 1; Rt2.m = 1;
+for (let i = 0; i < 60; i++){
+  stepRocket(Rt1, { burn: true, reverse: false, left: false, right: false, boost: false, throttle: 0.5 }, 120, dt);
+  stepRocket(Rt2, { burn: true, reverse: false, left: false, right: false, boost: false }, 120, dt);
+}
+ok(Math.abs(Rt1.vy - Rt2.vy / 2) < 2,
+   "half throttle burns at half thrust (" + Math.round(Rt1.vy) + " vs " + Math.round(Rt2.vy) + ")");
+const Rt0 = makeRocket(W, H); Rt0.m = 1; Rt0.vy = -100;
+stepRocket(Rt0, { burn: true, reverse: false, left: false, right: false, boost: false, throttle: 0 }, 120, dt);
+ok(Rt0.vy === -100, "zero throttle coasts even with burn held");
+
+/* gyro tilt map: dead zone, proportional turn, pitch throttles and retros */
+const m0 = mapTilt(0, 0), mDz = mapTilt(-5, 5);
+ok(m0.turn === 0 && m0.burn === 0 && m0.reverse === 0 &&
+   mDz.turn === 0 && mDz.burn === 0 && mDz.reverse === 0,
+   "the neutral pose and the dead zone fly straight");
+ok(mapTilt(0, 28).turn === 1 && Math.abs(mapTilt(0, -17).turn + 0.5) < 1e-9,
+   "roll tilts turn proportionally, both ways");
+ok(mapTilt(-24, 0).burn === 1 && mapTilt(-24, 0).reverse === 0 &&
+   Math.abs(mapTilt(-15, 0).burn - 0.5) < 1e-9,
+   "tilting away throttles up proportionally");
+ok(mapTilt(24, 0).reverse === 1 && mapTilt(24, 0).burn === 0,
+   "tilting back fires the retro");
+
+/* shake detector: one sharp jolt toggles once, the cooldown holds */
+const sh = { last: 9.8, at: -1200 };
+ok(!shakeStep(sh, 9.8, 100) && !shakeStep(sh, 12, 200),
+   "rest and gentle motion are not shakes");
+ok(shakeStep(sh, 30, 300), "a sharp jolt registers");
+ok(!shakeStep(sh, 32, 400) && !shakeStep(sh, 9.8, 500),
+   "the cooldown eats the immediate follow-up");
+ok(shakeStep(sh, 28, 1700), "a later shake registers again");
 
 /* locale: both dictionaries cover the same keys, the browser's tags pick
    the language, and numbers follow the locale decimal comma */

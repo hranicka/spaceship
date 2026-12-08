@@ -1,6 +1,7 @@
 import { SFX } from "../audio/sfx.js";
 import { emitAction } from "./actions.js";
 import { t } from "./i18n.js";
+import { gyro, enableGyro, disableGyro } from "./gyro.js";
 
 /* on-screen flight controls + utility buttons. Keyboard stays the primary
    scheme; these DOM buttons carry touch devices and give mouse users
@@ -10,10 +11,10 @@ import { t } from "./i18n.js";
    toward the finger; the pad buttons keep their own pointers and the title
    / game-over cards keep tap-to-start. */
 export const touch = { left: false, right: false, burn: false, reverse: false, boost: false,
-                       fly: null };
+                       fire: false, fly: null };
 
 const FLIGHT = [["ctlLeft", "left"], ["ctlRight", "right"], ["ctlBurn", "burn"],
-                ["ctlRev", "reverse"], ["ctlBoost", "boost"]];
+                ["ctlRev", "reverse"], ["ctlBoost", "boost"], ["ctlFire", "fire"]];
 const UTILS = [["btnPause", "pause"], ["btnMute", "mute"], ["btnMusic", "music"],
                ["btnHelp", "help"], ["btnRestart", "restart"]];
 let flyId = null;
@@ -27,7 +28,7 @@ export function haptic(pattern){
 
 export function resetTouch(){
   flyId = null;
-  touch.left = touch.right = touch.burn = touch.reverse = touch.boost = false;
+  touch.left = touch.right = touch.burn = touch.reverse = touch.boost = touch.fire = false;
   touch.fly = null;
   for (const [id] of FLIGHT){
     const el = document.getElementById(id);
@@ -72,6 +73,31 @@ export function initControls(){
     /* keep keyboard focus off the buttons so SPACE never re-triggers them */
     el.addEventListener("pointerdown", e => e.preventDefault());
     el.addEventListener("click", () => { el.blur(); SFX.ensure(); emitAction(action); });
+  }
+
+  /* gyro steering toggle (touch devices): enabling calibrates the neutral
+     pose from the first sample; disabling brings the regular pad back */
+  const btnGyro = document.getElementById("btnGyro");
+  if (btnGyro){
+    btnGyro.addEventListener("pointerdown", e => e.preventDefault());
+    btnGyro.addEventListener("click", async () => {
+      btnGyro.blur(); SFX.ensure();
+      if (gyro.enabled){
+        disableGyro();
+        btnGyro.classList.remove("on");
+        emitAction("gyroOff");
+      } else {
+        const on = await enableGyro();
+        btnGyro.classList.toggle("on", on);
+        emitAction(on ? "gyroOn" : "gyroNo");
+      }
+    });
+  }
+  /* the power meter doubles as the shield switch for mouse and touch */
+  const powerTag = document.getElementById("powerTag");
+  if (powerTag){
+    powerTag.addEventListener("pointerdown", e => e.preventDefault());
+    powerTag.addEventListener("click", () => { SFX.ensure(); emitAction("shield"); });
   }
 
   const pauseBanner = document.getElementById("pauseBanner");

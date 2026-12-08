@@ -6,9 +6,11 @@ How HOOMAN-1 plays, looks and feels. For the numbers behind the feel see
 ## 1. Premise
 
 Fly a cartoon NAŠA rocket from the launch pad to deep space and survive —
-the mission is **not to collide with the monsters**, and the score weighs
-flown distance, flown time and risk-reward bonuses (score = km + s + ★ from
-energy orbs and near-miss grazes). Birds and
+dodge the monsters, and once deep space has proven you, **fight back**: an
+upgrade token transforms the rocket into a **battleship** with shield levels
+and lasers. The score weighs flown distance, flown time and risk-reward
+bonuses (score = km + s + ★ from energy orbs, near-miss grazes and laser
+kills). Birds and
 clouds guard the lower sky — **in the sky only, never over the ground**;
 at 100 km a human-like white-bearded **god on a cloud** judges you
 (lightning bolts or a blessing); in deep space you thread a **field of
@@ -29,7 +31,7 @@ never a separate phase — the flight never freezes.
 | Phase | What happens |
 |---|---|
 | `title` | splash card over the launch complex **under a drifting cloud sky**; `Space`/`R` starts the flight with a **real 5-second T-minus countdown** (animated digits + progress bar); liftoff is impossible until T-0 |
-| `launch` | the whole flight: climb, dodge birds/clouds/aliens, cross the atmosphere into space, meet the god, keep climbing into deep space. HUD phase chip shows the live altitude (`ASCENT — 42 KM`, `DEEP SPACE — SURVIVE!`) |
+| `launch` | the whole flight: climb, dodge birds/clouds/aliens, cross the atmosphere into space, meet the god, keep climbing into deep space — and, once the upgrade token arrives, fight back as a battleship. HUD phase chip shows the live altitude (`ASCENT — 42 KM`, `DEEP SPACE — SURVIVE!`, `BATTLESHIP — FIGHT BACK!` once upgraded) |
 | `over` | GAME OVER / NEW BEST card with flown distance, score (km + s + ★), earned mission **medals**, a **next-target** cue and the bests, plus the **leaderboard**: the top 8 flights under names, and once per run a name entry (the fresh entry reads red, the last name prefills) — the field only takes the keyboard while you are typing in it, so `Space`/`R` always fly again and `Esc` lets go of it |
 
 ### Liftoff and crash rules
@@ -73,7 +75,8 @@ swallow the screen and a touch hurts like it looks.
 **A bird or alien the ship touches dies on impact** — its cry (a squawk, an
 alien squeal) and a burst in its place (a spray of feathers for birds, a
 splatter of green blood for aliens) — and the hurt still lands. 3 hearts; hit →
-2 s invulnerability pulse + shake; shield absorbs one hit. Cloud contact gives
+2 s invulnerability pulse + shake; a shield absorbs one hit (the battleship's
+own shield levels answer first — see below). Cloud contact gives
 a **one-time shove impulse** (160/60 px/s · viewScale away from the puff
 centre) plus a capped climb penalty (≤ 180 px/s of scroll lost) while
 inside — never a continuous pin. Birds flap faster in the ship's airflow
@@ -106,7 +109,8 @@ stalling is neither safe nor possible. A ship that camps gets aliens
 **from the sides too** (the chance growing with how still it is), and a
 ship on the move gets its side spawns **head-on** — into its own motion —
 so parking or ploughing straight through is never free; the whole mission
-is to **not get touched**. And the field **heats up the longer the run**:
+is to **not get touched** — until the battleship upgrade lets you shoot
+your way out. And the field **heats up the longer the run**:
 the field heats up the longer the run: after a short grace, field pressure
 ramps without limit — the hunt multiplies with it (once hot, hunters out-fly
 the ship's own ceiling, so kiting through the field dies), arrivals thicken,
@@ -115,8 +119,9 @@ grows from 10 % to 28 %, all inside the 24-alien cap — deep space gets
 gradually harder the longer you survive, and free travel stops being free.
 Above 18 km, comic **energy orbs** (`score` orbs with streak multipliers up
 to ×4, `shield` orbs from 50 km, `repair` orbs when below 3 hearts from 24 km,
-and rare `heart` boost orbs at 3 hearts from 45 km raising health to the max
-of `MAX_HEARTS` = 4) offer risk-reward flight lines (and holding **boost**
+rare `heart` boost orbs at 3 hearts from 45 km raising health to the max
+of `MAX_HEARTS` = 4, and `power` orbs from 50 km once the battleship's pool
+runs below full) offer risk-reward flight lines (and holding **boost**
 magnetically pulls nearby orbs toward the ship), while skimming close past
 birds, UFOs, satellites, debris, aliens, active bolts or falling meteors
 without touching earns a **near-miss graze** (+10). Deep space also weaves in
@@ -174,7 +179,55 @@ side's turn thrust keeps 72 % power with mild sputter — still clearly damaged,
 yet readily controllable —
 and grey leak gas (plus intermittent electric sparks) streams from the cracked pod the whole time, while a red
 **losing-control warning** (banner, cockpit alarm, floating popup, red-rimmed
-phase chip and `#dmgTag` badge on wider screens) alerts the pilot.
+phase chip and `#dmgTag` badge on wider screens) alerts the pilot. The scars
+sit in the same hull-local space on both ships, so a damaged battleship
+shows the same bites, ribs and leaking pod.
+
+### Battleship upgrade
+
+After `BSHIP_AT` (30 s) of post-god space flight — about 15 s into the
+monster phase — a distinctive gold **upgrade token** (a bigger orb
+with a battleship glyph and a pulsing beacon ring) arrives inside the view.
+One waits at a time: the token **holds its place on screen** — it cancels
+the world stream and bobs gently inside the view, so it can never be
+missed to the scroll, and the boost magnet pulls it in like any orb.
+Flying into it **transforms the ship into a battleship** for
+the rest of the run (a gold flash, a sparkle burst, a rising power arpeggio,
+a toast and the hull label re-lettered `NAŠA‑X`, +75 bonus): armored steel
+hull, twin nose cannons, twin engines — and two new systems sharing **one
+power pool** (`POWER_MAX` = 100):
+
+- **Shields, 3 levels — the pilot's switch.** The upgrade raises all three
+  switched on. Raised shields drain the pool (`SHIELD_DRAIN` 1.5 power/s
+  **per level**); dropping them (`E`, tapping the power meter, or shaking
+  the phone in gyro mode) stops the drain but leaves the hull unprotected —
+  protection is a running cost the pilot chooses when to pay. Each absorbed
+  hit costs one level and `SHIELD_HIT_COST` (12) power, with the same 1.2 s
+  invulnerability the bubble shield gives. A crash landing is absorbed (and
+  bounced) the same way. The battleship's raised levels answer before any
+  timed bubble shield; at 0 power all remaining levels collapse. The HUD
+  pips dim while the shields are down, and the ring visual only draws while
+  they are raised.
+- **Lasers, hold to fire.** Holding `Space` (or the touch `FIRE` button)
+  fires green bolts along the ship's nose every `FIRE_CD` (0.22 s) at
+  `LASER_COST` (3) power a shot — a bright synthesized pew per bolt, a
+  muzzle spark, a light haptic. Bolts fly at `LASER_SPEED` (900 px/s ·
+  viewScale) for `LASER_LIFE` (0.9 s), hit **monsters only** (never the
+  ship, orbs or anything else) and die with their target: normal monsters
+  die in one hit, bigs soak two (the first flashes them white). A kill
+  pays `KILL_BONUS` (+20) with a popup and counts toward the hunter medal.
+- **Power drops.** A green bolt-icon orb refills `POWER_REFILL` (40) power
+  **and raises one shield level** (capped at 3). It rolls into the space
+  orb mix (~30 %) only while the battleship's pool is below full, from
+  50 km up — so a re-ascent after a crash can refuel too. There is no
+  passive regen: at 0 power the guns go silent and the shields stay down
+  (a sagging power-down sound and a popup mark the moment) until a drop
+  lands.
+
+Docked on the pad the systems idle — no drain, no gunfire. The timed
+bubble shield (orb, comet, blessing) coexists unchanged on top of the
+levels. Two medals join the over card: ⚔ battleship (upgraded) and
+💥 monster hunter (≥ 10 laser kills).
 
 ## 4. The god (event at 100 km, once per run)
 
@@ -221,7 +274,8 @@ while the flight continues around him:
 | `↑` / `W` | main engine (nose direction) |
 | `↓` / `S` | retro (bleeds lateral slip & forward speed, shoves aft) |
 | `Shift` | boost — 1.7× thrust **and ×1.35 speed cap**, so a boosted climb out-runs a plain one even at the old ceiling |
-| `Space` / `Enter` | start / restart (`Space` / `R` on over) |
+| `Space` / `Enter` | start / restart (`Space` / `R` on over); **hold `Space` in flight to fire the battleship's lasers** |
+| `E` | toggle the battleship shields (the power meter is tappable too) |
 | `P` / `Esc` | pause (launch phase; auto-pauses on tab hide) |
 | `M` | mute all sound |
 | `N` | toggle music (keeps engine & SFX) |
@@ -231,7 +285,10 @@ while the flight continues around him:
 Touch devices fly the same model through an on-screen pad (`src/ui/controls.js`)
 and the sky itself: round buttons anchored to the bottom corners — left/right
 thumb clusters on wide screens (`↺` `↻` rotate on the left, `BST` `▼` `▲` on
-the right) collapsing to one evenly spaced row on portrait phones — and a
+the right) collapsing to one evenly spaced row on portrait phones — plus a
+`FIRE` button floating above the engine button once the ship is a
+battleship (out of the pad row, so the five flight buttons keep their fit
+on a 320 px phone) — and a
 finger held in the sky turns the ship along the shortest 360° arc toward it
 and fires the main engine once aimed roughly toward the point (`FLY_ZONE` dead
 band around the ship). The sky pointer is touch / pen only, so a
@@ -244,10 +301,29 @@ translucent target reticle at the held point.
 Tapping the title or game-over card starts / restarts a run
 (the leaderboard block on the over card belongs to the name form, not to
 tap-to-restart),
-five utility buttons (pause, sound, music, help, restart) sit under the hearts
-for mouse and touch users, and touch devices trigger subtle vibration haptics on
-liftoff, pickups and hits when `navigator.vibrate` is available. Keyboard and touch states merge into one input
+six utility buttons (pause, sound, music, gyro, help, restart) sit under the
+hearts for mouse and touch users, and touch devices trigger subtle vibration
+haptics on liftoff, pickups and hits when `navigator.vibrate` is available.
+Keyboard and touch states merge into one input
 each frame, so both schemes are always equivalent.
+
+### Gyro steering (touch devices)
+
+The **GYR** utility button switches the whole flight to the device's
+gyroscope (`src/ui/gyro.js`): **inclining the phone left/right rotates the
+hull** that way — analog, deeper tilt turns faster, level damps the spin —
+**tilting forward throttles the main engine** proportionally and **tilting
+back fires the retro**. A **shake toggles the battleship shields** (a sharp
+jolt well above gravity, one toggle per shake with a cooldown). The neutral
+pose calibrates from the first sample after switching on, so the player
+holds the device comfortably and tilts relative to that; landscape holds
+remap the axes with the screen rotation. iOS asks for sensor permission on
+the button tap; where the sensors are unavailable a toast says so and the
+pad stays. While gyro mode is on, the pad's rotate/thrust/retro buttons
+yield to the tilt — **FIRE and BST stay on screen** — and the sky-finger
+steering rests; switching GYR off brings the regular on-screen controls
+back. The keys still override the tilt while held, so hybrid devices lose
+nothing.
 
 ## 6. HUD
 
@@ -255,13 +331,14 @@ DOM layer over the canvas, on **one scale**: custom-property tokens
 (`--gutter`, `--gap`, `--bw`, `--rad`, `--shadow` and the chip/telemetry
 font sizes in `index.html`) give every panel the same ink border, corner
 radius, shadow and padding, and two flex stacks place them — the left column
-(mission chip, phase label, telemetry) and the right column (hearts, shield
-tag, util buttons). The mission chip carries the ship's **meatball
+(mission chip, phase label, telemetry) and the right column (hearts, power
+meter, shield tag, util buttons). The mission chip carries the ship's **meatball
 insignia** as inline SVG beside `HOOMAN-1`; the phase label shows the
 **live altitude** (and `SYSTEMS HOLD` / `IGNITION` prompts while docked on the
 pad, adapting for touch devices) and dresses for the regime — neutral white on the pad
 and while paused, a dark navy chip with yellow text in deep space (alt ≥
-`GOD_ALT`), a golden chip with a warm glow while the god holds the stage —
+`GOD_ALT`), a green-tinted battle chip once upgraded there, a golden chip
+with a warm glow while the god holds the stage —
 and never wraps: long localized lines clip to an ellipsis so they never
 reach the score box; the top-center box carries the **score** — the flown
 kilometres plus flown seconds, counting up from liftoff — with the best
@@ -282,6 +359,14 @@ both with signed center-origin bars; values never
 print `-0.0`. The panel is a four-column grid (label, gauge, right-aligned
 value, unit): rows without a gauge leave the gauge cell empty, so every
 number and unit sits in one shared column.
+The **power meter** (`#powerTag`, right column under the hearts) appears
+only on the battleship: a ⚡ chip with the shared pool as a green fill bar
+(red below a quarter) and **three pips — one per shield level** — bumping
+when a level changes and dimming while the shields are switched down. The
+chip is **tappable: it toggles the shields** (the mouse-and-touch twin of
+the `E` key). It is essential combat state with no other readout,
+so unlike the shield chip it survives every phone breakpoint (compact at
+≤480 px).
 "press SPACE to launch" is a high-contrast chip under the title card (on
 touch devices it reads "tap anywhere to launch"). The score only counts
 after liftoff. A hurt and a crash landing pulse a soft red edge vignette
@@ -294,7 +379,8 @@ and at ≤480 px the mission chip yields space to the score box and
 the top band is a single compact row plus a telemetry strip: the phase chip
 stays narrow of the score box, the five stats read as one horizontal strip
 under it (label above value+unit, the bars dropped), the best-score line and
-the shield chip are dropped — the ship draws its own shield bubble — and the
+the shield chip are dropped — the ship draws its own shield bubble — the
+power meter stays (compact), and the
 utility buttons lie flat under the hearts. The band takes well under a sixth
 of a portrait screen and no two panels ever overlap.
 Short landscape screens drop the telemetry strip and keep the game-over
@@ -329,12 +415,26 @@ deep-space sky while the stars are out — and the ground with its
 **launch complex** — Czech pad flag, launch table with a flame trench and the
 lattice **service tower** (decks, view-scaled crew arm, pulsing top-deck beacon) — **fades out**
 over the last stretch as it recedes. The **rocket** is a joyful curved retro-cartoon capsule: cream-white hull with cool-sky highlight and warm shading, cherry-red **ogive nose cone** with glossy highlight and sunny-yellow collar + antenna orb, curved dark-grey **nozzle bell** with 3-layer flame, swept curved red fins, a brass-bezeled cockpit **porthole** framing a smiling **HOOMAN** astronaut (excited grin when boosting, wide-eyed `"O"` when last-heart damaged), and the **meatball insignia lettered NAŠA** (`drawMeatball`): blue sphere, white stars, red chevron wing, white orbital ellipse, and white NAŠA lettering. The mission chip carries the same meatball as
-inline SVG, lettered the same way. Aliens are one body ellipse with their
+inline SVG, lettered the same way. The **battleship** keeps the same
+silhouette extents (so collisions, camera margins and the pad rest stay
+valid) but wears armored steel plating with plate lines and rivets, an
+angular red ram nose under a yellow collar, **twin laser cannons** flanking
+the nose, angular steel fins with red stripes, twin nozzle bells with twin
+3-layer flames, and a steel-bezeled cockpit where the same HOOMAN flies
+with a set brow — the hull label re-letters to `NAŠA‑X`. Its **raised
+shield levels** draw as one breathing blue ring per remaining level with a
+white node orbiting for each, the pips reading the same as the HUD's
+(switched down, the rings vanish and the pips dim). **Laser
+bolts** are two-pass green tracers (a wide glow over a white core, the
+house energy-beam style) with a bright tip, and a monster's first laser hit
+flashes it white for a beat. Aliens are one body ellipse with their
 type accents drawn inside it: hunters wear small white fin spikes along the
 top, angry brows and a lunge telegraph ring when charging, zigs a yellow zigzag stripe across the body, drifters lighter spots (a
 white 35 % overlay) and bigs their white horns — everything scaled with the
-body. Energy orbs draw as pulsing comic spheres with inner star, shield or
-repair symbols. starlight sparkles on orb/comet/balloon pickups, Mach shock-cone nose glow at high atmospheric boost speeds, soft multi-layer parallax Earth hills and distant high-altitude clouds, ultra-soft radial deep-space nebula glow and a tiny far-distance ringed planet without hard ink outlines, bird flock plumage variants (sparrow, gull, eagle) and monster eye-blink / wide lunge expressions. Graphics
+body. Energy orbs draw as pulsing comic spheres with inner star, shield,
+repair, heart or power-bolt symbols; the upgrade token is a bigger gold
+orb with a white battleship glyph and a slow pulsing beacon ring.
+starlight sparkles on orb/comet/balloon pickups, Mach shock-cone nose glow at high atmospheric boost speeds, soft multi-layer parallax Earth hills and distant high-altitude clouds, ultra-soft radial deep-space nebula glow and a tiny far-distance ringed planet without hard ink outlines, bird flock plumage variants (sparrow, gull, eagle) and monster eye-blink / wide lunge expressions. Graphics
 layers are depth-ordered (sky < entities < exhaust glow < ship < particles <
 countdown/bubble text); the puff, fireball, smoke, sparkle and exhaust-glow textures
 are generated at runtime. A
@@ -363,7 +463,12 @@ micro-shake + speed-line dash and sustained boost at real speed lays thin
 white/yellow **speed streaks** along the flight path beside the hull, keyed
 to speed and gone when slow. The shield is a blue ring bubble around the hull:
 a thin white shimmer ring breathes counter to the main ring and three white
-sparkles orbit the rim inside the bubble. Nothing snaps: flame length eases with throttle
+sparkles orbit the rim inside the bubble. The battleship answers with its
+own synthesized voice: a bright diving sawtooth **laser pew** (a slightly
+different pitch every shot, so held fire never drones), a rising power
+arpeggio over a saturated punch for the **transformation**, a short
+crystalline ping per **absorbed shield hit**, and a sagging two-tone
+**power-down** when the pool runs dry. Nothing snaps: flame length eases with throttle
 and settles cold — the glow rides the same eased throttle — the god's speech
 bubble pops on each new line, lost hearts bump and the
 shield tag pops in as CSS events, the camera's dead-zone follow eases, and

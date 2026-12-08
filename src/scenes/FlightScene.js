@@ -1,11 +1,13 @@
 import Phaser from "phaser";
 import { KM_PX, camZone, GOD_ALT, ORBIT_DEBRIS_DUR, MAX_HEARTS, FONT, SKY_CLEAR, rnd, clamp, INK, WHITE,
          YELLOW, padCamY, padGroundY, viewScale, SHIP_EXT, pressureAt, SPOOL_START,
-         SPOOL_TAU, FLY_ZONE, densityAt } from "../config.js";
+         SPOOL_TAU, FLY_ZONE, densityAt, BSHIP_AT, KILL_BONUS } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
+import { makeCombat, upgradeShip, stepCombat, absorbHit, refillPower, toggleShield } from "../sim/combat.js";
 import {
   beginFrame, drawStars, drawSpaceBackdrop, makeNebulaBackdrop, drawHills, drawGround, drawShip,
+  drawBattleship, drawBattleshipShield, drawLaser,
   drawMach, drawShield, drawBird, drawCrewArm, drawCloud, drawMonster, drawBolt,
   drawOrb, drawBalloon, drawUfo, drawSatellite, drawDebris, drawComet, drawHazardMeteor, drawGod,
 } from "../render/art.js";
@@ -16,6 +18,7 @@ import { showOverlay, setOverCard, updateHud, toggleHelp, hudTopBottom, hitFlash
 import { t } from "../ui/i18n.js";
 import { onAction } from "../ui/actions.js";
 import { touch, haptic } from "../ui/controls.js";
+import { gyro } from "../ui/gyro.js";
 
 /* the whole flight: countdown, altitude-driven physics, world streaming,
    the god encounter — one continuous flight through a real, free sky */
@@ -57,6 +60,7 @@ export class FlightScene extends Phaser.Scene {
       bonus: 0, orbs: 0, grazes: 0, comets: 0, survivedGod: false,
       orbStreak: 0, orbStreakT: 0, mileFlags: {},
       hearts: 3, shield: 0, invuln: 0, postGodT: 0,
+      c: makeCombat(), kills: 0,
       onPad: true, godSpent: false, dmgSide: 0, dmgWarned: false,
       god: null, godTimer: 0, godFired: 0, godStep: 0,
       godBless: false,
@@ -242,17 +246,19 @@ export class FlightScene extends Phaser.Scene {
     this.gBub = this.add.graphics().setDepth(10);   // ink border + tail
     showOverlay(null);
     this.keys = this.input.keyboard.addKeys(
-      "W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT,P,M,H,R");
+      "W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT,SPACE,E,P,M,H,R");
     this.input.keyboard.on("keydown", e => {
       if (e.repeat) return;             // holding M/P/R must not spam toggles
       SFX.ensure();
       if (e.code === "KeyM") this.onAction("mute");
+      else if (e.code === "KeyE") this.onAction("shield");
       else if (e.code === "KeyN") this.onAction("music");
       else if (e.code === "KeyH") this.onAction("help");
       else if (e.code === "KeyP" || e.code === "Escape") this.onAction("pause");
       else if (e.code === "KeyR") this.onAction("restart");
     });
-    this.lastInput = { left: false, right: false, burn: false, reverse: false, boost: false };
+    this.lastInput = { left: false, right: false, burn: false, reverse: false, boost: false,
+                       fire: false, axisTurn: 0, throttle: 1 };
     this.clLabel = null;          // countdown label cache (fresh text each run)
     this.thrustSm = 0;            // the flame starts cold on every run
     this.boom = null;             // the live fireball animation (world space)
@@ -341,6 +347,27 @@ export class FlightScene extends Phaser.Scene {
     else if (a === "music") SFX.toggleMusic();
     else if (a === "help") toggleHelp();
     else if (a === "restart") this.scene.restart();
+    else if (a === "shield") this.toggleShields();
+    else if (a === "gyroOn") showToast(t("toast.gyro"), "deep", 3200);
+    else if (a === "gyroNo") showToast(t("toast.gyroNo"), "danger");
+  }
+
+  /* the pilot raises or drops the battleship shields — off is free but
+     unprotected, on drains the shared pool. Key E, the power meter tap
+     and a device shake all land here */
+  toggleShields(){
+    const run = this.run;
+    if (run.phase !== "launch" || run.paused) return;
+    if (!toggleShield(run.c)) return;
+    const R = run.R;
+    if (run.c.shieldOn){
+      SFX.shieldHit();
+      this.spawnPopup(R.x, R.y - 60 * this.sz, t("pop.shieldOn"), "#7ec8ff");
+    } else {
+      SFX.pop();
+      this.spawnPopup(R.x, R.y - 60 * this.sz, t("pop.shieldOff"), "#cfd8ff");
+    }
+    haptic(15);
   }
 
   /* ---------------- simulation ---------------- */
@@ -378,12 +405,19 @@ export class FlightScene extends Phaser.Scene {
         const input = this.lastInput;
         input.left = this.keys.LEFT.isDown || this.keys.A.isDown || touch.left;
         input.right = this.keys.RIGHT.isDown || this.keys.D.isDown || touch.right;
-        input.burn = this.keys.UP.isDown || this.keys.W.isDown || touch.burn;
-        input.reverse = this.keys.DOWN.isDown || this.keys.S.isDown || touch.reverse;
+        const kbBurn = this.keys.UP.isDown || this.keys.W.isDown || touch.burn;
+        input.burn = kbBurn || gyro.burn > 0.05;
+        input.reverse = this.keys.DOWN.isDown || this.keys.S.isDown || touch.reverse || gyro.reverse > 0.05;
         input.boost = this.keys.SHIFT.isDown || touch.boost;
+        input.fire = this.keys.SPACE.isDown || touch.fire;
+        /* gyro tilt flies analog: roll turns the hull, pitch throttles —
+           the keys still override the tilt while held */
+        const kbTurn = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        input.axisTurn = gyro.enabled ? (kbTurn !== 0 ? kbTurn : gyro.turn) : 0;
+        input.throttle = kbBurn ? 1 : gyro.burn;
         /* touch-to-fly: holding the sky steers the ship 360° toward the finger
            and fires the main engine once roughly pointed toward it */
-        if (touch.fly){
+        if (touch.fly && !gyro.enabled){
           const sc = this.cameras.main;
           const dx = touch.fly.x - (R.x - sc.scrollX);
           const dy = touch.fly.y - (R.y - sc.scrollY);
@@ -414,7 +448,7 @@ export class FlightScene extends Phaser.Scene {
        when cold */
     const inp = this.lastInput;
     const target = !run.paused && run.phase !== "over" && inp.burn
-      ? (inp.boost ? 1.6 : 1.15) * run.R.m : 0;
+      ? (inp.boost ? 1.6 : 1.15) * run.R.m * (inp.throttle ?? 1) : 0;
     const prev = this.thrustSm;
     this.thrustSm = prev + (target - prev) * Math.min(1, 10 * dt);
     if (target === 0 && this.thrustSm < 0.02) this.thrustSm = 0;
@@ -527,8 +561,8 @@ export class FlightScene extends Phaser.Scene {
     const density = C.d;
     /* engine sound follows the spooled throttle strictly — coasting is silent
        apart from the airspeed-driven wind layer; boost raises both */
-    const thrust = input.burn ? (input.boost ? 1.6 : 1.15) * R.m : 0;
-    const rcs = !run.onPad && (input.left || input.right || input.reverse);
+    const thrust = input.burn ? (input.boost ? 1.6 : 1.15) * R.m * (input.throttle ?? 1) : 0;
+    const rcs = !run.onPad && (input.left || input.right || input.reverse || input.axisTurn !== 0);
     SFX.update(thrust, density, Math.hypot(R.vx, R.vy), !run.onPad, rcs);
     if (!run.onPad && !run.god && run.phase === "launch"){
       const mode = run.alt >= GOD_ALT ? "space" : "earth";
@@ -538,6 +572,21 @@ export class FlightScene extends Phaser.Scene {
     }
     if (run.alt >= GOD_ALT && !run.godSpent){ run.godSpent = true; this.beginGod(); }
     if (run.alt >= GOD_ALT && run.godSpent && !run.god) run.postGodT += dt;
+    /* battleship systems: the shared power pool drains and the guns answer
+       the held fire key — a shot leaves the nose along the ship's attitude */
+    const ev = stepCombat(run.c, dt, input.fire, !run.onPad && run.phase === "launch");
+    if (ev & 1){
+      const mx = R.x + Math.sin(R.ang) * 52 * this.sz;
+      const my = R.y - Math.cos(R.ang) * 52 * this.sz;
+      this.world.spawnLaser(mx, my, R.ang, this.sz);
+      SFX.laser();
+      this.eSpark.explode(3, mx, my);
+      haptic(6);
+    }
+    if (ev & 2){
+      SFX.powerDown();
+      this.spawnPopup(R.x, R.y - 60 * this.sz, t("pop.powerLost"), "#ff85a2");
+    }
     this.checkMilestones(run);
   }
 
@@ -553,7 +602,11 @@ export class FlightScene extends Phaser.Scene {
       vy0: scy, vy1: scy + H,
       spawn, cd,
       hearts: run.hearts,
-      hasShield: run.shield > 0,
+      hasShield: run.shield > 0 || (run.c.shieldOn && run.c.shieldLvl > 0),
+      battleship: run.c.battleship,
+      power: run.c.power,
+      upgradeReady: run.alt >= GOD_ALT && run.godSpent && !run.god &&
+                    run.postGodT >= BSHIP_AT && !run.c.battleship,
       godActive: !!run.god,
       debrisPhase: run.alt >= GOD_ALT && run.godSpent && !run.god && run.postGodT < ORBIT_DEBRIS_DUR,
       boost: !run.onPad && this.lastInput.boost && this.lastInput.burn,
@@ -590,7 +643,23 @@ export class FlightScene extends Phaser.Scene {
         run.orbs++;
         run.orbStreak = Math.min(4, run.orbStreak + 1);
         run.orbStreakT = 6;
-        if (e.sub === "shield"){
+        if (e.sub === "upgrade"){
+          upgradeShip(run.c);
+          run.bonus += 75;
+          this.shipLabel.setText("NAŠA‑X");
+          showToast(t("toast.upgrade"), "gold", 3200);
+          SFX.transform();
+          this.cameras.main.flash(260, 255, 240, 190);
+          this.eSparkle.explode(34, e.x, e.y); this.ePoof.explode(16, e.x, e.y);
+          haptic([30, 40, 60]);
+          this.spawnPopup(e.x, e.y - 14, t("pop.upgrade"), "#ffd23f");
+        } else if (e.sub === "power"){
+          refillPower(run.c);
+          run.bonus += 15;
+          SFX.powerup(); this.ePoof.explode(12, e.x, e.y); this.eSparkle.explode(18, e.x, e.y);
+          haptic(22);
+          this.spawnPopup(e.x, e.y - 10, t("pop.power"), "#7dff9b");
+        } else if (e.sub === "shield"){
           run.shield = Math.max(run.shield, 6);
           run.bonus += 15;
           SFX.powerup(); this.ePoof.explode(10, e.x, e.y); this.eSparkle.explode(14, e.x, e.y);
@@ -628,6 +697,17 @@ export class FlightScene extends Phaser.Scene {
         this.spawnPopup(R.x, R.y - 54 * this.sz, t("pop.graze", { n: 10 }), "#ffffff");
       },
       onLunge: () => SFX.lunge(),
+      /* a laser bolt found its mark: a kill pays out, a big one's first hit
+         just sparks — the death itself sounds and splatters through onDie */
+      onLaserHit: (m, killed) => {
+        if (killed){
+          run.kills++;
+          run.bonus += KILL_BONUS;
+          this.spawnPopup(m.x, m.y - 12, t("pop.kill", { n: KILL_BONUS }), "#7dff9b");
+        } else {
+          this.eSpark.explode(6, m.x, m.y);
+        }
+      },
       /* a struck bird, alien, UFO or orbital object dies with particles */
       onDie: e => {
         if (e.kind === "bird"){ SFX.cheep(); this.eFeather.explode(16, e.x, e.y); }
@@ -919,6 +999,12 @@ export class FlightScene extends Phaser.Scene {
   hurt(kind){
     const run = this.run;
     if (run.invuln > 0 || run.phase === "over" || run.phase === "dying") return;
+    if (absorbHit(run.c)){
+      run.invuln = 1.2;
+      SFX.shieldHit(); this.cameras.main.flash(140, 126, 200, 255);
+      haptic(24);
+      return;
+    }
     if (run.shield > 0){
       run.shield = 0; run.invuln = 1.2;
       SFX.shieldBreak(); this.cameras.main.flash(180, 255, 255, 255);
@@ -983,6 +1069,12 @@ export class FlightScene extends Phaser.Scene {
   crashLanding(){
     const run = this.run, R = run.R;
     if (run.invuln > 0 || run.phase === "over") return;
+    if (absorbHit(run.c)){
+      run.invuln = 1.2; R.vy = -260;
+      SFX.shieldHit(); this.cameras.main.flash(140, 126, 200, 255);
+      haptic(24);
+      return;
+    }
     if (run.shield > 0){
       run.shield = 0; run.invuln = 1.2; R.vy = -260;
       SFX.shieldBreak(); this.cameras.main.flash(180, 255, 255, 255);
@@ -1092,6 +1184,8 @@ export class FlightScene extends Phaser.Scene {
     if (run.orbs >= 8) medals.push(["★", "medal.orbs"]);
     if (run.grazes >= 4) medals.push(["✨", "medal.graze"]);
     if (run.comets >= 1) medals.push(["☄", "medal.comet"]);
+    if (run.c.battleship) medals.push(["⚔", "medal.battleship"]);
+    if (run.kills >= 10) medals.push(["💥", "medal.hunter"]);
     updateHud(run);
     this.scene.start("Over", {
       title: msg || (newBest ? "title.newBest" : "title.over"),
@@ -1132,6 +1226,7 @@ export class FlightScene extends Phaser.Scene {
       else if (e.kind === "comet") drawComet(this.gEnt, e, run.t);
       else if (e.kind === "meteor") drawHazardMeteor(this.gEnt, e, run.t, H);
       else if (e.kind === "bolt") drawBolt(this.gEnt, e, run.t, H);
+      else if (e.kind === "laser") drawLaser(this.gEnt, e);
     }
     if (run.god) drawGod(this.gEnt, run.god, run.t, this.sz);
     /* the crew arm rides the entity layer: held against the hull while
@@ -1152,11 +1247,15 @@ export class FlightScene extends Phaser.Scene {
     this.gShip.alpha = run.invuln > 0 ? 0.55 + 0.3 * Math.sin(run.t * 18) : 1;
     /* the hull is drawn from the live run, every frame — even through the
        countdown, when no physics step runs, a restart shows a pristine ship */
-    drawShip(this.gShip, thrust, run.t, this.dmgView(run), this.lastInput.boost && this.lastInput.burn);
+    const boosting = this.lastInput.boost && this.lastInput.burn;
+    if (run.c.battleship) drawBattleship(this.gShip, thrust, run.t, this.dmgView(run), boosting);
+    else drawShip(this.gShip, thrust, run.t, this.dmgView(run), boosting);
     const spd = Math.hypot(R.vx, R.vy);
     const mach = !wreck && !run.onPad && run.alt >= 4 && run.alt <= 50 && spd > 320
       ? clamp((spd - 320) / 360, 0, 1) * clamp(densityAt(run.alt) * 2.4, 0, 1) : 0;
     if (mach > 0.05) drawMach(this.gShip, mach, run.t);
+    if (run.c.battleship && run.c.shieldOn && run.c.shieldLvl > 0)
+      drawBattleshipShield(this.gShip, run.t, run.c.shieldLvl);
     if (run.shield > 0) drawShield(this.gShip, run.t);
     this.shipLabel.setPosition(sx - Math.sin(R.ang) * 24 * this.sz,
                                sy + Math.cos(R.ang) * 24 * this.sz)

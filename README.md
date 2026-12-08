@@ -29,10 +29,13 @@ npm run standalone # emits dist-standalone/play.html — the whole game in one f
 | `↑` / `W` | main engine |
 | `↓` / `S` | retro brake / dive |
 | `Shift` | boost — 1.7× thrust and a higher speed cap |
-| `Space` | start / restart |
+| `Space` | start / restart · hold to fire lasers (battleship) |
+| `E` | toggle battleship shields (or tap the power meter) |
 | `P` / `M` / `H` / `R` | pause / mute / help / restart |
 
-Touch devices get an on-screen pad (shown on coarse pointers / first touch).
+Touch devices get an on-screen pad (shown on coarse pointers / first touch)
+and optional **gyro steering** via the GYR button: incline the phone to turn
+and throttle, shake to toggle shields.
 The interface follows the browser's language — a `cs*` locale gets Czech,
 every other browser English.
 

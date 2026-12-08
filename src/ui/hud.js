@@ -1,4 +1,4 @@
-import { GOD_ALT } from "../config.js";
+import { GOD_ALT, POWER_MAX } from "../config.js";
 import { meta } from "../state.js";
 import { SFX } from "../audio/sfx.js";
 import { t, num, fmtTime } from "./i18n.js";
@@ -8,6 +8,7 @@ const $ = id => document.getElementById(id);
 const el = {
   phase: $("phase"), time: $("time"), best: $("best"), hearts: $("hearts"),
   vignette: $("vignette"), shield: $("shieldTag"), dmgTag: $("dmgTag"), start: $("start"), over: $("over"), help: $("help"),
+  powerTag: $("powerTag"), pwFill: $("pwFill"), pwPips: $("pwPips"),
   pauseBanner: $("pauseBanner"), toast: $("toast"),
   overTitle: $("overTitle"), overKm: $("overKm"), overScore: $("overScore"),
   overBest: $("overBest"), overMedals: $("overMedals"), overTarget: $("overTarget"),
@@ -230,11 +231,34 @@ export function updateHud(run){
     txt.dmgDisp = damaged;
     el.dmgTag.classList.toggle("show", damaged);
   }
+  /* battleship power: the shared pool as a quantized fill bar, one pip per
+     shield level; the body class carries the touch fire button */
+  const c = run.c;
+  const bs = !!(c && c.battleship);
+  if (txt.powerDisp !== bs){
+    txt.powerDisp = bs;
+    el.powerTag.classList.toggle("show", bs);
+    document.body.classList.toggle("battleship", bs);
+  }
+  if (bs){
+    const w = Math.round(c.power / POWER_MAX * 20) * 5;
+    if (txt.pwW !== w){ txt.pwW = w; el.pwFill.style.width = w + "%"; }
+    const low = c.power < 25;
+    if (txt.pwLow !== low){ txt.pwLow = low; el.powerTag.classList.toggle("low", low); }
+    const off = !c.shieldOn;
+    if (txt.pwOff !== off){ txt.pwOff = off; el.powerTag.classList.toggle("shields-off", off); }
+    const pips = el.pwPips.children;
+    for (let i = 0; i < 3; i++) cls("pip" + i, pips[i], i < c.shieldLvl ? "" : "off");
+    if (updateHud.prevLvl !== undefined && c.shieldLvl !== updateHud.prevLvl) bump(el.powerTag);
+    updateHud.prevLvl = c.shieldLvl;
+  }
   el.pauseBanner.classList.toggle("show", !!run.paused);
   put("phase", el.phase, run.paused ? t("phase.paused") : phaseLabel(run));
   /* the chip dresses for the regime: gold while the god holds the stage,
      navy in deep space, red rim when losing control, neutral on pad/pause */
-  const base = run.paused ? "" : run.god ? "god" : run.alt >= GOD_ALT ? "deep" : "";
+  const battle = !!(run.c && run.c.battleship);
+  const base = run.paused ? "" : run.god ? "god"
+    : run.alt >= GOD_ALT ? (battle ? "battle" : "deep") : "";
   const dmgCls = damaged && !run.paused ? "dmg" : "";
   cls("regime", el.phase, base && dmgCls ? base + " " + dmgCls : base || dmgCls);
   syncButtons(run.paused);
@@ -262,6 +286,6 @@ function phaseLabel(run){
   if (run.countdown > 0) return t("phase.countdown", { n: Math.ceil(run.countdown) });
   if (run.onPad && run.phase === "launch")
     return t(isTouch ? "phase.igniteTouch" : "phase.ignite");
-  if (run.alt >= GOD_ALT) return t("phase.deep");
+  if (run.alt >= GOD_ALT) return t(run.c && run.c.battleship ? "phase.battle" : "phase.deep");
   return t("phase.ascent", { n: Math.round(run.alt) });
 }

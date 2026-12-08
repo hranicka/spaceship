@@ -32,7 +32,8 @@ vacuum — the atmosphere is a shell, not a 100 km column.
 | UFOs | 24+ km (`UFO_MIN_ALT`), horizontal/top entry | 45+ km omnidirectional (including bottom!) |
 | Orbital belt | never | 100 km for `ORBIT_DEBRIS_DUR` (15 s) post-God: **satellites** (cap 3) & **space debris** (cap 6) before aliens wake; lighter orbital traffic afterwards |
 | Aliens | never | after orbital debris belt, dropping in from above — a hunt that scales with the ship's speed **and with field pressure** (the field converges on a cruiser too), every field speed scaling with the **view scale** so a phone's field crosses and hunts in proportion to its smaller screen, awake quirks when it floats still, side spawns head-on while it moves; drifters sweep lanes, zigs swoop wide, and hunters gain telegraphed lunges once pressure builds; silent while the god holds the stage, waking ~3 s after he departs |
-| Energy orbs | from `ORB_LOW_ALT` (18 km): `score`, `repair` when hurt (`alt ≥ 24`), `heart` +1 boost up to `MAX_HEARTS = 4` (`alt ≥ 45`), `shield` (`alt ≥ 50`) | all orb types, capped at `ORB_CAP` (5), pulled magnetically inside `ORB_MAGNET_R` (175 px · `viewScale`) at `ORB_MAGNET_ACC` (460 px/s²) while boosting |
+| Energy orbs | from `ORB_LOW_ALT` (18 km): `score`, `repair` when hurt (`alt ≥ 24`), `heart` +1 boost up to `MAX_HEARTS = 4` (`alt ≥ 45`), `shield` (`alt ≥ 50`), `power` for a hungry battleship (`alt ≥ 50`, ~30 % roll) | all orb types, capped at `ORB_CAP` (5), pulled magnetically inside `ORB_MAGNET_R` (175 px · `viewScale`) at `ORB_MAGNET_ACC` (460 px/s²) while boosting |
+| Upgrade token | never | after `BSHIP_AT` (30 s) of post-god space flight: one gold token waits on screen (view-anchored — cancels the world stream, clamped inside the view, never culled); pickup transforms the ship into the battleship |
 | Space events | never | periodic **Golden Comet** (`+50` bonus + shield) and warned **Meteor Showers** (`warn >= 0.7 s` then 520–620 px/s rocky hazards once pressure ≥ 0.45) |
 
 Scale: **1 km = 60 px** (`KM_PX`); the god judges at **100 km** (`GOD_ALT`,
@@ -68,6 +69,30 @@ alien population cap, so density stays bounded however hot the field runs.
 Passing close past a bird, alien or active lightning bolt without touching
 it triggers a one-time near-miss graze event (`onGraze`).
 
+**Battleship tuning** (`src/config.js`; the pool math lives in
+`src/sim/combat.js`, the bolts in `src/sim/world.js`). Guns and shields
+share one power pool; monsters carry hit points (bigs 2, the rest 1) and
+laser bolts hit monsters only:
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `BSHIP_AT` | 30 s | post-god space flight before the upgrade token is earned |
+| `POWER_MAX` | 100 | the shared gun/shield pool |
+| `LASER_COST` | 3 | power per shot |
+| `FIRE_CD` | 0.22 s | minimum interval between shots (hold to fire) |
+| `LASER_SPEED` | 900 px/s | bolt speed at full view scale (scales with `viewScale`) |
+| `LASER_LIFE` | 0.9 s | bolt lifetime before it fizzes out |
+| `SHIELD_LEVELS` | 3 | shield levels raised on upgrade |
+| `SHIELD_DRAIN` | 1.5 power/s | drain **per raised level**, airborne only — the pilot toggles the shields (`E`, power-meter tap, shake) |
+| `SHIELD_HIT_COST` | 12 | power per absorbed hit (also one level) |
+| `POWER_REFILL` | 40 | power per power drop (also +1 shield level, capped) |
+| `KILL_BONUS` | 20 | score per laser kill |
+
+At 0 power the remaining shield levels collapse and gunfire stops; there
+is no passive regen — only power drops refill the pool. Switched-down
+shields neither drain nor absorb. Docked on the pad the systems idle (no
+drain, no fire).
+
 ## 2. Real vertical motion
 
 The **ground is derived, not stored**: `groundY = shipY + 26 + 50·viewScale +
@@ -89,6 +114,7 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
 ## 3. Flight model
 
 - **360° Free Flight**: `←→`/`AD` **rotate the ship freely 360°** (`TURN_ACC` 19 rad/s², `TURN_MAX` 3.5 rad/s, ×1.45 counter-spin, crisp `TURN_DAMP` 11/s when released) with zero angle limits — loops and upside-down thrusting work naturally. `↑`/`W` fires the main engine **along the nose** (`nx = sin(ang), ny = -cos(ang)`); `Shift` = 1.7× boost.
+- **Analog axes**: `input.axisTurn` (−1..1) and `input.throttle` (0..1) scale the same turn torque and engine force proportionally — the gyro tilt flies through them (`src/ui/gyro.js` maps calibrated pitch/roll with a 6° dead zone, full authority at 22° roll / 18° pitch). The digital keys override the turn axis while held; everything else (counter-spin, damage-side weakness, spool, caps) applies unchanged.
 - **Retro**: `↓`/`S` fires front nozzles in hull space: an exponential brake (`2.2/s`) that bleeds perpendicular slip always and forward nose speed when moving forward, plus a strong nose-aft shove (`0.6×` engine along `(-nx, -ny)`), so retro dives or brakes at any angle.
 - **The engines have weight**: thrust eases from a 0.55 ignition-ready spool
   to full over ~0.5 s of burn and spins back down when cut (time constant
@@ -180,10 +206,13 @@ every departure from the real physics is deliberate:
   shaft: horizontal motion is screen space, so "falling around the Earth"
   has no axis to live on. The bank-into-strafe hull already curves thrust
   like a racing craft — the arcade analogue of pitching over.
-- **No fuel, mass or staging model.** Thrust is constant per burn; the
-  cartoon engine is inexhaustible. A fuel gauge would turn the survival
-  dodger into a resource manager (Tsiolkovsky's growing acceleration and
-  staging are the real physics left on the table).
+- **No fuel, mass or staging model for flight.** Thrust is constant per
+  burn; the cartoon engine is inexhaustible — flying itself never becomes
+  resource management (Tsiolkovsky's growing acceleration and staging are
+  the real physics left on the table). The battleship's shared power pool
+  is the one deliberate resource, and it is contained: it gates only guns
+  and shields, never thrust, so the survival dodger stays a dodger at its
+  core while deep-space combat adds a refill loop (power drops) on top.
 - **Wind audio dies with the air.** The wind layer is gated by density, so
   above ~20 km the sky is quiet even under blue — no air, no wind.
 

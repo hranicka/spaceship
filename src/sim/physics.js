@@ -17,7 +17,9 @@ export function makeRocket(W, H){
 export function stepRocket(R, input, alt, dt, dmg){
   const C = constsAt(alt);
   const side = dmg ? dmg.side : 0;
-  const turn = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  /* analog turn axis (gyro tilt) replaces the digital keys when present;
+     throttle scales the main engine the same way */
+  const turn = input.axisTurn ? input.axisTurn : (input.right ? 1 : 0) - (input.left ? 1 : 0);
   if (turn !== 0){
     const dmgHit = (side < 0 && turn < 0) || (side > 0 && turn > 0);
     const rev = turn * R.rv < 0 ? 1.45 : 1;
@@ -32,11 +34,12 @@ export function stepRocket(R, input, alt, dt, dmg){
 
   const nx = Math.sin(R.ang), ny = -Math.cos(R.ang);   // nose direction
   const rx = Math.cos(R.ang), ry = Math.sin(R.ang);    // hull-right normal
-  const firing = input.burn || input.reverse;
+  const thr = input.burn ? (input.throttle ?? 1) : 0;
+  const firing = thr > 0 || input.reverse;
   R.m += ((firing ? 1 : 0) - R.m) * (1 - Math.exp(-dt / SPOOL_TAU));
   let ax = 0, ay = 0;
-  if (input.burn){
-    const b = C.ACC * (input.boost ? 1.7 : 1) * R.m;
+  if (thr > 0){
+    const b = C.ACC * (input.boost ? 1.7 : 1) * R.m * thr;
     ax += nx * b; ay += ny * b;
   }
   if (side){
