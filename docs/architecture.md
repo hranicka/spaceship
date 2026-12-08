@@ -41,7 +41,7 @@ src/
     hud.js            run state -> DOM HUD bridge, overlays, and the top-band
                       measure the camera frames against (hudTopBottom)
     actions.js        one action bus (start/pause/mute/help/restart)
-    controls.js       on-screen touch pad state
+    controls.js       on-screen pad + hold-the-sky touch state
 sim.test.mjs          headless simulation suite (npm test)
 ```
 
@@ -148,8 +148,10 @@ and HUD from scratch.
 UI actions (start / pause / mute / help / restart) flow through
 `src/ui/actions.js`, so keyboard handlers, utility buttons and overlay taps
 share one handler per scene; subscribers unsubscribe on scene shutdown.
-Touch controls (`src/ui/controls.js`) expose a plain state object merged
-with the keyboard state each frame — both schemes are always equivalent.
+Touch controls (`src/ui/controls.js`) expose a plain state object — the pad
+buttons plus the held point in the sky for touch-to-fly — merged with the
+keyboard state each frame; both schemes are always equivalent, and the
+flight scene turns the held point into burn and strafe toward the finger.
 `src/ui/hud.js` bridges run state to the DOM once per frame — writing only
 the values that changed, so a static HUD costs no layout per frame — and owns
 the overlays (title card, help, game-over card with distance/score/bests and

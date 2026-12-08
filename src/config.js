@@ -103,6 +103,11 @@ export const DMG_SIDE_JITTER = 90;   // px/s^2 of flicker on that strafe
 /* one comic face everywhere: HUD, canvas text and overlays share it */
 export const FONT = '"Comic Sans MS","Comic Neue","Chalkboard SE","Segoe Print",system-ui,sans-serif';
 
+/* touch-to-fly: holding the sky steers the ship toward the finger — burn
+   while it is above the ship, strafe while it is to a side; FLY_ZONE is the
+   dead band around the held point, so small jitters never steer */
+export const FLY_ZONE = 22;   // px
+
 /* sky gradient stops by altitude: [alt, topRGB, bottomRGB] */
 export const SKY = [
   [0,   [120, 180, 235], [190, 225, 250]],

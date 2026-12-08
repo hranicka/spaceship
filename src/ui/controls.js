@@ -4,8 +4,12 @@ import { emitAction } from "./actions.js";
 /* on-screen flight controls + utility buttons. Keyboard stays the primary
    scheme; these DOM buttons carry touch devices and give mouse users
    pause / mute / help / restart. FlightScene reads `touch` each frame and
-   merges it with the keyboard state. */
-export const touch = { left: false, right: false, burn: false, reverse: false, boost: false };
+   merges it with the keyboard state. `touch.fly` carries the held point in
+   the sky (touch-to-fly): the flight scene turns it into burn and strafe
+   toward the finger; the pad buttons keep their own pointers and the title
+   / game-over cards keep tap-to-start. */
+export const touch = { left: false, right: false, burn: false, reverse: false, boost: false,
+                       fly: null };
 
 const FLIGHT = [["ctlLeft", "left"], ["ctlRight", "right"], ["ctlBurn", "burn"],
                 ["ctlRev", "reverse"], ["ctlBoost", "boost"]];
@@ -54,6 +58,30 @@ export function initControls(){
       e.preventDefault(); SFX.ensure(); emitAction("start");
     });
   }
+
+  /* hold the sky: one touch / pen pointer at a time steers the ship
+     (FlightScene reads touch.fly); mouse is left to the keyboard, and the
+     buttons and menu cards keep their own pointers */
+  let flyId = null;
+  const stage = document.getElementById("stage");
+  const flyDown = e => {
+    if (e.pointerType === "mouse") return;        // keyboard flies on desktop
+    if (e.button > 0) return;                     // the primary pointer only
+    if (e.target.closest("button")) return;      // the pad and utilities own theirs
+    if (document.body.classList.contains("menu")) return;   // cards take the tap
+    if (flyId !== null) return;                  // one sky finger at a time
+    flyId = e.pointerId;
+    touch.fly = { x: e.clientX, y: e.clientY };
+  };
+  const flyUp = e => {
+    if (e.pointerId === flyId){ flyId = null; touch.fly = null; }
+  };
+  stage.addEventListener("pointerdown", flyDown);
+  stage.addEventListener("pointermove", e => {
+    if (touch.fly && e.pointerId === flyId){ touch.fly.x = e.clientX; touch.fly.y = e.clientY; }
+  });
+  for (const ev of ["pointerup", "pointercancel"])
+    stage.addEventListener(ev, flyUp);
 
   /* unlock Web Audio on the first pointer gesture too */
   addEventListener("pointerdown", () => SFX.ensure(), { once: true });

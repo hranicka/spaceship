@@ -126,13 +126,16 @@
   #util button.off{color:#888;text-decoration:line-through;}
 
   /* ---------- on-screen flight controls (touch devices) ---------- */
+  /* one row of round buttons, one consistent gap: space-between anchors the
+     strafe pair and the engine to the corners and shares whatever width is
+     left evenly between every pair, so no gap ever collapses or balloons */
   #ctl{position:absolute;left:0;right:0;bottom:0;z-index:12;display:none;
     justify-content:space-between;align-items:flex-end;pointer-events:none;
+    gap:10px;
     padding:0 max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom))
             max(14px,env(safe-area-inset-left));}
   body.touch #ctl{display:flex;}
   body.menu #ctl{display:none;}          /* title / game-over cards take the screen */
-  #ctl .cluster{display:flex;gap:10px;align-items:flex-end;}
   #ctl button{pointer-events:auto;width:62px;height:62px;border-radius:50%;
     border:4px solid var(--ink);background:rgba(255,255,255,.3);color:var(--ink);
     font-size:24px;font-weight:bold;line-height:1;touch-action:none;user-select:none;
@@ -192,6 +195,14 @@
     .card h1{font-size:24px;} .card p{font-size:12px;}
     #boardList{font-size:11px;}
   }
+  /* phones: the pad shrinks so five buttons, four gaps and the gutters fit
+     inside 320 px with the same consistent spacing */
+  @media (max-width:480px){
+    #ctl{gap:8px;}
+    #ctl button{width:50px;height:50px;font-size:20px;}
+    #ctl button.big{width:62px;height:62px;font-size:24px;}
+    #ctl button.small{width:44px;height:44px;font-size:11px;}
+  }
   /* the narrowest phones: the utility row stays clear of the score box */
   @media (max-width:400px){
     #util button{width:26px;height:26px;font-size:12px;}
@@ -244,20 +255,17 @@
     <kbd>Space</kbd> start / restart<br>
     Earth has gravity &amp; air drag —<br>
     space has neither. Survive for time!
-    <span class="touch-only">touch: &#9664;&#9654; rotate &middot; &#9650; thrust &middot;
+    <span class="touch-only">touch: hold the sky — the ship flies toward it &middot;
+      &#9664;&#9654; rotate &middot; &#9650; thrust &middot;
       &#9660; reverse &middot; BST boost</span>
   </div>
 
   <div id="ctl">
-    <div class="cluster">
-      <button id="ctlLeft" type="button" title="rotate left">&#9664;</button>
-      <button id="ctlRight" type="button" title="rotate right">&#9654;</button>
-    </div>
-    <div class="cluster">
-      <button id="ctlBoost" class="small" type="button" title="boost">BST</button>
-      <button id="ctlRev" type="button" title="reverse thrust">&#9660;</button>
-      <button id="ctlBurn" class="big" type="button" title="main engine">&#9650;</button>
-    </div>
+    <button id="ctlLeft" type="button" title="rotate left">&#9664;</button>
+    <button id="ctlRight" type="button" title="rotate right">&#9654;</button>
+    <button id="ctlBoost" class="small" type="button" title="boost">BST</button>
+    <button id="ctlRev" type="button" title="reverse thrust">&#9660;</button>
+    <button id="ctlBurn" class="big" type="button" title="main engine">&#9650;</button>
   </div>
 
   <div id="start" class="overlay show">

@@ -196,12 +196,19 @@ while the flight continues around him:
 | `H` | help card |
 | `R` | restart |
 
-Touch devices fly the same model through an on-screen pad (`src/ui/controls.js`):
-round buttons in the bottom corners — `◀` `▶` strafe,
-`▲` main engine, `▼` retro, `BST` boost. The pad appears when the device
-reports a coarse pointer or the first touch arrives; multi-touch works
-(thrust + strafe together) and a held button releases on pointer cancel or
-capture loss. Tapping the title or game-over card starts / restarts a run
+Touch devices fly the same model through an on-screen pad (`src/ui/controls.js`)
+and the sky itself: one evenly spaced row of round buttons anchored to the
+bottom corners — `◀` `▶` strafe,
+`▲` main engine, `▼` retro, `BST` boost — and a finger held in the sky flies
+the ship toward it: above the ship it climbs toward the point, to a side it
+strafes toward it, and the dead band around the held point (`FLY_ZONE`)
+keeps small jitters from steering. The sky pointer is touch / pen only, so a
+mouse keeps the keyboard scheme and never steers by accident. The pad appears
+when the device reports a coarse pointer or the first touch arrives;
+multi-touch works (buttons and the sky pointer together, thrust + strafe
+together) and a held button releases on pointer cancel or
+capture loss; the sky pointer ends on release or cancel, one at a time.
+Tapping the title or game-over card starts / restarts a run
 (the leaderboard block on the over card belongs to the name form, not to
 tap-to-restart),
 and four utility buttons (pause, sound, help, restart) sit under the hearts

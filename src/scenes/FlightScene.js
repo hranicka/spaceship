@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { KM_PX, camZone, CAM_LAG, GOD_ALT, GOD_LINES, FONT, SKY_CLEAR, rnd, clamp, INK, WHITE,
-         padCamY, padGroundY, viewScale, SHIP_EXT, pressureAt, SPOOL_START, SPOOL_TAU } from "../config.js";
+         padCamY, padGroundY, viewScale, SHIP_EXT, pressureAt, SPOOL_START, SPOOL_TAU,
+         FLY_ZONE } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
@@ -262,6 +263,17 @@ export class FlightScene extends Phaser.Scene {
         input.burn = this.keys.UP.isDown || this.keys.W.isDown || touch.burn;
         input.reverse = this.keys.DOWN.isDown || this.keys.S.isDown || touch.reverse;
         input.boost = this.keys.SHIFT.isDown || touch.boost;
+        /* touch-to-fly: a held point in the sky flies the ship toward the
+           finger — it burns while the point is above the ship and strafes
+           while the point is to a side, inside the FLY_ZONE dead band */
+        if (touch.fly){
+          const sc = this.cameras.main;
+          const dx = touch.fly.x - (R.x - sc.scrollX);
+          const dy = (R.y - sc.scrollY) - touch.fly.y;
+          if (dy > FLY_ZONE) input.burn = true;
+          if (dx < -FLY_ZONE) input.left = true;
+          else if (dx > FLY_ZONE) input.right = true;
+        }
         this.stepLaunch(dt, W, H, input);
       }
     }
