@@ -27,7 +27,7 @@ never a separate phase — the flight never freezes.
 
 | Phase | What happens |
 |---|---|
-| `title` | splash card over the launch complex **under a drifting cloud sky**; `Space` starts the flight with a **real 5-second T-minus countdown** (animated digits + progress bar); liftoff is impossible until T-0 |
+| `title` | splash card over the launch complex **under a drifting cloud sky**; `Space`/`R` starts the flight with a **real 5-second T-minus countdown** (animated digits + progress bar); liftoff is impossible until T-0 |
 | `launch` | the whole flight: climb, dodge birds/clouds/aliens, cross the atmosphere into space, meet the god, keep climbing into deep space. HUD phase chip shows the live altitude (`ASCENT — 42 KM`, `DEEP SPACE — SURVIVE!`) |
 | `over` | GAME OVER / NEW BEST card with flown distance, score (km + s) and the bests, plus the **leaderboard**: the top 8 flights under names, and once per run a name entry (the fresh entry reads red, the last name prefills) — the field only takes the keyboard while you are typing in it, so `Space`/`R` always fly again and `Esc` lets go of it |
 

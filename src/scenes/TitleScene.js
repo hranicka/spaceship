@@ -38,11 +38,11 @@ export class TitleScene extends Phaser.Scene {
       SFX.ensure();
       if (e.code === "KeyH") toggleHelp();
       else if (e.code === "KeyM") SFX.toggleMute();
-      else if (e.code === "Space") this.scene.start("Flight");
+      else if (e.code === "Space" || e.code === "KeyR") this.scene.start("Flight");
     });
     /* tap / click on the title card, or the utility buttons */
     this.offAction = onAction(a => {
-      if (a === "start") this.scene.start("Flight");
+      if (a === "start" || a === "restart") this.scene.start("Flight");
       else if (a === "mute") SFX.toggleMute();
       else if (a === "help") toggleHelp();
     });

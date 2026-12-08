@@ -16,7 +16,7 @@ external assets: all art is vector-drawn, all sound synthesized in-page.
 ```sh
 npm install
 npm run dev        # http://localhost:5173
-npm test           # headless simulation suite (physics + world)
+npm test           # headless suite (sim layer + locale)
 npm run build      # emits dist/
 npm run standalone # emits dist-standalone/play.html — the whole game in one file
 ```
