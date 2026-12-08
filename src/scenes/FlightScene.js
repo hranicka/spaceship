@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { KM_PX, camZone, CAM_LAG, GOD_ALT, FONT, SKY_CLEAR, rnd, clamp, INK, WHITE,
-         padCamY, padGroundY, viewScale, SHIP_EXT, pressureAt, SPOOL_START, SPOOL_TAU,
-         FLY_ZONE } from "../config.js";
+         YELLOW, padCamY, padGroundY, viewScale, SHIP_EXT, pressureAt, SPOOL_START,
+         SPOOL_TAU, FLY_ZONE } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
@@ -130,6 +130,22 @@ export class FlightScene extends Phaser.Scene {
       c.fillStyle = g; c.fillRect(0, 0, 32, 32);
       tex.refresh();
     }
+    /* exhaust glow: a hot bloom at the nozzle, additive over the flame
+       (the Canvas renderer never tints, so the colour lives in the texture) */
+    if (!this.textures.exists("glow")){
+      const tex = this.textures.createCanvas("glow", 64, 64);
+      const c = tex.getContext();
+      const g = c.createRadialGradient(32, 32, 2, 32, 32, 30);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.25, "rgba(255,237,176,0.9)");
+      g.addColorStop(0.55, "rgba(255,194,62,0.55)");
+      g.addColorStop(0.8, "rgba(255,122,26,0.25)");
+      g.addColorStop(1, "rgba(255,122,26,0)");
+      c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+      tex.refresh();
+    }
+    this.glow = this.add.image(0, 0, "glow")
+      .setDepth(2).setBlendMode("ADD").setVisible(false);
     this.ePuff = this.add.particles(0, 0, "puff", {
       speed: { min: 60, max: 170 }, lifespan: 380,
       scale: { start: 0.5, end: 0 }, alpha: { start: 0.85, end: 0 },
@@ -346,7 +362,10 @@ export class FlightScene extends Phaser.Scene {
          reads a steady 1 g, engines leaning on them included */
       R.g = 1;
       const lift = input.burn ? C.ACC * (input.boost ? 1.7 : 1) * R.m * Math.cos(R.ang) : 0;
-      if (lift > C.G * 1.02){ run.onPad = false; SFX.ignition(); this.dropArm(); }
+      if (lift > C.G * 1.02){
+        run.onPad = false; SFX.ignition(); this.dropArm(); this.padSteam();
+        this.time.delayedCall(150, () => this.padSteam());
+      }
     } else {
       R.x += R.vx * dt;
       R.y += R.vy * dt;
@@ -459,6 +478,20 @@ export class FlightScene extends Phaser.Scene {
       this.eLeak.ops.angle.end = deg + 18;
       this.eLeak.emitParticleAt(wx, wy, 1);
     }
+  }
+
+  /* liftoff steam: the release floods the flame trench and the billow rolls
+     sideways across the launch table, rising away from the hull */
+  padSteam(){
+    const y = this.run.groundY - 14, x = this.scale.width / 2;
+    this.eSmoke.ops.angle.start = 190; this.eSmoke.ops.angle.end = 245;
+    this.eSmoke.explode(9, x - 26, y);
+    this.eSmoke.ops.angle.start = 295; this.eSmoke.ops.angle.end = 350;
+    this.eSmoke.explode(9, x + 26, y);
+    this.ePuff.ops.angle.start = 190; this.ePuff.ops.angle.end = 245;
+    this.ePuff.explode(6, x - 14, y);
+    this.ePuff.ops.angle.start = 295; this.ePuff.ops.angle.end = 350;
+    this.ePuff.explode(6, x + 14, y);
   }
 
   /* the damage view shared by physics and renderer: three hearts pristine,
@@ -665,7 +698,12 @@ export class FlightScene extends Phaser.Scene {
     };
     this.eFire.explode(Math.round(26 * k), x, y);
     this.eSpark.explode(Math.round(40 * k), x, y);
-    this.time.delayedCall(700, () => this.eSmoke.explode(Math.round(20 * k), x, y));
+    this.time.delayedCall(700, () => {
+      /* the boom's smoke billows all round — the pad steam's side fans end
+         where their burst does */
+      this.eSmoke.ops.angle.start = 0; this.eSmoke.ops.angle.end = 360;
+      this.eSmoke.explode(Math.round(20 * k), x, y);
+    });
   }
 
   /* the last heart: the ship goes up as a bomb — fireball, flash and shake —
@@ -833,8 +871,36 @@ export class FlightScene extends Phaser.Scene {
     this.shipLabel.setPosition(sx - Math.sin(R.ang) * 29.4 * this.sz,
                                sy + Math.cos(R.ang) * 29.4 * this.sz)
       .setRotation(R.ang).setScale(this.sz);
+    /* the exhaust glow rides the spooled throttle at the nozzle, under the
+       ship layer — hidden cold and when the hull is gone */
+    if (thrust > 0.02 && !wreck){
+      const fl = 1 + 0.15 * Math.sin(run.t * 40);
+      this.glow.setVisible(true)
+        .setPosition(R.x - Math.sin(R.ang) * 46 * this.sz,
+                     R.y + Math.cos(R.ang) * 46 * this.sz)
+        .setScale(this.sz * thrust * 0.9 * fl)
+        .setAlpha(Math.min(1, thrust * 0.72 * fl));
+    } else this.glow.setVisible(false);
 
     this.gFx.clear();
+    /* boost streaks: thin speed lines streaming past the hull while boosting
+       and burning at real speed — keyed to speed, none when slow */
+    const inp = this.lastInput, spd = Math.hypot(R.vx, R.vy);
+    if (!run.paused && inp.boost && inp.burn && !wreck && spd > 150){
+      const k = clamp((spd - 150) / 380, 0, 1);
+      const dx = R.vx / spd, dy = R.vy / spd, ox = -dy, oy = dx;
+      const len = (24 + 62 * k) * this.sz;
+      for (let i = 0; i < 6; i++){
+        const side = i < 3 ? -1 : 1, j = i % 3;
+        const a = k * (0.55 + 0.45 * Math.sin(run.t * 26)) *
+                  (0.7 + 0.3 * Math.sin(run.t * 21 + i * 1.9));
+        const o = side * (36 + j * 18 + Math.sin(run.t * 13 + i * 2.1) * 5) * this.sz;
+        const s = j * 18 * this.sz;
+        const x = R.x + ox * o + dx * s, y = R.y + oy * o + dy * s;
+        this.gFx.lineStyle(i % 2 ? 2 : 3, i % 2 ? WHITE : YELLOW, a);
+        this.gFx.lineBetween(x, y, x - dx * len, y - dy * len);
+      }
+    }
     if (run.countdown > 0 && run.phase === "launch"){
       /* countdown scales down on small / landscape viewports; screen-space,
          so it follows the camera scroll back to viewport centre */

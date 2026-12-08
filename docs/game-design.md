@@ -39,7 +39,8 @@ during the countdown and keep it **vertical** afterwards — a docked rocket
 cannot slide or lean, and it only releases straight up once the **spooled**
 thrust (the engines spin up from their ready state over ~0.5 s of burn, and
 holding burn through the countdown pre-spools them so thrust answers the
-roar at T-0) beats gravity, clearing the tower as it climbs while the
+roar at T-0) beats gravity — the release kicks a **billow of steam** rolling
+sideways across the launch table — clearing the tower as it climbs while the
 **crew access arm drops off** (it tumbles onto the table, settles and fades —
 a crash-landing re-dock puts a fresh one back on the tower, with the engines
 reset to their ready spool); in flight the hull only banks into the strafe.
@@ -132,7 +133,13 @@ with a thud and a whisper of shake. All entities enter from beyond a screen
 edge (view-relative, camera-aware) and leave past the opposite one — nothing
 pops in or out mid-screen. Particles are Phaser emitters: strafe/retro gas
 cones, cloud poofs, explosion debris (with gravity), the bird's feather
-spray, the alien's green blood goo and the crushed side's leak stream.
+spray, the alien's green blood goo and the crushed side's leak stream — plus
+the **pad steam** that billows sideways across the launch table when the
+hold-downs release (two waves of the smoke and gas emitters out of the flame
+trench). The burning engine wears an additive **exhaust glow** at the nozzle
+whose scale and alpha ride the spooled throttle, and a boost at real speed
+streams thin white/yellow **speed streaks** past the hull — plain lines on
+the effects layer, keyed to speed so they read as motion and never as noise.
 
 ### Hull damage
 
@@ -287,8 +294,9 @@ red fins, porthole, and the **meatball insignia lettered NAŠE**
 wing (aeronautics, tip past the rim), white orbital ellipse (space travel)
 and white NAŠE lettering. The mission chip carries the same meatball as
 inline SVG, lettered the same way. Graphics
-layers are depth-ordered (sky < entities < ship < particles < countdown/bubble
-text); the puff, fireball and smoke textures are generated at runtime. A
+layers are depth-ordered (sky < entities < exhaust glow < ship < particles <
+countdown/bubble text); the puff, fireball, smoke and exhaust-glow textures
+are generated at runtime. A
 wreck is a **fire bomb**: the fireball is a churn of additive flame sprites —
 a white-hot core with flickering lobes riding its rim — that races out, holds
 its heat and cools to embers, a bright shockwave ring runs ahead of it,
@@ -300,7 +308,14 @@ never a square-wave strobe. Shield break, blessing and wrecks use the
 camera flash. Flame and engine sound exist **only while the main engine burns** (boost
 raises both): coasting, hovering on inertia and freefall are flameless and
 engine-silent — the only atmosphere sound without thrust is the faint
-airspeed wind. Nothing snaps: flame length eases with throttle and settles
-cold, the god's speech bubble pops on each new line, lost hearts bump and the
+airspeed wind. The burn carries an **additive exhaust glow** blooming at the
+nozzle — a runtime-generated radial texture, white-hot core cooling to
+orange (the Canvas renderer never tints, so the colour lives in the
+texture), drawn under the ship layer — its scale and alpha riding the same
+spooled throttle with a small flicker, and a boost at real speed lays thin
+white/yellow **speed streaks** along the flight path beside the hull, keyed
+to speed and gone when slow. Nothing snaps: flame length eases with throttle
+and settles cold — the glow rides the same eased throttle — the god's speech
+bubble pops on each new line, lost hearts bump and the
 shield tag pops in as CSS events, the camera's dead-zone follow eases, and
 title and flight share one pad framing, so starting never re-frames.
