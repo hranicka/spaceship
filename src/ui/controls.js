@@ -1,5 +1,6 @@
 import { SFX } from "../audio/sfx.js";
 import { emitAction } from "./actions.js";
+import { t } from "./i18n.js";
 
 /* on-screen flight controls + utility buttons. Keyboard stays the primary
    scheme; these DOM buttons carry touch devices and give mouse users
@@ -91,7 +92,7 @@ export function initControls(){
   if (document.body.classList.contains("touch")){
     const sh = document.querySelector("#start .hint");
     const oh = document.querySelector("#over .hint");
-    if (sh) sh.textContent = "tap anywhere to launch";
-    if (oh) oh.textContent = "tap to fly again";
+    if (sh) sh.textContent = t("start.hintTouch");
+    if (oh) oh.textContent = t("over.hintTouch");
   }
 }

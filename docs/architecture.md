@@ -154,8 +154,9 @@ The UI language is picked once at boot from the browser's locale
 (`src/ui/i18n.js`): any `cs*` tag gets Czech, everything else English. Both
 dictionaries hold the same keys — the suite checks parity — static DOM text
 carries `data-i18n` / `data-i18n-title` / `data-i18n-aria` / `data-i18n-ph`
-attributes that `applyLang` fills once, dynamic strings and the game-over
-titles go through `t()` (titles travel as keys through the Over scene), and
+attributes that `applyLang` fills once, dynamic strings, the game-over
+titles and the touch-device hint overrides go through `t()` (titles travel
+as keys through the Over scene), and
 numbers follow the locale decimal comma (`num`, `fmtTime`).
 Touch controls (`src/ui/controls.js`) expose a plain state object — the pad
 buttons plus the held point in the sky for touch-to-fly — merged with the
