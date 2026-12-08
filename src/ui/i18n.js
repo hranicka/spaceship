@@ -54,7 +54,7 @@ const en = {
   "hint.restart": "restart",
 
   "util.pause": "pause (P)",
-  "util.sound": "sound (M)",
+  "util.sound": "sound effects (M)",
   "util.music": "music (N)",
   "util.gyro": "gyro steering (tilt to fly)",
   "util.help": "help (H)",
@@ -196,7 +196,7 @@ const cs = {
   "hint.restart": "restart",
 
   "util.pause": "pauza (P)",
-  "util.sound": "zvuk (M)",
+  "util.sound": "zvukové efekty (M)",
   "util.music": "hudba (N)",
   "util.gyro": "řízení náklonem (nakláněj pro let)",
   "util.help": "nápověda (H)",

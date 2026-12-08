@@ -279,7 +279,7 @@ while the flight continues around him:
 | `Space` / `Enter` | start / restart (`Space` / `R` on over); **hold `Space` in flight to fire the battleship's lasers** |
 | `E` | toggle the battleship shields (the power meter is tappable too) |
 | `P` / `Esc` | pause (launch phase; auto-pauses on tab hide) |
-| `M` | mute all sound |
+| `M` | mute sound effects (music has its own toggle) |
 | `N` | toggle music (keeps engine & SFX) |
 | `H` | help card |
 | `R` | restart |

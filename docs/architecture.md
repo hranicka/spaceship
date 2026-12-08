@@ -170,7 +170,11 @@ arpeggios), ducking briefly under heavy blasts.
 **The wreck is answered by a comical sad-laugh (`tu-du-du-tu`)**: four
 descending muted-brass saw/sub notes shaped by a vocal wah filter and ending
 in a sagging wobble on its own bus through the same cathedral reverb, raised as
-the game-over card lands and cut when the card is left. Sound mute (`M`) and independent music toggle (`N`); AudioContext created on the first user gesture
+the game-over card lands and cut when the card is left. Sound and music
+ride **separate buses**: the sound toggle (`M`) gates only the effect bus
+(and its reverb send) — engine, wind, one-shots, the laugh — while the
+music toggle (`N`) gates the soundtrack and the ambient drones; neither
+touches the other. AudioContext created on the first user gesture
 (key or pointer), and resumed if the browser suspended it. Pausing suspends
 the graph and freezes the music/chorale schedulers without losing phase. The
 moment the ship is destroyed the loop mix fades under its boom and stays

@@ -471,6 +471,10 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
     get mode(){ return mode; },
     get isGod(){ return active && mode === "god"; },
     get muted(){ return musicMuted; },
+    /* debug: the live music bus gains */
+    get busLevels(){
+      return { music: musicG.gain.value, god: godG.gain.value, duck: duckG.gain.value };
+    },
     setMuted(m){
       musicMuted = !!m;
       if (ctxA) syncGains(ctxA.currentTime);

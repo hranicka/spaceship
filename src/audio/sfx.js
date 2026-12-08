@@ -5,7 +5,7 @@
    laugh on its own bus, so the card can cut it. */
 import { createMusic } from "./music.js";
 
-let ctxA = null, master, rumbleG, rumbleF, subG, subO, crackleG, crackleF, windG, rcsG, noiseBuf, brownBuf;
+let ctxA = null, master, sfxG, sfxRevG, rumbleG, rumbleF, subG, subO, crackleG, crackleF, windG, rcsG, noiseBuf, brownBuf;
 let revIn, music = null, driveCurve = null;
 let laughG = null, laughGen = 0;
 let ambG = null, ambMode = null, ambNodes = [], ambTimer = null, ambDelay = null;
@@ -45,7 +45,10 @@ function ensure(){
   if (ctxA){ if (ctxA.state === "suspended") ctxA.resume(); return true; }
   try { ctxA = new (window.AudioContext || window.webkitAudioContext)(); }
   catch (e){ return false; }
-  master = ctxA.createGain(); master.gain.value = muted ? 0 : 0.5;
+  master = ctxA.createGain(); master.gain.value = 0.5;
+  /* the effects bus: the sound toggle gates only these — the music keeps
+     its own path to the master, gated by the music toggle */
+  sfxG = ctxA.createGain(); sfxG.gain.value = muted ? 0 : 1; sfxG.connect(master);
   const comp = ctxA.createDynamicsCompressor();
   comp.threshold.value = -12; comp.knee.value = 18; comp.ratio.value = 6;
   comp.attack.value = 0.005; comp.release.value = 0.15;
@@ -55,38 +58,40 @@ function ensure(){
   const rs = ctxA.createBufferSource(); rs.buffer = brownBuf; rs.loop = true;
   rumbleF = ctxA.createBiquadFilter(); rumbleF.type = "lowpass"; rumbleF.frequency.value = 200;
   rumbleG = ctxA.createGain(); rumbleG.gain.value = 0;
-  rs.connect(rumbleF); rumbleF.connect(rumbleG); rumbleG.connect(master); rs.start();
+  rs.connect(rumbleF); rumbleF.connect(rumbleG); rumbleG.connect(sfxG); rs.start();
   subO = ctxA.createOscillator(); subO.type = "sine"; subO.frequency.value = 44;
   subG = ctxA.createGain(); subG.gain.value = 0;
-  subO.connect(subG); subG.connect(master); subO.start();
+  subO.connect(subG); subG.connect(sfxG); subO.start();
   /* jet crackle: band-passed white noise that opens up with thrust, the
      "flame licks" layer on top of the brown-noise rumble */
   const cs = ctxA.createBufferSource(); cs.buffer = noiseBuf; cs.loop = true;
   crackleF = ctxA.createBiquadFilter(); crackleF.type = "bandpass";
   crackleF.frequency.value = 1400; crackleF.Q.value = 0.7;
   crackleG = ctxA.createGain(); crackleG.gain.value = 0;
-  cs.connect(crackleF); crackleF.connect(crackleG); crackleG.connect(master); cs.start();
+  cs.connect(crackleF); crackleF.connect(crackleG); crackleG.connect(sfxG); cs.start();
   const ws = ctxA.createBufferSource(); ws.buffer = noiseBuf; ws.loop = true;
   const wf = ctxA.createBiquadFilter(); wf.type = "bandpass"; wf.frequency.value = 600; wf.Q.value = 0.8;
   windG = ctxA.createGain(); windG.gain.value = 0;
-  ws.connect(wf); wf.connect(windG); windG.connect(master); ws.start();
+  ws.connect(wf); wf.connect(windG); windG.connect(sfxG); ws.start();
   const rcsS = ctxA.createBufferSource(); rcsS.buffer = noiseBuf; rcsS.loop = true;
   const rcsF = ctxA.createBiquadFilter(); rcsF.type = "highpass"; rcsF.frequency.value = 2800;
   rcsG = ctxA.createGain(); rcsG.gain.value = 0;
-  rcsS.connect(rcsF); rcsF.connect(rcsG); rcsG.connect(master); rcsS.start();
+  rcsS.connect(rcsF); rcsF.connect(rcsG); rcsG.connect(sfxG); rcsS.start();
   /* the cathedral: one reverb bus the big blasts echo into and the god's
      church organ is sung through */
   revIn = ctxA.createGain();
   const conv = ctxA.createConvolver(); conv.buffer = makeImpulse(2.6, 2.4);
   const revOut = ctxA.createGain(); revOut.gain.value = 0.55;
   revIn.connect(conv); conv.connect(revOut); revOut.connect(master);
+  /* the effects' reverb send rides the same sound toggle */
+  sfxRevG = ctxA.createGain(); sfxRevG.gain.value = muted ? 0 : 1; sfxRevG.connect(revIn);
   music = createMusic(ctxA, master, revIn, noiseBuf);
   music.setMuted(musicMuted);
   /* the laugh bus: the falling growl that answers the wreck, echoed into
      the same cathedral and cuttable as one */
   laughG = ctxA.createGain(); laughG.gain.value = 0;
   const laughWet = ctxA.createGain(); laughWet.gain.value = 0.45;
-  laughG.connect(master); laughG.connect(laughWet); laughWet.connect(revIn);
+  laughG.connect(sfxG); laughG.connect(laughWet); laughWet.connect(sfxRevG);
   ambG = ctxA.createGain(); ambG.gain.value = 0;
   const ambWet = ctxA.createGain(); ambWet.gain.value = 0.35;
   ambG.connect(master); ambG.connect(ambWet); ambWet.connect(revIn);
@@ -95,7 +100,7 @@ function ensure(){
 function blip(freq, dur, type, vol){
   if (!ctxA) return;
   const o = ctxA.createOscillator(), g = ctxA.createGain();
-  o.type = type; o.frequency.value = freq; o.connect(g); g.connect(master);
+  o.type = type; o.frequency.value = freq; o.connect(g); g.connect(sfxG);
   const t = ctxA.currentTime;
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -105,8 +110,8 @@ function burst(vol, dur, hp, wet){
   if (!ctxA) return;
   const s = ctxA.createBufferSource(); s.buffer = noiseBuf;
   const f = ctxA.createBiquadFilter(); f.type = "highpass"; f.frequency.value = hp;
-  const g = ctxA.createGain(); s.connect(f); f.connect(g); g.connect(master);
-  if (wet) g.connect(revIn);
+  const g = ctxA.createGain(); s.connect(f); f.connect(g); g.connect(sfxG);
+  if (wet) g.connect(sfxRevG);
   const t = ctxA.currentTime;
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -124,16 +129,16 @@ function sweep(vol, dur, f0, f1, wet){
   const g = ctxA.createGain();
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  s.connect(f); f.connect(g); g.connect(master);
-  if (wet) g.connect(revIn);
+  s.connect(f); f.connect(g); g.connect(sfxG);
+  if (wet) g.connect(sfxRevG);
   s.start(t); s.stop(t + dur + 0.05);
 }
 /* an oscillator falling from f0 to f1 — the sub thump under a blast */
 function drop(f0, f1, dur, type, vol, wet){
   if (!ctxA) return;
   const o = ctxA.createOscillator(), g = ctxA.createGain();
-  o.type = type; o.connect(g); g.connect(master);
-  if (wet) g.connect(revIn);
+  o.type = type; o.connect(g); g.connect(sfxG);
+  if (wet) g.connect(sfxRevG);
   const t = ctxA.currentTime;
   o.frequency.setValueAtTime(f0, t);
   o.frequency.exponentialRampToValueAtTime(f1, t + dur);
@@ -154,8 +159,8 @@ function boomBody(buf, vol, dur, f0, f1, wet, delay = 0){
   g.gain.setValueAtTime(0.001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
   g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-  s.connect(f); f.connect(sh); sh.connect(g); g.connect(master);
-  if (wet) g.connect(revIn);
+  s.connect(f); f.connect(sh); sh.connect(g); g.connect(sfxG);
+  if (wet) g.connect(sfxRevG);
   s.start(t); s.stop(t + dur + 0.05);
 }
 /* chest-thumping saturated transient pitch drop for blast impact */
@@ -166,8 +171,8 @@ function punch(f0, f1, dur, vol, wet, delay = 0){
   const g = ctxA.createGain();
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-  sh.connect(g); g.connect(master);
-  if (wet) g.connect(revIn);
+  sh.connect(g); g.connect(sfxG);
+  if (wet) g.connect(sfxRevG);
   for (const type of ["sine", "triangle"]){
     const o = ctxA.createOscillator(), og = ctxA.createGain();
     o.type = type; og.gain.value = type === "sine" ? 0.8 : 0.4;
@@ -180,7 +185,7 @@ function punch(f0, f1, dur, vol, wet, delay = 0){
 /* one ambient bird call at time t0: a rising-falling sine chirp */
 function chirpAt(t0, f0, vol){
   const o = ctxA.createOscillator(), g = ctxA.createGain();
-  o.type = "sine"; o.connect(g); g.connect(master);
+  o.type = "sine"; o.connect(g); g.connect(sfxG);
   o.frequency.setValueAtTime(f0, t0);
   o.frequency.exponentialRampToValueAtTime(f0 * 1.45, t0 + 0.05);
   o.frequency.exponentialRampToValueAtTime(f0 * 0.8, t0 + 0.13);
@@ -240,9 +245,23 @@ export const SFX = {
   get church(){ return !!(music && music.isGod); },
   get music(){ return !!(music && music.active); },
   get musicMode(){ return music ? music.mode : "none"; },
+  /* debug: the live bus gains (window.__sfx in the console) */
+  get buses(){
+    return {
+      master: master ? master.gain.value : null,
+      sfx: sfxG ? sfxG.gain.value : null,
+      amb: ambG ? ambG.gain.value : null,
+      musicBus: music ? music.busLevels.music : null,
+      godBus: music ? music.busLevels.god : null,
+    };
+  },
   toggleMute(){
     muted = !muted;
-    if (ctxA) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctxA.currentTime, 0.05);
+    if (ctxA){
+      const t = ctxA.currentTime;
+      sfxG.gain.setTargetAtTime(muted ? 0 : 1, t, 0.05);
+      sfxRevG.gain.setTargetAtTime(muted ? 0 : 1, t, 0.05);
+    }
     return muted;
   },
   toggleMusic(){
@@ -273,7 +292,7 @@ export const SFX = {
     if (!ctxA) return;
     const s = ctxA.createBufferSource(); s.buffer = brownBuf;
     const f = ctxA.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 220;
-    const g = ctxA.createGain(); s.connect(f); f.connect(g); g.connect(master);
+    const g = ctxA.createGain(); s.connect(f); f.connect(g); g.connect(sfxG);
     const t = ctxA.currentTime;
     g.gain.setValueAtTime(0.5, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
@@ -325,7 +344,7 @@ export const SFX = {
   bolt(){
     if (!ctxA) return;
     const o = ctxA.createOscillator(), g = ctxA.createGain();
-    o.type = "sawtooth"; o.connect(g); g.connect(master);
+    o.type = "sawtooth"; o.connect(g); g.connect(sfxG);
     const t = ctxA.currentTime;
     o.frequency.setValueAtTime(1800, t);
     o.frequency.exponentialRampToValueAtTime(160, t + 0.35);
@@ -348,7 +367,7 @@ export const SFX = {
     if (!ctxA) return;
     const t = ctxA.currentTime;
     const o = ctxA.createOscillator(), g = ctxA.createGain();
-    o.type = "sine"; o.connect(g); g.connect(master);
+    o.type = "sine"; o.connect(g); g.connect(sfxG);
     const lfo = ctxA.createOscillator(), lg = ctxA.createGain();
     lfo.type = "sine"; lfo.frequency.value = 9.5; lg.gain.value = 48;
     lfo.connect(lg); lg.connect(o.frequency);
