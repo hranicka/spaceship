@@ -209,8 +209,10 @@ flight scene turns the held point into burn and strafe toward the finger.
 The **GYR** utility button switches to gyro steering (`src/ui/gyro.js`):
 the flight input reads the **world gravity projected into screen
 coordinates** — the needle's angle from the calibrated neutral steers
-the analog turn axis (wide dead zone, lightly smoothed against hand
-tremor) and its shortening throttles — a shake
+the analog turn axis (wide dead zone, expo curve for center finesse,
+light smoothing against hand tremor, and a graduated auto-trim that
+recenters the neutral while the wheel sits near it) and its shortening
+throttles — a shake
 emits the
 shield action, `body.gyro` yields the pad's steer/thrust buttons (FIRE and
 BST stay), and the sky-finger rests while tilt flies. On pure-touch devices

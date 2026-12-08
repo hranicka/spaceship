@@ -1166,14 +1166,14 @@ stepRocket(Rt0, { burn: true, reverse: false, left: false, right: false, boost: 
 ok(Rt0.vy === -100, "zero throttle coasts even with burn held");
 
 /* gyro tilt map: the needle's angle (deg) from the calibrated neutral
-   steers, the needle drop (g) throttles and retros — dead zones hug the
-   neutral */
-const m0 = mapTilt(0, 0), mDz = mapTilt(-10, 0.05);
+   steers — dead zone, expo curve — and the needle drop (g) throttles
+   and retros */
+const m0 = mapTilt(0, 0), mDz = mapTilt(-15, 0.05);
 ok(m0.turn === 0 && m0.burn === 0 && m0.reverse === 0 &&
    mDz.turn === 0 && mDz.burn === 0 && mDz.reverse === 0,
    "the neutral pose and the dead zone fly straight");
-ok(mapTilt(72, 0).turn === 1 && Math.abs(mapTilt(-42, 0).turn + 0.5) < 1e-9,
-   "the wheel steers proportionally, both ways");
+ok(mapTilt(80, 0).turn === 1 && Math.abs(mapTilt(49, 0).turn - 0.33) < 0.01,
+   "the wheel steers with center finesse, both ways");
 ok(mapTilt(0, -0.45).burn === 1 && mapTilt(0, -0.45).reverse === 0 &&
    Math.abs(mapTilt(0, -0.275).burn - 0.5) < 1e-9,
    "tipping flatter throttles up proportionally");

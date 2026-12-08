@@ -17,21 +17,25 @@ export const gyro = { enabled: false, turn: 0, burn: 0, reverse: 0,
   dbg: { gx: 0, gy: 0, steer: 0, pitch: 0, baseSteer: 0, basePitch: 0,
          calibrating: true, lastAt: 0 } };
 
-const DZ_STEER = 12;    // needle degrees hugging the calibrated neutral
-const STEER_RANGE = 60; // needle degrees past the dead zone for a full turn
+const DZ_STEER = 18;    // needle degrees hugging the calibrated neutral
+const STEER_RANGE = 62; // needle degrees past the dead zone for a full turn
+const STEER_EXPO = 1.6; // center finesse: small rolls turn gentler than big ones
+const TRIM = 0.015;     // per-sample neutral chase while the wheel sits near it
 const DZ_PITCH = 0.10;  // needle drop from the calibrated length, g
 const PITCH_RANGE = 0.35;
-const SMOOTH = 0.3;     // per-sample output chase, absorbing hand tremor
+const SMOOTH = 0.15;    // per-sample output chase, absorbing hand tremor
 const CAL_SKIP = 120;   // ms after enabling that let the tapping hand settle
 const CAL_SPAN = 500;   // ms when the averaged calibration commits
 const STALE = 600;      // ms of sensor silence that relaxes the axes
 
-/* steering from the needle's angle past the dead zone; throttle from the
+/* steering from the needle's angle past the dead zone, expo-shaped so the
+   center of the wheel is fine and the ends are strong; throttle from the
    needle shortening — tipping flatter burns, pulling more upright than
    the calibrated hold fires the retro */
 export function mapTilt(dw, dp){
-  const turn = Math.abs(dw) <= DZ_STEER ? 0
-    : clamp((dw - Math.sign(dw) * DZ_STEER) / STEER_RANGE, -1, 1);
+  const x = Math.abs(dw) <= DZ_STEER ? 0
+    : Math.pow((Math.abs(dw) - DZ_STEER) / STEER_RANGE, STEER_EXPO);
+  const turn = clamp(Math.sign(dw) * x, -1, 1);
   const burn = dp < -DZ_PITCH ? clamp((-dp - DZ_PITCH) / PITCH_RANGE, 0, 1) : 0;
   const reverse = dp > DZ_PITCH ? clamp((dp - DZ_PITCH) / PITCH_RANGE, 0, 1) : 0;
   return { turn, burn, reverse };
@@ -89,7 +93,14 @@ function onOrient(e){
     }
   }
   if (base){
-    const dw = wrap(Math.atan2(g.gx, -g.gy) - base.ang) * DEG;
+    const ang = Math.atan2(g.gx, -g.gy);
+    const dw = wrap(ang - base.ang) * DEG;
+    /* auto-trim: the neutral eases toward the hold whenever the wheel
+       sits near it — full chase inside the dead zone, fading out by twice
+       that — so calibration drift and grip shifts never accumulate into
+       a veer, while deliberate turns keep their roll */
+    base.ang += wrap(ang - base.ang) * TRIM *
+      (1 - Math.min(1, Math.abs(dw) / (DZ_STEER * 2)));
     const m = mapTilt(dw, needle - base.pitch);
     gyro.turn += (m.turn - gyro.turn) * SMOOTH;
     gyro.burn += (m.burn - gyro.burn) * SMOOTH;

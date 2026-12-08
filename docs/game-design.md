@@ -322,7 +322,10 @@ the **world gravity projected into screen coordinates** — the signal
 racing games use: hold the device like a steering wheel and the projected
 gravity acts as a self-centering joystick. **Rolling the device swings
 the needle sideways and steers the hull** — analog past a wide dead
-zone, lightly smoothed so hand tremor never jerks the hull —
+zone, expo-shaped so the center of the wheel is fine and the ends are
+strong, lightly smoothed so hand tremor never jerks the hull; the
+neutral slowly recenters toward the hold while the wheel sits near it,
+so grip shifts and drift never accumulate into a veer —
 **tipping it flatter throttles the main engine** and **pulling it more
 upright than the calibrated hold fires the retro**. A **shake toggles the
 battleship shields** (a sharp jolt well above gravity, one toggle per
