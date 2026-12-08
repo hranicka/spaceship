@@ -206,9 +206,9 @@ while the flight continues around him:
 | `R` | restart |
 
 Touch devices fly the same model through an on-screen pad (`src/ui/controls.js`)
-and the sky itself: one evenly spaced row of round buttons anchored to the
-bottom corners — `◀` `▶` strafe,
-`▲` main engine, `▼` retro, `BST` boost — and a finger held in the sky flies
+and the sky itself: round buttons anchored to the bottom corners — left/right
+thumb clusters on wide screens (`◀` `▶` strafe on the left, `BST` `▼` `▲` on
+the right) collapsing to one evenly spaced row on portrait phones — and a finger held in the sky flies
 the ship toward it: above the ship it climbs toward the point, to a side it
 strafes toward it, and the dead band around the held point (`FLY_ZONE`)
 keeps small jitters from steering. The sky pointer is touch / pen only, so a
@@ -234,13 +234,15 @@ radius, shadow and padding, and two flex stacks place them — the left column
 (mission chip, phase label, telemetry) and the right column (hearts, shield
 tag, util buttons). The mission chip carries the ship's **meatball
 insignia** as inline SVG beside `HOOMAN-1`; the phase label shows the
-**live altitude** and dresses for the regime — neutral white on the pad
+**live altitude** (and `SYSTEMS HOLD` / `IGNITION` prompts while docked on the
+pad, adapting for touch devices) and dresses for the regime — neutral white on the pad
 and while paused, a dark navy chip with yellow text in deep space (alt ≥
 `GOD_ALT`), a golden chip with a warm glow while the god holds the stage —
 and never wraps: long localized lines clip to an ellipsis so they never
 reach the score box; the top-center box carries the **score** — the flown
 kilometres plus flown seconds, counting up from liftoff — with the best
-score under it; the controls hint bar is bottom, the help card bottom-right,
+score under it; a centered pause banner appears while paused (tappable to
+resume); the controls hint bar is bottom, the help card bottom-right,
 raised above the title and game-over cards so H shows it crisp over the
 dim veil.
 The **telemetry panel** (left column, under the chip) reads ALT (km),
@@ -263,14 +265,15 @@ its white flash instead.
 
 The HUD rescales at ≤900 px with one compact token set (smaller gutter,
 gap, border and fonts), the keyboard hint bar is replaced by the touch pad,
-and at ≤420 px the mission chip yields space to the score box. At ≤480 px
+and at ≤480 px the mission chip yields space to the score box and
 the top band is a single compact row plus a telemetry strip: the phase chip
 stays narrow of the score box, the five stats read as one horizontal strip
 under it (label above value+unit, the bars dropped), the best-score line and
 the shield chip are dropped — the ship draws its own shield bubble — and the
 utility buttons lie flat under the hearts. The band takes well under a sixth
 of a portrait screen and no two panels ever overlap.
-Short landscape screens drop the telemetry strip. `touch-action:
+Short landscape screens drop the telemetry strip and keep the game-over
+leaderboard scrollable inside the card. `touch-action:
 none`, `100dvh` and safe-area insets keep the stage inside mobile browser
 chrome without pinch/scroll gestures fighting the controls. The camera
 frames the ship below the whole top band — the DOM publishes the bottom of

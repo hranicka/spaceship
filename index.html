@@ -80,6 +80,7 @@
   @keyframes bump{30%{transform:scale(1.28);}}
   #hearts .h{color:#ff4747;} #hearts .h.off{color:#555;}
   #shieldTag{background:#7ec8ff;padding:6px 14px;font-size:var(--fs-chip);display:none;}
+  #shieldTag.show{display:block;}
   #hint{position:absolute;bottom:var(--gutter);left:50%;transform:translateX(-50%);
     background:rgba(0,0,0,.6);color:#fff;border-radius:var(--rad);padding:8px 18px;
     font-size:var(--fs-tele);white-space:nowrap;}
@@ -94,10 +95,12 @@
   @keyframes fadeIn{from{opacity:0}to{opacity:1}}
   .card{background:var(--yellow);border:8px solid var(--ink);border-radius:24px;
     padding:26px 50px;text-align:center;color:var(--ink);transform:rotate(-3deg);
+    max-width:calc(100vw - 28px);
     box-shadow:8px 8px 0 rgba(0,0,0,.5);animation:pop .7s cubic-bezier(.2,2.2,.4,1);}
   @keyframes pop{from{transform:rotate(-3deg) scale(0)}to{transform:rotate(-3deg) scale(1)}}
   .card h1{font-size:46px;margin-bottom:6px;}
   .card p{font-size:19px;margin:4px 0;}
+  .card .sub{font-size:15px;}
   /* leaderboard on the game-over card: top flights + name entry */
   #board{margin-top:10px;border-top:3px solid var(--ink);padding-top:8px;}
   #boardList{margin:0 0 8px;padding-left:26px;font-size:16px;font-weight:bold;
@@ -127,6 +130,12 @@
   #help.hidden{display:none;}
   #help .touch-only{display:none;}
   body.touch #help .touch-only{display:block;margin-top:4px;}
+  #pauseBanner{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    z-index:18;display:none;pointer-events:auto;cursor:pointer;
+    background:var(--yellow);color:var(--ink);border:5px solid var(--ink);
+    border-radius:16px;padding:12px 24px;font-size:20px;font-weight:bold;
+    box-shadow:5px 5px 0 rgba(0,0,0,.45);text-align:center;max-width:calc(100vw - 32px);}
+  #pauseBanner.show{display:block;}
 
   /* ---------- utility buttons: pause / mute / help / restart (mouse + touch) ---------- */
   /* above the overlays so mute / help stay clickable behind the cards */
@@ -147,13 +156,15 @@
     gap:10px;
     padding:0 max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom))
             max(14px,env(safe-area-inset-left));}
+  #ctlL,#ctlR{display:flex;align-items:flex-end;gap:12px;pointer-events:none;}
   body.touch #ctl{display:flex;}
   body.menu #ctl{display:none;}          /* title / game-over cards take the screen */
   #ctl button{pointer-events:auto;width:62px;height:62px;border-radius:50%;
-    border:4px solid var(--ink);background:rgba(255,255,255,.3);color:var(--ink);
+    border:4px solid var(--ink);background:rgba(255,255,255,.5);color:var(--ink);
     font-size:24px;font-weight:bold;line-height:1;touch-action:none;user-select:none;
-    -webkit-user-select:none;box-shadow:3px 3px 0 rgba(43,29,14,.35);}
-  #ctl button.on{background:var(--yellow);}
+    -webkit-user-select:none;text-shadow:0 1px 0 rgba(255,255,255,.45);
+    box-shadow:3px 3px 0 rgba(43,29,14,.35);transition:transform .06s;}
+  #ctl button.on{background:var(--yellow);transform:scale(.93);}
   #ctl button.big{width:78px;height:78px;font-size:30px;}
   #ctl button.small{width:52px;height:52px;font-size:13px;font-family:var(--comic);}
 
@@ -173,27 +184,25 @@
     #hint{display:none;}
     #help{font-size:11px;max-width:200px;bottom:10px;right:10px;padding:8px 10px;}
     .card{padding:18px 26px;border-width:6px;}
-    .card h1{font-size:30px;} .card p{font-size:14px;}
+    .card h1{font-size:30px;} .card p{font-size:14px;} .card .sub{font-size:12px;}
     #boardList{font-size:13px;}
     #boardName,#boardSave{font-size:12px;padding:3px 8px;}
     #boardName{width:90px;}
     .overlay .hint{font-size:15px;padding:8px 16px;margin-top:16px;}
-  }
-  /* tiny screens: the mission chip yields space to the score box */
-  @media (max-width:420px){
-    #mission{display:none;}
+    #pauseBanner{font-size:15px;padding:9px 18px;border-width:4px;}
   }
   /* phones: the top band stays one compact row plus a telemetry strip — the
-     phase chip stays narrow of the score box, the five stats read as one
-     horizontal strip under it, the best-score line and the stat bars give
-     their space to the sky, the utility buttons lie flat under the hearts
-     and the shield chip is dropped (the ship draws its own shield bubble).
-     No two panels overlap, and the band barely reaches a sixth of a portrait
-     screen */
+     mission chip yields to the score box, the phase chip stays narrow of
+     the score box, the five stats read as one horizontal strip under it,
+     the best-score line and the stat bars give their space to the sky, the
+     utility buttons lie flat under the hearts and the shield chip is dropped
+     (the ship draws its own shield bubble). No two panels overlap, and the
+     band barely reaches a sixth of a portrait screen */
   @media (max-width:480px){
-    #phase{font-size:11px;padding:4px 10px;max-width:30vw;}
+    #mission{display:none;}
+    #phase{font-size:10px;padding:4px 8px;max-width:calc(50vw - 52px);}
     #best{display:none;}
-    #shieldTag{display:none;}
+    #shieldTag,#shieldTag.show{display:none;}
     #time{font-size:18px;}
     #tele{margin-top:28px;display:flex;gap:8px;padding:4px 8px;}
     #tele .row{display:grid;grid-template-areas:"lab lab" "val unit";
@@ -204,24 +213,37 @@
     #tele .bar{display:none;}
     #hearts{font-size:16px;letter-spacing:2px;}
     #util{flex-direction:row;}
-    .card{padding:14px 20px;border-width:5px;}
-    .card h1{font-size:24px;} .card p{font-size:12px;}
-    #boardList{font-size:11px;}
+    .card{padding:14px 20px;border-width:5px;max-width:calc(100vw - 32px);}
+    .card h1{font-size:24px;} .card p{font-size:12px;} .card .sub{font-size:11px;}
+    #boardList{font-size:11px;max-height:140px;overflow-y:auto;pointer-events:auto;touch-action:pan-y;}
   }
   /* phones: the pad shrinks so five buttons, four gaps and the gutters fit
      inside 320 px with the same consistent spacing */
   @media (max-width:480px){
     #ctl{gap:8px;}
+    #ctlL,#ctlR{display:contents;}
     #ctl button{width:50px;height:50px;font-size:20px;}
     #ctl button.big{width:62px;height:62px;font-size:24px;}
     #ctl button.small{width:44px;height:44px;font-size:11px;}
   }
   /* the narrowest phones: the utility row stays clear of the score box */
   @media (max-width:400px){
-    #util button{width:26px;height:26px;font-size:12px;}
+    #timeBox{padding:3px 8px;}
+    #util{gap:4px;}
+    #util button{width:24px;height:24px;font-size:11px;}
   }
   @media (max-height:430px){
     #tele{display:none;}          /* landscape phones: keep the play area clear */
+  }
+  @media (max-height:500px){
+    .card{padding:10px 22px;border-width:5px;}
+    .card h1{font-size:24px;margin-bottom:2px;}
+    .card p{font-size:12px;margin:2px 0;}
+    .card .sub{font-size:11px;}
+    #board{margin-top:6px;padding-top:5px;}
+    #boardList{max-height:86px;overflow-y:auto;pointer-events:auto;touch-action:pan-y;
+      font-size:12px;margin-bottom:5px;}
+    .overlay .hint{margin-top:8px;font-size:13px;padding:6px 14px;}
   }
 </style>
 </head>
@@ -277,19 +299,25 @@
       ◀▶ strafe · ▲ thrust · ▼ reverse · BST boost</span>
   </div>
 
+  <div id="pauseBanner" role="button" tabindex="-1" data-i18n="pause.banner">PAUSED — press P to resume</div>
+
   <div id="ctl">
-    <button id="ctlLeft" type="button" data-i18n-title="ctl.left" title="strafe left">&#9664;</button>
-    <button id="ctlRight" type="button" data-i18n-title="ctl.right" title="strafe right">&#9654;</button>
-    <button id="ctlBoost" class="small" type="button" data-i18n-title="ctl.boost" title="boost">BST</button>
-    <button id="ctlRev" type="button" data-i18n-title="ctl.rev" title="reverse thrust">&#9660;</button>
-    <button id="ctlBurn" class="big" type="button" data-i18n-title="ctl.burn" title="main engine">&#9650;</button>
+    <div id="ctlL">
+      <button id="ctlLeft" type="button" data-i18n-title="ctl.left" title="strafe left">&#9664;</button>
+      <button id="ctlRight" type="button" data-i18n-title="ctl.right" title="strafe right">&#9654;</button>
+    </div>
+    <div id="ctlR">
+      <button id="ctlBoost" class="small" type="button" data-i18n-title="ctl.boost" title="boost">BST</button>
+      <button id="ctlRev" type="button" data-i18n-title="ctl.rev" title="reverse thrust">&#9660;</button>
+      <button id="ctlBurn" class="big" type="button" data-i18n-title="ctl.burn" title="main engine">&#9650;</button>
+    </div>
   </div>
 
   <div id="start" class="overlay show">
     <div class="card">
       <h1>HOOMAN&#8209;1</h1>
       <p data-i18n="start.tag">launch &middot; survive &middot; race for time</p>
-      <p style="font-size:15px" data-i18n="start.sub">strafe &amp; thrust &middot; birds below &middot; a god above &middot; monsters in space</p>
+      <p class="sub" data-i18n="start.sub">strafe &amp; thrust &middot; birds below &middot; a god above &middot; monsters in space</p>
     </div>
     <div class="hint" data-i18n="start.hint">press SPACE to launch</div>
   </div>

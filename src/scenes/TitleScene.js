@@ -4,7 +4,7 @@ import { Sky } from "../render/sky.js";
 import { World } from "../sim/world.js";
 import { padCamY, padGroundY, viewScale, FONT, SKY_CLEAR } from "../config.js";
 import { SFX } from "../audio/sfx.js";
-import { showOverlay, updateHud, toggleHelp, syncButtons } from "../ui/hud.js";
+import { showOverlay, updateHud, toggleHelp } from "../ui/hud.js";
 import { onAction } from "../ui/actions.js";
 
 /* splash scene: the launch site at rest under a cloud sky, title card over it */
@@ -51,7 +51,7 @@ export class TitleScene extends Phaser.Scene {
   update(_, delta){
     const dt = Math.min(0.033, delta / 1000);
     this.t += dt;
-    syncButtons(false);
+    updateHud(this.run);
     const W = this.scale.width, H = this.scale.height;
     this.sz = viewScale(W, H);
     /* the shared pad framing: the rocket rests exactly where the flight

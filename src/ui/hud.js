@@ -2,11 +2,13 @@ import { GOD_ALT } from "../config.js";
 import { meta } from "../state.js";
 import { SFX } from "../audio/sfx.js";
 import { t, num, fmtTime } from "./i18n.js";
+import { resetTouch } from "./controls.js";
 
 const $ = id => document.getElementById(id);
 const el = {
   phase: $("phase"), time: $("time"), best: $("best"), hearts: $("hearts"),
   vignette: $("vignette"), shield: $("shieldTag"), start: $("start"), over: $("over"), help: $("help"),
+  pauseBanner: $("pauseBanner"),
   overTitle: $("overTitle"), overKm: $("overKm"), overScore: $("overScore"),
   overBest: $("overBest"),
   board: $("board"), boardList: $("boardList"), boardForm: $("boardForm"),
@@ -21,6 +23,10 @@ export function showOverlay(which){
   el.over.classList.toggle("show", which === "over");
   /* flight controls stay hidden behind title / game-over cards */
   document.body.classList.toggle("menu", which !== null);
+  if (which !== null){
+    el.pauseBanner.classList.remove("show");
+    resetTouch();
+  }
 }
 export function toggleHelp(){ el.help.classList.toggle("hidden"); }
 
@@ -159,8 +165,9 @@ export function updateHud(run){
   const shielded = run.shield > 0;
   if (txt.shieldDisp !== shielded){
     txt.shieldDisp = shielded;
-    el.shield.style.display = shielded ? "block" : "none";
+    el.shield.classList.toggle("show", shielded);
   }
+  el.pauseBanner.classList.toggle("show", !!run.paused);
   put("phase", el.phase, run.paused ? t("phase.paused") : phaseLabel(run));
   /* the chip dresses for the regime: gold while the god holds the stage,
      navy in deep space, neutral on the pad and while paused */
@@ -184,10 +191,13 @@ export function updateHud(run){
 }
 
 function phaseLabel(run){
-  if (run.phase === "title") return t("phase.hold");
+  const isTouch = document.body.classList.contains("touch");
+  if (run.phase === "title") return t(isTouch ? "phase.holdTouch" : "phase.hold");
   if (run.god) return t("phase.god");
   if (run.phase === "over") return t("phase.over");
   if (run.countdown > 0) return t("phase.countdown", { n: Math.ceil(run.countdown) });
+  if (run.onPad && run.phase === "launch")
+    return t(isTouch ? "phase.igniteTouch" : "phase.ignite");
   if (run.alt >= GOD_ALT) return t("phase.deep");
   return t("phase.ascent", { n: Math.round(run.alt) });
 }

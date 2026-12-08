@@ -16,10 +16,29 @@ const FLIGHT = [["ctlLeft", "left"], ["ctlRight", "right"], ["ctlBurn", "burn"],
                 ["ctlRev", "reverse"], ["ctlBoost", "boost"]];
 const UTILS = [["btnPause", "pause"], ["btnMute", "mute"], ["btnHelp", "help"],
                ["btnRestart", "restart"]];
+let flyId = null;
+
+export function resetTouch(){
+  flyId = null;
+  touch.left = touch.right = touch.burn = touch.reverse = touch.boost = false;
+  touch.fly = null;
+  for (const [id] of FLIGHT){
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("on");
+  }
+}
 
 export function initControls(){
   const coarse = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
-  const setTouch = on => document.body.classList.toggle("touch", on);
+  const setTouch = on => {
+    document.body.classList.toggle("touch", on);
+    const sh = document.querySelector("#start .hint");
+    const oh = document.querySelector("#over .hint");
+    const pb = document.getElementById("pauseBanner");
+    if (sh) sh.textContent = t(on ? "start.hintTouch" : "start.hint");
+    if (oh) oh.textContent = t(on ? "over.hintTouch" : "over.hint");
+    if (pb) pb.textContent = t(on ? "pause.bannerTouch" : "pause.banner");
+  };
   setTouch(coarse);
   /* hybrid devices: switch to touch layout on the first real touch */
   addEventListener("touchstart", () => setTouch(true), { once: true, passive: true });
@@ -48,6 +67,13 @@ export function initControls(){
     el.addEventListener("click", () => { el.blur(); SFX.ensure(); emitAction(action); });
   }
 
+  const pauseBanner = document.getElementById("pauseBanner");
+  if (pauseBanner){
+    pauseBanner.addEventListener("pointerdown", e => {
+      e.preventDefault(); SFX.ensure(); emitAction("pause");
+    });
+  }
+
   /* tap / click on the title or game-over card starts (or restarts) a run;
      the leaderboard block on the over card belongs to the name form, not
      to tap-to-restart */
@@ -63,7 +89,6 @@ export function initControls(){
   /* hold the sky: one touch / pen pointer at a time steers the ship
      (FlightScene reads touch.fly); mouse is left to the keyboard, and the
      buttons and menu cards keep their own pointers */
-  let flyId = null;
   const stage = document.getElementById("stage");
   const flyDown = e => {
     if (e.pointerType === "mouse") return;        // keyboard flies on desktop
@@ -83,16 +108,12 @@ export function initControls(){
   });
   for (const ev of ["pointerup", "pointercancel"])
     stage.addEventListener(ev, flyUp);
+  addEventListener("blur", resetTouch);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) resetTouch(); });
 
   /* unlock Web Audio on the first pointer gesture too */
   addEventListener("pointerdown", () => SFX.ensure(), { once: true });
 
-  /* small / touch screens: help card starts closed, prompts speak touch */
+  /* small / touch screens: help card starts closed */
   if (coarse || innerWidth < 700) document.getElementById("help").classList.add("hidden");
-  if (document.body.classList.contains("touch")){
-    const sh = document.querySelector("#start .hint");
-    const oh = document.querySelector("#over .hint");
-    if (sh) sh.textContent = t("start.hintTouch");
-    if (oh) oh.textContent = t("over.hintTouch");
-  }
 }

@@ -172,7 +172,8 @@ keyboard state each frame; both schemes are always equivalent, and the
 flight scene turns the held point into burn and strafe toward the finger.
 `src/ui/hud.js` bridges run state to the DOM once per frame — writing only
 the values that changed, so a static HUD costs no layout per frame —
-flashes the hurt's red edge vignette (`hitFlash`), and owns the overlays
+flashes the hurt's red edge vignette (`hitFlash`), toggles the centered pause
+banner, clears held touch inputs when opening overlays, and owns the overlays
 (title card, help, game-over card with distance/score/bests and
 the leaderboard: the name field stops propagation so typing never reaches
 Phaser's key capture, tap-to-restart ignores the board block, and the field
