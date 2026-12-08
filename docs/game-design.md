@@ -320,10 +320,9 @@ button (shown on touch devices only) switches the whole
 flight to the device's gyroscope (`src/ui/gyro.js`). The control reads
 the **world gravity projected into screen coordinates** — the signal
 racing games use: hold the device like a steering wheel and the projected
-gravity acts as a self-centering joystick. **Rolling the device leans the
-needle sideways and steers the hull** — analog past a dead zone, lightly
-smoothed so hand tremor never jerks the hull, the same feel at every
-incline and a softer wheel while blasting flat —
+gravity acts as a self-centering joystick. **Rolling the device swings
+the needle sideways and steers the hull** — analog past a wide dead
+zone, lightly smoothed so hand tremor never jerks the hull —
 **tipping it flatter throttles the main engine** and **pulling it more
 upright than the calibrated hold fires the retro**. A **shake toggles the
 battleship shields** (a sharp jolt well above gravity, one toggle per
