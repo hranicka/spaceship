@@ -92,8 +92,19 @@ const SPACE_CHORDS = [
   [HZ.F2, HZ.A2, HZ.C3, HZ.E3],   // Fmaj7
   [HZ.D3, HZ.F3, HZ.A3, HZ.C4],   // Dm7
   [HZ.E2, HZ.Gs2, HZ.B2, HZ.D3],  // E7
+  [HZ.F2, HZ.A2, HZ.C3, HZ.E3],   // Fmaj7 (Section B)
+  [HZ.G2, HZ.B2, HZ.D3, HZ.G3],   // G
+  [HZ.E2, HZ.G2, HZ.B2, HZ.D3],   // Em7
+  [HZ.A2, HZ.C3, HZ.E3, HZ.G3],   // Am7
+  [HZ.D3, HZ.F3, HZ.A3, HZ.C4],   // Dm7
+  [HZ.F2, HZ.A2, HZ.C3, HZ.E3],   // Fmaj7
+  [HZ.G2, HZ.B2, HZ.D3, HZ.G3],   // G
+  [HZ.E2, HZ.Gs2, HZ.B2, HZ.D3],  // E7 -> resolves into Am7
 ];
-const SPACE_BASS = [HZ.A1, HZ.F2, HZ.C2, HZ.G2, HZ.A1, HZ.F2, HZ.D2, HZ.E2];
+const SPACE_BASS = [
+  HZ.A1, HZ.F2, HZ.C2, HZ.G2, HZ.A1, HZ.F2, HZ.D2, HZ.E2,
+  HZ.F2, HZ.G2, HZ.E2, HZ.A1, HZ.D2, HZ.F2, HZ.G2, HZ.E2,
+];
 const SPACE_LEAD = [
   HZ.E5, 0, 0, HZ.C5, HZ.E5, 0, HZ.G5, 0,
   HZ.A5, 0, 0, HZ.F5, HZ.E5, 0, HZ.C5, 0,
@@ -103,6 +114,32 @@ const SPACE_LEAD = [
   HZ.F5, 0, HZ.A5, 0, HZ.C6, 0, HZ.A5, 0,
   HZ.F5, 0, HZ.D5, 0, HZ.A4, 0, HZ.D5, 0,
   HZ.E5, 0, 0, HZ.B4, HZ.Gs4, 0, HZ.E4, 0,
+  HZ.C5, 0, HZ.E5, 0, HZ.A5, 0, HZ.G5, 0,
+  HZ.G5, 0, HZ.D5, 0, HZ.B4, 0, HZ.D5, 0,
+  HZ.B4, 0, HZ.E5, 0, HZ.G5, 0, HZ.E5, 0,
+  HZ.E5, 0, HZ.C5, 0, HZ.A4, 0, 0, 0,
+  HZ.D5, 0, HZ.F5, 0, HZ.A5, 0, HZ.F5, 0,
+  HZ.E5, 0, HZ.C5, 0, HZ.A4, 0, HZ.C5, 0,
+  HZ.D5, 0, HZ.G5, 0, HZ.B4, 0, HZ.D5, 0,
+  HZ.E5, 0, HZ.B4, 0, HZ.Gs4, 0, 0, 0,
+];
+const SPACE_LEAD_B = [
+  HZ.A4, 0, HZ.C5, 0, HZ.E5, 0, 0, HZ.C5,
+  HZ.C5, 0, HZ.E5, 0, HZ.F5, 0, HZ.E5, 0,
+  HZ.E5, 0, HZ.G5, 0, HZ.E5, 0, HZ.C5, 0,
+  HZ.B4, 0, HZ.D5, 0, HZ.G4, 0, 0, 0,
+  HZ.C5, 0, HZ.E5, 0, HZ.A5, 0, HZ.G5, 0,
+  HZ.A5, 0, HZ.F5, 0, HZ.E5, 0, HZ.C5, 0,
+  HZ.D5, 0, HZ.F5, 0, HZ.D5, 0, HZ.A4, 0,
+  HZ.B4, 0, HZ.Gs4, 0, HZ.E4, 0, 0, 0,
+  HZ.A5, 0, HZ.G5, 0, HZ.E5, 0, HZ.C5, 0,
+  HZ.B4, 0, HZ.D5, 0, HZ.G5, 0, HZ.D5, 0,
+  HZ.G5, 0, HZ.E5, 0, HZ.B4, 0, HZ.E5, 0,
+  HZ.C5, 0, HZ.E5, 0, HZ.A5, 0, 0, 0,
+  HZ.F5, 0, HZ.D5, 0, HZ.A4, 0, HZ.D5, 0,
+  HZ.C5, 0, HZ.A4, 0, HZ.E5, 0, HZ.C5, 0,
+  HZ.G5, 0, HZ.D5, 0, HZ.B4, 0, HZ.G4, 0,
+  HZ.Gs4, 0, HZ.B4, 0, HZ.E5, 0, 0, 0,
 ];
 
 export function createMusic(ctxA, master, revIn, noiseBuf){
@@ -136,6 +173,7 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
   let nextT = 0;
 
   const kick = (t0, vol) => {
+    if (vol < 0.0015) return;
     const o = ctxA.createOscillator(), g = ctxA.createGain();
     o.type = "sine";
     o.frequency.setValueAtTime(140, t0);
@@ -147,6 +185,7 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
   };
 
   const snare = (t0, vol, gated) => {
+    if (vol < 0.0015) return;
     const s = ctxA.createBufferSource(); s.buffer = noiseBuf;
     const f = ctxA.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 1800; f.Q.value = 0.8;
     const g = ctxA.createGain();
@@ -169,6 +208,7 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
   };
 
   const hat = (t0, vol, open) => {
+    if (vol < 0.0015) return;
     const s = ctxA.createBufferSource(); s.buffer = noiseBuf;
     const f = ctxA.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 7000;
     const g = ctxA.createGain();
@@ -180,6 +220,7 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
   };
 
   const timpani = (t0, freq, vol) => {
+    if (vol < 0.0015) return;
     const o = ctxA.createOscillator(), g = ctxA.createGain();
     o.type = "triangle";
     o.frequency.setValueAtTime(freq * 1.25, t0);
@@ -192,6 +233,7 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
   };
 
   const bell = (t0, freq, vol) => {
+    if (vol < 0.0015) return;
     const g = ctxA.createGain();
     g.connect(godG);
     g.gain.setValueAtTime(0.0001, t0);
@@ -207,6 +249,7 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
   };
 
   const bass = (bus, freq, t0, dur, type, vol, cutoff) => {
+    if (vol < 0.0015) return;
     const o = ctxA.createOscillator(), f = ctxA.createBiquadFilter(), g = ctxA.createGain();
     o.type = type; o.frequency.value = freq;
     f.type = "lowpass"; f.Q.value = 2.4;
@@ -220,12 +263,15 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
   };
 
   const lead = (bus, freq, t0, dur, type, vol, cutoff, vib = 0) => {
+    if (vol < 0.0015) return;
     const f = ctxA.createBiquadFilter(), g = ctxA.createGain();
     f.type = "lowpass"; f.frequency.value = cutoff;
     f.connect(g); g.connect(bus);
+    const atkT = t0 + Math.min(0.015, dur * 0.25);
+    const relT = Math.max(atkT + 0.005, t0 + dur * 0.72);
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
-    g.gain.setValueAtTime(vol * 0.82, t0 + Math.max(0.02, dur * 0.72));
+    g.gain.exponentialRampToValueAtTime(vol, atkT);
+    g.gain.setValueAtTime(vol * 0.82, relT);
     g.gain.exponentialRampToValueAtTime(0.0006, t0 + dur);
     const o1 = ctxA.createOscillator(), o2 = ctxA.createOscillator();
     const g1 = ctxA.createGain(), g2 = ctxA.createGain();
@@ -244,12 +290,15 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
   };
 
   const padChord = (bus, freqs, t0, dur, vol, cutoff) => {
+    if (vol < 0.0015) return;
     const f = ctxA.createBiquadFilter(), g = ctxA.createGain();
     f.type = "lowpass"; f.frequency.value = cutoff;
     f.connect(g); g.connect(bus);
+    const peakT = t0 + Math.min(0.24, dur * 0.35);
+    const relT = Math.max(peakT + 0.01, t0 + dur - 0.32);
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.24, dur * 0.35));
-    g.gain.setValueAtTime(vol, t0 + Math.max(0.25, dur - 0.32));
+    g.gain.exponentialRampToValueAtTime(vol, peakT);
+    g.gain.setValueAtTime(vol, relT);
     g.gain.exponentialRampToValueAtTime(0.0006, t0 + dur);
     for (const hz of freqs){
       for (const mult of [1, 1.004]){
@@ -263,6 +312,7 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
   };
 
   const organVoice = (freq, t0, dur, vol, bright = false) => {
+    if (vol < 0.0015) return;
     const g = ctxA.createGain();
     g.connect(godG);
     g.gain.setValueAtTime(0.0001, t0);
@@ -300,6 +350,7 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
 
   function stepEarth(t0, s){
     const dt = 0.220;
+    const pass = Math.floor(s / 64) % 2;
     const idx = s % 64, b = Math.floor(idx / 8), bs = idx % 8;
     const ch = EARTH_CHORDS[b], root = EARTH_BASS[b];
     /* bouncy 80s octave bass */
@@ -313,12 +364,15 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
       const nextRest = EARTH_LEAD[(idx + 1) % 64] === 0;
       lead(musicG, mel, t0, dt * (nextRest ? 1.65 : 0.85), "square", 0.075, 2900, nextRest ? 3.5 : 0);
     }
-    /* upper-atmosphere sparkle chimes above ~35 km */
-    if (param > 0.35 && bs % 2 === 1)
-      lead(musicG, ch[bs % ch.length] * 2, t0, dt * 0.55, "triangle", 0.038 * Math.min(1, (param - 0.35) / 0.5), 3400);
+    /* subtle counter-glint on second pass & upper-atmosphere sparkle chimes */
+    if (pass === 1 && bs === 4 && mel)
+      lead(musicG, mel * 2, t0, dt * 0.5, "triangle", 0.032, 3400);
+    const sparkle = 0.038 * Math.min(1, Math.max(0, (param - 0.35) / 0.5));
+    if (sparkle > 0.002 && bs % 2 === 1)
+      lead(musicG, ch[bs % ch.length] * 2, t0, dt * 0.55, "triangle", sparkle, 3400);
     /* crisp 80s drums */
     if (bs === 0 || bs === 4 || (b % 2 === 1 && bs === 6)) kick(t0, 0.18);
-    if (bs === 2 || bs === 6) snare(t0, 0.11, false);
+    if (bs === 2 || bs === 6 || (pass === 1 && b === 7 && bs === 7)) snare(t0, 0.11, false);
     hat(t0, bs % 2 === 0 ? 0.04 : 0.024, b % 2 === 1 && bs === 7);
     return dt;
   }
@@ -350,23 +404,28 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
   function stepSpace(t0, s){
     const p = Math.max(0, param);
     const dt = 0.246 / (1 + 0.09 * Math.min(2.2, p));
-    const idx = s % 64, b = Math.floor(idx / 8), bs = idx % 8;
+    const pass = Math.floor(s / 128) % 3;
+    const idx = s % 128, b = Math.floor(idx / 8), bs = idx % 8;
     const ch = SPACE_CHORDS[b], root = SPACE_BASS[b];
-    /* rolling 80s synthwave bass */
-    bass(musicG, root, t0, dt * 0.85, "sawtooth", 0.125, 680 + 260 * Math.min(1, p));
+    /* rolling 80s synthwave bass with slowly breathing filter sweep */
+    const bCut = 680 + 240 * Math.min(1, p) + 140 * Math.sin(s * 0.09);
+    bass(musicG, root, t0, dt * 0.85, "sawtooth", 0.125, bCut);
     /* lush cosmic bar pads */
-    if (bs === 0) padChord(musicG, ch, t0, dt * 7.8, 0.095, 1300);
-    /* thematic 80s sci-fi synth lead */
-    const mel = SPACE_LEAD[idx];
+    if (bs === 0) padChord(musicG, ch, t0, dt * 7.8, pass === 2 ? 0.11 : 0.09, 1300 + 200 * pass);
+    /* evolving 16-bar thematic 80s sci-fi lead across 3 rotating passes */
+    const arr = pass === 1 ? SPACE_LEAD_B : SPACE_LEAD;
+    const mel = (pass === 2 && b % 2 === 1) ? 0 : arr[idx];
     if (mel){
-      const hold = SPACE_LEAD[(idx + 1) % 64] === 0;
+      const hold = arr[(idx + 1) % 128] === 0;
       lead(musicG, mel, t0, dt * (hold ? 1.8 : 0.92), "sawtooth", 0.068, 2200, hold ? 4.2 : 0);
     }
-    /* starlight 16th-note arpeggio builds with pressure */
-    if (p >= 0.35){
-      const av = 0.042 * Math.min(1, (p - 0.35) / 0.8);
+    /* starlight 16th-note arpeggio builds with pressure (and during airy pass 2) */
+    const av = Math.max(pass === 2 && b % 2 === 1 ? 0.036 : 0,
+                        0.042 * Math.min(1, Math.max(0, (p - 0.35) / 0.8)));
+    if (av > 0.002){
       lead(musicG, ch[bs % 4] * 2, t0, dt * 0.45, "triangle", av, 2800);
-      if (p >= 0.8) lead(musicG, ch[(bs + 2) % 4] * 2, t0 + dt * 0.5, dt * 0.42, "triangle", av * 0.75, 2800);
+      if (p >= 0.8 || (pass === 2 && b % 2 === 1))
+        lead(musicG, ch[(bs + 2) % 4] * 2, t0 + dt * 0.5, dt * 0.42, "triangle", av * 0.75, 2800);
     }
     /* tight 80s synthwave drums with gated snare */
     if (bs === 0 || bs === 4) kick(t0, 0.21);
@@ -381,10 +440,13 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
     const ahead = ctxA.currentTime + 0.42;
     if (nextT < ctxA.currentTime - 0.1) nextT = ctxA.currentTime + 0.04;
     while (nextT < ahead){
-      const dt = mode === "god" ? stepGod(nextT, step)
-        : mode === "space" ? stepSpace(nextT, step)
-        : mode === "pad" ? stepPad(nextT, step)
-        : stepEarth(nextT, step);
+      let dt = 0.22;
+      try {
+        dt = mode === "god" ? stepGod(nextT, step)
+          : mode === "space" ? stepSpace(nextT, step)
+          : mode === "pad" ? stepPad(nextT, step)
+          : stepEarth(nextT, step);
+      } catch (e){ /* never allow a single note error to halt the scheduler */ }
       nextT += dt;
       step++;
     }

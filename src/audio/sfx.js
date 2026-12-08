@@ -6,9 +6,18 @@
 import { createMusic } from "./music.js";
 
 let ctxA = null, master, rumbleG, rumbleF, subG, subO, crackleG, crackleF, windG, rcsG, noiseBuf, brownBuf;
-let revIn, music = null;
+let revIn, music = null, driveCurve = null;
 let laughG = null, laughGen = 0;
 let muted = false;
+
+function makeDriveCurve(amount = 24){
+  const n = 256, c = new Float32Array(n);
+  for (let i = 0; i < n; i++){
+    const x = i * 2 / n - 1;
+    c[i] = ((3 + amount) * x * 20 * (Math.PI / 180)) / (Math.PI + amount * Math.abs(x));
+  }
+  return c;
+}
 
 function makeNoise(brown){
   const len = ctxA.sampleRate * 2, b = ctxA.createBuffer(1, len, ctxA.sampleRate);
@@ -41,6 +50,7 @@ function ensure(){
   comp.attack.value = 0.005; comp.release.value = 0.15;
   master.connect(comp); comp.connect(ctxA.destination);
   noiseBuf = makeNoise(false); brownBuf = makeNoise(true);
+  driveCurve = makeDriveCurve(24);
   const rs = ctxA.createBufferSource(); rs.buffer = brownBuf; rs.loop = true;
   rumbleF = ctxA.createBiquadFilter(); rumbleF.type = "lowpass"; rumbleF.frequency.value = 200;
   rumbleG = ctxA.createGain(); rumbleG.gain.value = 0;
@@ -126,6 +136,42 @@ function drop(f0, f1, dur, type, vol, wet){
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.start(t); o.stop(t + dur + 0.02);
 }
+/* saturated noise body sweeping down for heavy comic explosions */
+function boomBody(buf, vol, dur, f0, f1, wet, delay = 0){
+  if (!ctxA) return;
+  const t = ctxA.currentTime + delay;
+  const s = ctxA.createBufferSource(); s.buffer = buf; s.loop = true;
+  const f = ctxA.createBiquadFilter(); f.type = "lowpass"; f.Q.value = 1.6;
+  f.frequency.setValueAtTime(f0, t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+  const sh = ctxA.createWaveShaper(); sh.curve = driveCurve; sh.oversample = "2x";
+  const g = ctxA.createGain();
+  g.gain.setValueAtTime(0.001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  s.connect(f); f.connect(sh); sh.connect(g); g.connect(master);
+  if (wet) g.connect(revIn);
+  s.start(t); s.stop(t + dur + 0.05);
+}
+/* chest-thumping saturated transient pitch drop for blast impact */
+function punch(f0, f1, dur, vol, wet, delay = 0){
+  if (!ctxA) return;
+  const t = ctxA.currentTime + delay;
+  const sh = ctxA.createWaveShaper(); sh.curve = driveCurve;
+  const g = ctxA.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  sh.connect(g); g.connect(master);
+  if (wet) g.connect(revIn);
+  for (const type of ["sine", "triangle"]){
+    const o = ctxA.createOscillator(), og = ctxA.createGain();
+    o.type = type; og.gain.value = type === "sine" ? 0.8 : 0.4;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    o.connect(og); og.connect(sh);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+}
 /* one ambient bird call at time t0: a rising-falling sine chirp */
 function chirpAt(t0, f0, vol){
   const o = ctxA.createOscillator(), g = ctxA.createGain();
@@ -139,54 +185,45 @@ function chirpAt(t0, f0, vol){
   o.start(t0); o.stop(t0 + 0.18);
 }
 
-/* one "ha" of the laugh: a growling voice syllable — a detuned saw pair
-   shaped by two formant bands, with the same fall an octave down kept low
-   underneath as the growl. `hold` sustains the groan before it falls and puts
-   a throaty quiver under it. */
-function laughHa(t0, f, dur, vol, hold){
+/* one syllable of the comical sad-laugh (tu-du-du-tuuu): muted-brass
+   detuned saw pair + sub octave through a vocal wah filter; the final note
+   sags downward with a mocking vibrato/wah wobble */
+function sadNote(t0, f0, f1, dur, vol, wobble){
   const g = ctxA.createGain();
   g.connect(laughG);
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
-  if (hold) g.gain.setValueAtTime(vol, t0 + hold);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.025);
+  g.gain.setValueAtTime(vol * 0.88, t0 + Math.max(0.03, dur * (wobble ? 0.45 : 0.72)));
   g.gain.exponentialRampToValueAtTime(0.0006, t0 + dur);
-  /* the vowel: two formant bands the voice is shaped by */
-  const band = (hz, q, amp) => {
-    const bp = ctxA.createBiquadFilter();
-    bp.type = "bandpass"; bp.frequency.value = hz; bp.Q.value = q;
-    const bg = ctxA.createGain(); bg.gain.value = amp;
-    bp.connect(bg); bg.connect(g);
-    return bp;
-  };
-  const f1 = band(650, 2.5, 1), f2 = band(1100, 4, 0.5);
-  const fall = (o, from, to) => {
+  const lp = ctxA.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 2.4;
+  lp.frequency.setValueAtTime(380, t0);
+  lp.frequency.exponentialRampToValueAtTime(1550, t0 + Math.min(0.07, dur * 0.35));
+  lp.frequency.exponentialRampToValueAtTime(wobble ? 520 : 680, t0 + dur);
+  const bp = ctxA.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 780; bp.Q.value = 1.6;
+  const bg = ctxA.createGain(); bg.gain.value = 0.55;
+  lp.connect(g);
+  lp.connect(bp); bp.connect(bg); bg.connect(g);
+  const oscs = [];
+  const addOsc = (type, from, to, amp) => {
+    const o = ctxA.createOscillator(), og = ctxA.createGain();
+    o.type = type; og.gain.value = amp;
     o.frequency.setValueAtTime(from, t0);
     o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    o.connect(og); og.connect(lp);
     o.start(t0); o.stop(t0 + dur + 0.05);
+    oscs.push(o);
   };
-  const voice = (freq, amp) => {
-    const o = ctxA.createOscillator();
-    o.type = "sawtooth";
-    const og = ctxA.createGain(); og.gain.value = amp;
-    o.connect(og); og.connect(f1); og.connect(f2);
-    fall(o, freq, freq * 0.86);
-  };
-  voice(f, 0.8);                     // the voice, falling
-  voice(f * 1.008, 0.5);             // detuned: the growl beats
-  /* the growl underneath: the same fall an octave down, kept under 260 Hz */
-  const lp = ctxA.createBiquadFilter();
-  lp.type = "lowpass"; lp.frequency.value = 260;
-  const sub = ctxA.createOscillator();
-  sub.type = "sawtooth";
-  const sg = ctxA.createGain(); sg.gain.value = 0.38;
-  sub.connect(lp); lp.connect(sg); sg.connect(g);
-  fall(sub, f * 0.5, f * 0.43);
-  if (hold){
-    const lfo = ctxA.createOscillator();
-    lfo.type = "sine"; lfo.frequency.value = 6.2;
-    const lg = ctxA.createGain(); lg.gain.value = vol * 0.3;
-    lfo.connect(lg); lg.connect(g.gain);
-    lfo.start(t0); lfo.stop(t0 + dur + 0.05);
+  addOsc("sawtooth", f0, f1, 0.72);
+  addOsc("sawtooth", f0 * 1.007, f1 * 1.007, 0.48);
+  addOsc("triangle", f0 * 0.5, f1 * 0.5, 0.42);
+  if (wobble){
+    const lfo = ctxA.createOscillator(), plg = ctxA.createGain(), flg = ctxA.createGain();
+    lfo.type = "sine"; lfo.frequency.value = 5.8;
+    plg.gain.value = 6.0; flg.gain.value = 260;
+    lfo.connect(plg); lfo.connect(flg);
+    for (const o of oscs) plg.connect(o.frequency);
+    flg.connect(lp.frequency);
+    lfo.start(t0 + 0.12); lfo.stop(t0 + dur + 0.05);
   }
 }
 
@@ -210,11 +247,12 @@ export const SFX = {
     burst(0.5, 0.6, 250); blip(65, 0.7, "sine", 0.5);
     music && music.duck(0.55, 0.5);
   },
-  /* a collision reads as a bomb going off: the crack, the sweeping blast
-     front and the sub thump, all echoing in the cathedral */
+  /* a collision reads as a punchy saturated blast echoing in the cathedral */
   hit(){
-    burst(0.5, 0.16, 1500, 1); sweep(0.65, 0.5, 2200, 110, 1); drop(130, 38, 0.45, "sine", 0.55, 1);
     music && music.duck(0.42, 0.5);
+    punch(155, 36, 0.34, 0.55, 1);
+    burst(0.45, 0.12, 1600, 1);
+    boomBody(brownBuf, 0.72, 0.48, 1400, 85, 1);
   },
   thud(){
     if (!ctxA) return;
@@ -249,17 +287,18 @@ export const SFX = {
     blip(f * j, 0.07, "square", vol);
     blip(f / 2 * j, 0.1, "square", vol * 0.55);
   },
-  /* the ship coming apart: the biggest bomb there is — a bright crack, the
-     blast front rolling down through the sub thump, a debris rumble and a
-     low whump, every layer thrown into the cathedral reverb so the blast
-     echoes and rolls long after the flash */
+  /* the ship coming apart: saturated shockwave punch, roaring fireball,
+     seismic sub-boom and three staggered secondary pops echoing out */
   boom(){
-    music && music.duck(0.25, 0.8);
-    burst(0.6, 0.16, 3000, 1);                 // the crack
-    sweep(1.0, 1.4, 3000, 40, 1);              // the blast front, rolling down
-    drop(120, 25, 1.2, "sine", 0.8, 1);        // the deep sub thump
-    sweep(0.5, 1.9, 500, 50, 1);               // the debris rumble
-    drop(60, 30, 0.9, "triangle", 0.5, 1);     // the low whump
+    music && music.duck(0.22, 0.9);
+    punch(185, 28, 0.42, 0.75, 1);              // shockwave impact
+    burst(0.65, 0.11, 2400, 1);                 // crisp snap
+    boomBody(brownBuf, 0.95, 1.5, 1800, 62, 1, 0.01); // roaring fireball
+    drop(95, 22, 1.35, "sine", 0.78, 1);        // seismic sub-boom
+    boomBody(brownBuf, 0.42, 0.38, 1200, 110, 1, 0.12); // secondary pop 1
+    boomBody(noiseBuf, 0.32, 0.32, 1800, 140, 1, 0.28); // secondary pop 2
+    boomBody(brownBuf, 0.36, 0.45, 950, 95, 1, 0.44);   // secondary pop 3
+    sweep(0.42, 1.6, 1400, 140, 1);             // debris rattle tail
   },
   /* the god's bolt: a bright crack over a diving sawtooth zap */
   bolt(){
@@ -301,8 +340,12 @@ export const SFX = {
       setTimeout(() => blip(f, 0.14, "square", 0.13), i * 95));
   },
   lunge(){ drop(240, 460, 0.09, "sawtooth", 0.11, 0); setTimeout(() => drop(460, 180, 0.1, "sawtooth", 0.1, 0), 80); },
-  /* the laugh that answers the wreck: five falling "ha"s and one long groan,
-     each step lower than the last, in the room the blast echoed in */
+  alarm(){
+    blip(740, 0.09, "square", 0.14);
+    setTimeout(() => blip(554, 0.11, "triangle", 0.15), 110);
+  },
+  /* the comical sad-laugh finish (tu-du-du-tuuu): four descending brassy
+     notes ending in a sagging wobble through the cathedral reverb */
   laugh(){
     if (!ctxA) return;
     const gen = ++laughGen;
@@ -311,15 +354,10 @@ export const SFX = {
       const t0 = ctxA.currentTime;
       laughG.gain.cancelScheduledValues(t0);
       laughG.gain.setValueAtTime(1, t0);
-      let t = t0 + 0.05;
-      let f = 190;
-      for (let i = 0; i < 5; i++){
-        const dur = 0.12 + Math.random() * 0.05;
-        laughHa(t, f * (0.96 + Math.random() * 0.08), dur, 0.6);
-        t += dur + 0.045 + Math.random() * 0.035;
-        f *= 0.9;
-      }
-      laughHa(t, f * 0.92, 1.1, 0.55, 0.5);   // the long falling groan
+      sadNote(t0 + 0.05, 293.66, 289.0, 0.24, 0.48, false);  // tu (D4)
+      sadNote(t0 + 0.34, 277.18, 273.0, 0.24, 0.48, false);  // du (C#4)
+      sadNote(t0 + 0.63, 261.63, 258.0, 0.24, 0.48, false);  // du (C4)
+      sadNote(t0 + 0.92, 246.94, 218.0, 1.22, 0.54, true);   // tuuuuuuh
     };
     if (ctxA.state === "suspended") ctxA.resume().then(playLaugh);
     else playLaugh();

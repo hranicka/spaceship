@@ -122,29 +122,29 @@ band-passed jet crackle — all three scale **strictly with the throttle**, so
 coasting, freefall, the pad and the title screen are engine-silent — plus
 band-passed wind driven by airspeed alone and gated by atmospheric density
 (silence in vacuum) and a high-passed cold-gas hiss while firing RCS (strafe
-or retro), all routed through a master dynamics compressor. A **cathedral
-reverb bus** (a synthesized impulse response) sits behind the big sounds:
-the collision blast and the ship's death boom — both layered bombs of crack,
-a downward-sweeping blast front, a sub thump and a debris rumble — are
-thrown into it, so they echo and roll long after the flash. Events:
-countdown beeps (with a higher T-0 tone), ignition (also on liftoff),
-the collision bomb, **ambient birdsong** (a few randomized chirps while a
-flock is on screen), **monster chatter** (a dry 80s-console square pulse
-whose rate follows each creature's movement, nearest and fastest loudest),
-bird squawk and monster squeal (impact deaths), cloud poof, the god's
-diving bolt zap, the ship's death boom, blessing chime, shield-break shimmer,
-structure thud (launch-site solids). **The 80s/90s soundtrack** (`src/audio/music.js`) drives four thematic modes
+or retro), all routed through a master dynamics compressor. A **cathedral reverb bus** (a synthesized impulse response) sits behind the big
+sounds: the collision blast and the ship's death boom — layered with a
+wave-shaped shockwave punch, roaring brown-noise fireball, seismic sub-boom
+and staggered secondary pops — are thrown into it, so they echo and roll
+long after the flash. Events: countdown beeps (with a higher T-0 tone),
+ignition (also on liftoff), the collision blast, **ambient birdsong** (a few
+randomized chirps while a flock is on screen), **monster chatter** (a dry
+80s-console square pulse whose rate follows each creature's movement, nearest
+and fastest loudest), bird squawk and monster squeal (impact deaths), cloud
+poof, the god's diving bolt zap, the ship's death boom, blessing chime,
+shield-break shimmer, caution alarm, structure thud (launch-site solids).
+**The 80s/90s soundtrack** (`src/audio/music.js`) drives four thematic modes
 through a look-ahead scheduler: `pad` (launchpad bass & hi-hat groove), `earth`
 (upbeat 8-bar C-major cartoon-arcade lead, octave bass, stabs and drums with
 high-altitude chimes), `god` (multi-rank Baroque cathedral organ, pedal bass,
-tubular bells and timpani, shifting to major on blessing) and `space` (thematic
-A-minor sci-fi synthwave with rolling bass, cosmic pads, gated snare and
-pressure-driven starlight arpeggios), ducking briefly under heavy blasts.
-**The wreck is answered by a laugh**: a synthesized falling growl — a detuned
-saw pair shaped by two formant bands with the same fall an octave down kept
-underneath — five falling syllables and one long groan, on its own bus and
-thrown into the same cathedral reverb, raised as the game-over card lands
-and cut when the card is left. Mute toggle (`M`); AudioContext created on the first user gesture
+tubular bells and timpani, shifting to major on blessing) and `space` (seamless
+16-bar A-minor sci-fi synthwave rotating across 3 arrangement passes with
+rolling bass, cosmic pads, gated snare and pressure-driven starlight
+arpeggios), ducking briefly under heavy blasts.
+**The wreck is answered by a comical sad-laugh (`tu-du-du-tu`)**: four
+descending muted-brass saw/sub notes shaped by a vocal wah filter and ending
+in a sagging wobble on its own bus through the same cathedral reverb, raised as
+the game-over card lands and cut when the card is left. Mute toggle (`M`); AudioContext created on the first user gesture
 (key or pointer), and resumed if the browser suspended it. Pausing suspends
 the graph and freezes the music/chorale schedulers without losing phase. The
 moment the ship is destroyed the loop mix fades under its boom and stays
