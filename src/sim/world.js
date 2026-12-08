@@ -1,7 +1,23 @@
-import { rnd, clamp, MON_HUES, MON_CAP, ORB_LOW_ALT, ORB_CAP, ORB_MAGNET_R, ORB_MAGNET_ACC, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_CLEAR, viewScale, WHITE, STAR_WARM, STAR_COOL } from "../config.js";
+import { rnd, clamp, MON_HUES, MON_CAP, ORB_LOW_ALT, ORB_CAP, ORB_MAGNET_R, ORB_MAGNET_ACC, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, BALLOON_MIN_ALT, BALLOON_MAX_ALT, UFO_MIN_ALT, SKY_CLEAR, viewScale, WHITE, STAR_WARM, STAR_COOL } from "../config.js";
 
 /* squared distance — compare against squared radii */
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+
+/* omnidirectional edge entry: enter from left, right, top, or bottom aimed
+   through the central 60% of the view */
+function edgeSpawn(vx0, vx1, vy0, vy1, allowBottom, sp, pad = 50){
+  const edges = allowBottom ? 4 : 3;
+  const side = Math.random() * edges | 0;
+  let x, y;
+  if (side === 0){ x = vx0 - pad; y = rnd(vy0 + 40, vy1 - 40); }
+  else if (side === 1){ x = vx1 + pad; y = rnd(vy0 + 40, vy1 - 40); }
+  else if (side === 2){ x = rnd(vx0 + 40, vx1 - 40); y = vy0 - pad; }
+  else { x = rnd(vx0 + 40, vx1 - 40); y = vy1 + pad; }
+  const tx = rnd(vx0 + (vx1 - vx0) * 0.2, vx1 - (vx1 - vx0) * 0.2);
+  const ty = rnd(vy0 + (vy1 - vy0) * 0.2, vy1 - (vy1 - vy0) * 0.2);
+  const d = Math.hypot(tx - x, ty - y) || 1;
+  return { x, y, vx: (tx - x) / d * sp, vy: (ty - y) / d * sp };
+}
 
 /* the ship's silhouette as a few circles in local space — nose cone, mid
    body, tail and both fins: any of them touching an entity counts as a hit,
@@ -36,6 +52,8 @@ export class World {
     }
     this.ents = [];
     this.tBird = 1; this.tCloud = 2; this.tMon = 0; this.tOrb = 1.8;
+    this.tBalloon = rnd(1.8, 3.2); this.tUfo = rnd(2.2, 4.0);
+    this.tSat = rnd(1.6, 2.8); this.tDebris = rnd(0.8, 1.5);
     this.tComet = rnd(26, 38); this.tShower = rnd(30, 44);
     this.cloudSlow = 0;
     this.t = 0;
@@ -115,14 +133,43 @@ export class World {
   }
   spawnOrb(vx0, vx1, vy0, vy1, alt, hearts, hasShield, pressure, s = 1){
     let sub = "score";
-    if (alt >= GOD_ALT){
-      if (hearts < 3 && pressure >= 0.2 && Math.random() < 0.16) sub = "repair";
-      else if (!hasShield && Math.random() < 0.22) sub = "shield";
+    if (alt >= 24){
+      if (hearts < 3 && Math.random() < 0.28) sub = "repair";
+      else if (hearts === 3 && alt >= 45 && Math.random() < 0.14) sub = "heart";
+      else if (!hasShield && alt >= 50 && Math.random() < 0.20) sub = "shield";
     }
     this.ents.push({ kind: "orb", sub,
       x: rnd(vx0 + 110, vx1 - 110), y: vy0 - 40,
       vx: rnd(-28, 28) * s, vy: rnd(30, 60) * s,
       r: 18 * s, ph: Math.random() * 6.28, par: 0.75 });
+  }
+  spawnBalloon(vx0, vx1, vy0, vy1, s = 1, hover = false){
+    const fromLeft = Math.random() < 0.5;
+    this.ents.push({ kind: "balloon",
+      x: hover ? (fromLeft ? vx0 - 40 : vx1 + 40) : rnd(vx0 + 80, vx1 - 80),
+      y: hover ? rnd(vy0 + 60, vy1 - 60) : vy0 - 40,
+      vx: (fromLeft ? 1 : -1) * rnd(24, 46) * s, vy: -rnd(12, 24) * s,
+      r: 22 * s, ph: Math.random() * 6.28, par: 0.65 });
+  }
+  spawnUfo(vx0, vx1, vy0, vy1, alt = 60, s = 1){
+    const e = edgeSpawn(vx0, vx1, vy0, vy1, alt >= 45, rnd(155, 235) * s, 50);
+    this.ents.push({ kind: "ufo", x: e.x, y: e.y, vx: e.vx, vy: e.vy,
+      r: 24 * s, seed: Math.random() * 6.28, sndT: rnd(0.4, 1.2),
+      wAmp: rnd(20, 42) * s, wFreq: rnd(1.2, 2.0),
+      ph: Math.random() * 6.28, par: 0.78 });
+  }
+  spawnSatellite(vx0, vx1, vy0, vy1, s = 1){
+    const e = edgeSpawn(vx0, vx1, vy0, vy1, true, rnd(65, 130) * s, 55);
+    this.ents.push({ kind: "satellite", x: e.x, y: e.y, vx: e.vx, vy: e.vy,
+      r: 25 * s, rot: Math.random() * 6.28, rv: rnd(-0.6, 0.6),
+      ph: Math.random() * 6.28, par: 0.75 });
+  }
+  spawnDebris(vx0, vx1, vy0, vy1, s = 1){
+    const e = edgeSpawn(vx0, vx1, vy0, vy1, true, rnd(80, 175) * s, 45);
+    this.ents.push({ kind: "debris", x: e.x, y: e.y, vx: e.vx, vy: e.vy,
+      r: 18 * s, variant: Math.random() * 3 | 0, rot: Math.random() * 6.28,
+      rv: (Math.random() < 0.5 ? -1 : 1) * rnd(1.5, 3.8),
+      ph: Math.random() * 6.28, par: 0.78 });
   }
   spawnBolt(x, vy0, s = 1){
     this.ents.push({ kind: "bolt", x, y: vy0 - 40, vy: 800, r: 12 * s, w: 30 * s,
@@ -167,6 +214,10 @@ export class World {
       else if (e.kind === "bolt"){ e.r *= k; e.w *= k; }
       else if (e.kind === "orb"){ e.r *= k; e.vx *= k; e.vy *= k; }
       else if (e.kind === "comet" || e.kind === "meteor"){ e.r *= k; e.vx *= k; e.vy *= k; }
+      else if (e.kind === "balloon" || e.kind === "ufo" || e.kind === "satellite" || e.kind === "debris"){
+        e.r *= k; e.vx *= k; e.vy *= k;
+        if (e.wAmp) e.wAmp *= k;
+      }
     }
   }
 
@@ -342,6 +393,51 @@ export class World {
           e.dead = true;
           env.onOrb && env.onOrb(e);
         }
+      } else if (e.kind === "balloon"){
+        e.y += e.vy * dt;
+        e.x += Math.sin(e.ph * 0.6) * 10 * s * dt;
+        if (!e.dead && shipHits(e, R, s)){
+          e.dead = true;
+          env.onFun && env.onFun("balloon", e);
+        }
+      } else if (e.kind === "ufo"){
+        e.y += (e.vy || 0) * dt;
+        const sp = Math.hypot(e.vx || 1, e.vy || 0) || 1;
+        const px = -(e.vy || 0) / sp, py = (e.vx || 0) / sp;
+        const wob = Math.sin(e.ph * (e.wFreq || 1.4) + (e.seed || 0)) * (e.wAmp || 36 * s) * dt;
+        e.x += px * wob; e.y += py * wob;
+        e.sndT -= dt;
+        if (e.sndT <= 0){
+          e.sndT = rnd(1.5, 2.6);
+          env.onUfo && env.onUfo(e);
+        }
+        const d = Math.hypot(R.x - e.x, R.y - e.y);
+        if (!e.dead && shipHits(e, R, s)){
+          e.dead = true;
+          env.onDie && env.onDie(e);
+          env.onHurt("ufo");
+        } else if (!e.dead && !e.grazed){
+          if (d < e.r + 60 * s) e.near = true;
+          else if (e.near && d > e.r + 78 * s){
+            e.grazed = true; e.near = false;
+            env.onGraze && env.onGraze(e);
+          }
+        }
+      } else if (e.kind === "satellite" || e.kind === "debris"){
+        e.y += (e.vy || 0) * dt;
+        e.rot = (e.rot || 0) + (e.rv || 1) * dt;
+        const d = Math.hypot(R.x - e.x, R.y - e.y);
+        if (!e.dead && shipHits(e, R, s)){
+          e.dead = true;
+          env.onDie && env.onDie(e);
+          env.onHurt(e.kind);
+        } else if (!e.dead && !e.grazed){
+          if (d < e.r + 58 * s) e.near = true;
+          else if (e.near && d > e.r + 74 * s){
+            e.grazed = true; e.near = false;
+            env.onGraze && env.onGraze(e);
+          }
+        }
       } else if (e.kind === "comet"){
         e.y += e.vy * dt;
         if (!e.dead && shipHits(e, R, s)){
@@ -437,16 +533,61 @@ export class World {
         this.spawnCloud(vx0, vx1, vy0, vy1, hover, skyBot, s);
       }
     }
-    if (alt >= GOD_ALT && this.tMon <= 0){
-      /* the field heats up with pressure: the arrival floor drops and the
-         whole interval shrinks, so a long run faces an ever denser field —
-         within the population cap, so density stays bounded */
-      this.tMon = Math.max(0.45 / (1 + 0.5 * pressure),
-                           1.5 - Math.max(0, alt - GOD_ALT) * 0.004 - speedKms * 0.02)
-        / (1 + 0.3 * pressure);
-      let nm = 0; for (const e of this.ents) if (e.kind === "mon") nm++;
-      if (nm < MON_CAP)
-        this.spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, R.vx, pressure, s);
+    if (spawnOn && cd <= 0 && !env.godActive){
+      if (alt >= BALLOON_MIN_ALT && alt < BALLOON_MAX_ALT){
+        this.tBalloon -= dt;
+        if (this.tBalloon <= 0){
+          let nbl = 0; for (const e of this.ents) if (e.kind === "balloon") nbl++;
+          this.tBalloon = rnd(4.5, 7.5);
+          if (nbl < 2) this.spawnBalloon(vx0, vx1, vy0, vy1, s, hover);
+        }
+      }
+      if (alt >= UFO_MIN_ALT){
+        this.tUfo -= dt;
+        if (this.tUfo <= 0){
+          let nu = 0; for (const e of this.ents) if (e.kind === "ufo") nu++;
+          this.tUfo = alt >= GOD_ALT ? rnd(6.5, 11.5) : rnd(4.0, 6.8);
+          if (nu < 2) this.spawnUfo(vx0, vx1, vy0, vy1, alt, s);
+        }
+      }
+    }
+    if (alt >= GOD_ALT && !env.godActive){
+      if (env.debrisPhase){
+        this.tSat -= dt; this.tDebris -= dt;
+        if (this.tSat <= 0){
+          let nsat = 0; for (const e of this.ents) if (e.kind === "satellite") nsat++;
+          this.tSat = rnd(1.8, 3.2);
+          if (nsat < 3) this.spawnSatellite(vx0, vx1, vy0, vy1, s);
+        }
+        if (this.tDebris <= 0){
+          let nd = 0; for (const e of this.ents) if (e.kind === "debris") nd++;
+          this.tDebris = rnd(0.9, 1.7);
+          if (nd < 6) this.spawnDebris(vx0, vx1, vy0, vy1, s);
+        }
+      } else if (!env.debrisPhase && this.tMon <= 0){
+        /* the field heats up with pressure: the arrival floor drops and the
+           whole interval shrinks, so a long run faces an ever denser field —
+           within the population cap, so density stays bounded */
+        this.tMon = Math.max(0.45 / (1 + 0.5 * pressure),
+                             1.5 - Math.max(0, alt - GOD_ALT) * 0.004 - speedKms * 0.02)
+          / (1 + 0.3 * pressure);
+        let nm = 0; for (const e of this.ents) if (e.kind === "mon") nm++;
+        if (nm < MON_CAP)
+          this.spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, R.vx, pressure, s);
+      }
+      if (!env.debrisPhase && spawnOn){
+        this.tSat -= dt; this.tDebris -= dt;
+        if (this.tSat <= 0){
+          let nsat = 0; for (const e of this.ents) if (e.kind === "satellite") nsat++;
+          this.tSat = rnd(9, 15);
+          if (nsat < 2) this.spawnSatellite(vx0, vx1, vy0, vy1, s);
+        }
+        if (this.tDebris <= 0){
+          let nd = 0; for (const e of this.ents) if (e.kind === "debris") nd++;
+          this.tDebris = rnd(6, 11);
+          if (nd < 3) this.spawnDebris(vx0, vx1, vy0, vy1, s);
+        }
+      }
     }
     if (spawnOn && cd <= 0 && !env.godActive && this.tOrb <= 0 &&
         ((alt >= ORB_LOW_ALT && alt < GOD_ALT - 6) || alt >= GOD_ALT)){

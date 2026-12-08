@@ -61,11 +61,15 @@ export const constsAt = alt => {
   return {
     d,
     ACC: 420 + 880 * d,     // main engine px/s^2: fast liftoff, strong mid-atmosphere
-    RCS: 420,               // reaction control: snappy strafe, works in vacuum
     MAXV: 420 + 380 * d,    // speed cap px/s
     G: G_UNIT * d,          // gravity px/s^2
   };
 };
+
+/* free 360-degree attitude control (rad/s^2, rad/s, 1/s) */
+export const TURN_ACC = 19;
+export const TURN_MAX = 3.5;
+export const TURN_DAMP = 11;
 
 /* engines have weight: thrust eases from SPOOL_START to 1 while firing
    (time constant SPOOL_TAU) and spins back down when cut — the spool gates
@@ -91,6 +95,11 @@ export const SKY_CLEAR = 400;
 export const BIRD_ALT = 4;
 export const CLOUD_ALT = 12;
 export const CLOUD_LOW_ALT = 8;
+export const BALLOON_MIN_ALT = 14;
+export const BALLOON_MAX_ALT = 48;
+export const UFO_MIN_ALT = 24;
+export const ORBIT_DEBRIS_DUR = 15; // s of post-God satellite & debris belt before monsters wake
+export const MAX_HEARTS = 4;        // default 3, max +1 boost via heart drop
 
 /* countdown sky: clouds own the sky during the whole count; birds arrive
    from BIRD_AT seconds before T-0 */
@@ -99,12 +108,13 @@ export const BIRD_AT = 1;
 /* hull damage at the last heart: the crushed side's thruster leaks — the
    escaping gas acts like a small thruster firing on that side, pushing the
    ship away from the damage — and its strafe reacts weak and jittery */
-export const DMG_LEAK = 50;          // px/s^2, away from the damaged side
-export const DMG_SIDE_POWER = 0.35;  // strafe power left on the damaged side
-export const DMG_SIDE_JITTER = 90;   // px/s^2 of flicker on that strafe
+export const DMG_LEAK = 20;          // px/s^2, subtle pull away from the damaged side
+export const DMG_SIDE_POWER = 0.72;  // turn authority left on the damaged side
+export const DMG_SIDE_JITTER = 2.8;  // rad/s^2 of mild rotational flicker on that side
+export const DMG_TORQUE = 0.45;      // rad/s^2 gentle drift torque toward/away from damage
 
 /* one comic face everywhere: HUD, canvas text and overlays share it */
-export const FONT = '"Comic Sans MS","Comic Neue","Chalkboard SE","Segoe Print",system-ui,sans-serif';
+export const FONT = '"Balsamiq Sans","Comic Sans MS","Comic Neue","Chalkboard SE","Segoe Print",system-ui,sans-serif';
 
 /* touch-to-fly: holding the sky steers the ship toward the finger — burn
    while it is above the ship, strafe while it is to a side; FLY_ZONE is the

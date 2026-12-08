@@ -339,6 +339,28 @@ export const SFX = {
     drop(150, 320, 0.14, "triangle", 0.18, 0);
     burst(0.16, 0.16, 1200, 0);
   },
+  pop(){
+    if (!ctxA) return;
+    drop(520, 140, 0.08, "sine", 0.26, 0);
+    burst(0.18, 0.06, 1800, 0);
+  },
+  ufo(){
+    if (!ctxA) return;
+    const t = ctxA.currentTime;
+    const o = ctxA.createOscillator(), g = ctxA.createGain();
+    o.type = "sine"; o.connect(g); g.connect(master);
+    const lfo = ctxA.createOscillator(), lg = ctxA.createGain();
+    lfo.type = "sine"; lfo.frequency.value = 9.5; lg.gain.value = 48;
+    lfo.connect(lg); lg.connect(o.frequency);
+    o.frequency.setValueAtTime(520, t);
+    o.frequency.exponentialRampToValueAtTime(740, t + 0.18);
+    o.frequency.exponentialRampToValueAtTime(460, t + 0.36);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.11, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.36);
+    lfo.start(t); lfo.stop(t + 0.4);
+    o.start(t); o.stop(t + 0.4);
+  },
   bless(){
     blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16);
     music && music.blessAccent();

@@ -114,13 +114,21 @@ flanking widens, the hunter share ramps from 15 % to 40 % and the big share
 grows from 10 % to 28 %, all inside the 24-alien cap — deep space gets
 gradually harder the longer you survive, and free travel stops being free.
 Above 18 km, comic **energy orbs** (`score` orbs with streak multipliers up
-to ×4, `shield` orbs and rare `repair` orbs in deep space when hurt) offer
-risk-reward flight lines (and holding **boost** magnetically pulls nearby
-orbs toward the ship), while skimming close past birds, aliens, active
-bolts or falling meteors without touching earns a **near-miss graze** (+10).
-Deep space also weaves in periodic mini-events: a fast sparkling **Golden
-Comet** (`+50` bonus and `6 s` shield on touch) and warned **Meteor Showers**
-(3–4 parallel rocky fireballs after pressure builds past `0.45`). Spawn
+to ×4, `shield` orbs from 50 km, `repair` orbs when below 3 hearts from 24 km,
+and rare `heart` boost orbs at 3 hearts from 45 km raising health to the max
+of `MAX_HEARTS` = 4) offer risk-reward flight lines (and holding **boost**
+magnetically pulls nearby orbs toward the ship), while skimming close past
+birds, UFOs, satellites, debris, aliens, active bolts or falling meteors
+without touching earns a **near-miss graze** (+10). Deep space also weaves in
+periodic mini-events: a fast sparkling **Golden Comet** (`+50` bonus and `6 s`
+shield on touch) and warned **Meteor Showers** (3–4 parallel rocky fireballs
+after pressure builds past `0.45`). Atmosphere and space carry cosmic visitors
+across realistic altitudes: stratospheric **weather balloons** (14–48 km, pop
+on touch for `+25` bonus), omnidirectional **UFOs** (from 24 km upward across
+high sky and deep space, entering from any screen edge — including bottom —
+above 45 km; hazard + grazeable with retro warble), and a 15-second post-God
+**orbital debris belt** of tumbling **satellites** and **space debris**
+(`ORBIT_DEBRIS_DUR`) before the deep-space alien swarm wakes. Spawn
 rate also ramps with altitude, **but spawning pauses while the rocket is
 re-docked after a crash** — the countdown, though, runs under a lived-in
 sky: clouds are on screen before the count begins (the title screen
@@ -160,10 +168,10 @@ smudges), **one heart a crushed side added over the same scratches** —
 picked once, left or right: a jagged bite out of
 the plating with exposed ribs, a bent and cracked fin, scorch trailing aft
 and the side thruster pod cracked. The crushed side's thruster **leaks,
-always**: the escaping gas acts like a small thruster firing on that side,
-so a constant 50 px/s² pushes the ship **away from the damaged side** — the
-horizontal speed grows that way until you counter it — while that side's
-strafe reacts at 35 % power with a misfire flicker instead of normally —
+gently**: escaping gas pulls subtly away from the damaged side
+(`DMG_LEAK` 20 px/s²) with mild torque (`DMG_TORQUE` 0.45 rad/s²) while that
+side's turn thrust keeps 72 % power with mild sputter — still clearly damaged,
+yet readily controllable —
 and grey leak gas (plus intermittent electric sparks) streams from the cracked pod the whole time, while a red
 **losing-control warning** (banner, cockpit alarm, floating popup, red-rimmed
 phase chip and `#dmgTag` badge on wider screens) alerts the pilot.
@@ -209,9 +217,9 @@ while the flight continues around him:
 
 | Key | Action |
 |---|---|
-| `←` `→` / `A` `D` | strafe sideways (hull banks into it) |
+| `←` `→` / `A` `D` | rotate freely 360° (even upside down) |
 | `↑` / `W` | main engine (nose direction) |
-| `↓` / `S` | retro (brakes climb/drift, dives aft) |
+| `↓` / `S` | retro (bleeds lateral slip & forward speed, shoves aft) |
 | `Shift` | boost — 1.7× thrust **and ×1.35 speed cap**, so a boosted climb out-runs a plain one even at the old ceiling |
 | `Space` / `Enter` | start / restart (`Space` / `R` on over) |
 | `P` / `Esc` | pause (launch phase; auto-pauses on tab hide) |
@@ -222,11 +230,11 @@ while the flight continues around him:
 
 Touch devices fly the same model through an on-screen pad (`src/ui/controls.js`)
 and the sky itself: round buttons anchored to the bottom corners — left/right
-thumb clusters on wide screens (`◀` `▶` strafe on the left, `BST` `▼` `▲` on
-the right) collapsing to one evenly spaced row on portrait phones — and a finger held in the sky flies
-the ship toward it: above the ship it climbs toward the point, to a side it
-strafes toward it, and the dead band around the held point (`FLY_ZONE`)
-keeps small jitters from steering. The sky pointer is touch / pen only, so a
+thumb clusters on wide screens (`↺` `↻` rotate on the left, `BST` `▼` `▲` on
+the right) collapsing to one evenly spaced row on portrait phones — and a
+finger held in the sky turns the ship along the shortest 360° arc toward it
+and fires the main engine once aimed roughly toward the point (`FLY_ZONE` dead
+band around the ship). The sky pointer is touch / pen only, so a
 mouse keeps the keyboard scheme and never steers by accident. The pad appears
 when the device reports a coarse pointer or the first touch arrives;
 multi-touch works (buttons and the sky pointer together, thrust + strafe
@@ -307,8 +315,9 @@ the ship's name, the unit symbols and the key caps stay as they are.
 ## 7. Visual style
 
 Comic-book style: thick dark ink outlines (`#2b1d0e`), flat saturated fills,
-one simple comic typeface (`--comic` in `index.html`, `FONT` in `config.js`)
-shared by the DOM HUD, the canvas text and the overlays, puffy clouds drawn
+one bundled comic typeface (`Balsamiq Sans` via `@fontsource/balsamiq-sans`,
+falling back to `--comic`/`FONT` system comic faces) shared by the DOM HUD,
+the canvas text and the overlays, puffy clouds drawn
 as one unified comic ink silhouette with a flat light blue-grey underside
 shade, chunky shapes. Sky gradient stops by altitude
 (`SKY` in `config.js`) and is blitted from one cached screen-fixed gradient
@@ -319,18 +328,13 @@ and ~10 % cool tinted, with an occasional meteor streaking across the
 deep-space sky while the stars are out — and the ground with its
 **launch complex** — Czech pad flag, launch table with a flame trench and the
 lattice **service tower** (decks, view-scaled crew arm, pulsing top-deck beacon) — **fades out**
-over the last stretch as it recedes. Rocket: white plating body, dark-grey
-nozzle bell, capped by a red **ogive nose cone** rising from a full-width
-joint to **one sharp tip**, red fins, highlighted porthole, and the **meatball
-insignia lettered NAŠA** (`drawMeatball`): blue sphere (a planet), white stars (space), red chevron
-wing (aeronautics, tip past the rim), white orbital ellipse (space travel)
-and white NAŠA lettering. The mission chip carries the same meatball as
+over the last stretch as it recedes. The **rocket** is a joyful curved retro-cartoon capsule: cream-white hull with cool-sky highlight and warm shading, cherry-red **ogive nose cone** with glossy highlight and sunny-yellow collar + antenna orb, curved dark-grey **nozzle bell** with 3-layer flame, swept curved red fins, a brass-bezeled cockpit **porthole** framing a smiling **HOOMAN** astronaut (excited grin when boosting, wide-eyed `"O"` when last-heart damaged), and the **meatball insignia lettered NAŠA** (`drawMeatball`): blue sphere, white stars, red chevron wing, white orbital ellipse, and white NAŠA lettering. The mission chip carries the same meatball as
 inline SVG, lettered the same way. Aliens are one body ellipse with their
 type accents drawn inside it: hunters wear small white fin spikes along the
 top, angry brows and a lunge telegraph ring when charging, zigs a yellow zigzag stripe across the body, drifters lighter spots (a
 white 35 % overlay) and bigs their white horns — everything scaled with the
 body. Energy orbs draw as pulsing comic spheres with inner star, shield or
-repair symbols. starlight sparkles on orb/comet pickups, Mach shock-cone nose glow at high atmospheric boost speeds, soft multi-layer parallax Earth hills and distant high-altitude clouds, subtle deep-space nebula smudges and a distant ringed planet, bird flock plumage variants (sparrow, gull, eagle) and monster eye-blink / wide lunge expressions. Graphics
+repair symbols. starlight sparkles on orb/comet/balloon pickups, Mach shock-cone nose glow at high atmospheric boost speeds, soft multi-layer parallax Earth hills and distant high-altitude clouds, ultra-soft radial deep-space nebula glow and a tiny far-distance ringed planet without hard ink outlines, bird flock plumage variants (sparrow, gull, eagle) and monster eye-blink / wide lunge expressions. Graphics
 layers are depth-ordered (sky < entities < exhaust glow < ship < particles <
 countdown/bubble text); the puff, fireball, smoke, sparkle and exhaust-glow textures
 are generated at runtime. A

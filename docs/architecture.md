@@ -16,7 +16,9 @@ Stack, layout and the rules the code lives by. For gameplay see
 - The **HUD and overlays are DOM** (`index.html` + `src/ui/hud.js`); the
   canvas draws the world.
 - **Every sound is synthesized in-page** (Web Audio, `src/audio/sfx.js`) —
-  no external assets anywhere.
+  no external media assets; the comic typeface (`@fontsource/balsamiq-sans`)
+  is bundled locally via Vite and base64-inlined into `dist-standalone/play.html`
+  by `scripts/standalone.mjs`.
 - Phaser `Scale.RESIZE` fills the window; the loop clamps dt to ≤ 33 ms.
 
 ## 2. Layout
@@ -35,7 +37,7 @@ src/
     TitleScene.js     splash over the pad
     FlightScene.js    the whole flight: run state, camera, god, rendering
     OverScene.js      game-over card
-  render/art.js       all vector drawing (hills, space backdrop, stars, ground + launch complex, ship + Mach glow, entities, comets, meteors, god)
+  render/art.js       all vector drawing (hills, soft nebulae & subtle space backdrop, stars, ground + launch complex, joyful HOOMAN ship + Mach glow, visitors, satellites, debris, comets, meteors, god)
   render/sky.js       cached screen-fixed sky-gradient texture
   audio/
     music.js          80s/90s Web Audio music engine (pad, earth, god organ, space synthwave)
@@ -77,8 +79,10 @@ meteor — scene-level timer, one tiny state object per streak — is drawn on
 the sky layer right after the stars. The world step runs
 through the countdown too (`stepSky`, gated by `env.cd`), so the sky is
 alive before liftoff: clouds seeded on screen at scene start, birds from
-T-1, and the run's field pressure heats the alien field the longer it
-flies.
+T-1, stratospheric weather balloons (14–48 km), omnidirectional UFOs (24+ km),
+a 15 s post-God orbital belt of satellites and space debris (`debrisPhase`), and
+run pressure scaling the alien field.
+Heart damage adds a brief `0.045 s` arcade hit-stop freeze for tactile impact.
 
 `Title` carries a cloud-only sky — a `World` with birds off, seeded on
 screen — so the launch site waits under clouds; `Over` is the result card;
@@ -108,8 +112,10 @@ impact deaths; the ship-silhouette collision (nose tip, cone, both fins);
 the view scale (the scaled silhouette, the scaled cloud puffs, the alien
 radii and the sink/drift speed bounds, the resize rescale of the whole
 field); orb magnet pull under boost, bird tint variants, Golden Comet and
-Meteor Shower spawns/rescaling, bolt `onBoltStrike`;
-the hull-damage leak). When
+Meteor Shower spawns/rescaling, weather balloons, omnidirectional UFOs,
+orbital belt satellites and space debris, `MAX_HEARTS = 4` heart orb drop,
+bolt `onBoltStrike`, free 360° unbounded rotation and damping;
+the subtle hull-damage leak and torque). When
 touching physics, extend the suite in
 the same change. World spawns also pause on a re-docked ship (`env.spawn`),
 run through the countdown via `env.cd` and scale with field pressure via
@@ -133,7 +139,9 @@ randomized chirps while a flock is on screen), **monster chatter** (a dry
 80s-console square pulse whose rate follows each creature's movement, nearest
 and fastest loudest), bird squawk and monster squeal (impact deaths), cloud
 poof, distant thunder rumble paired with the god's diving bolt zap on drop, the ship's death boom, blessing chime,
-shield-break shimmer, boost dash whoosh, caution alarm, structure thud (launch-site solids), plus gentle title-screen wind/birdsong and game-over cosmic drone ambience.
+shield-break shimmer, boost dash whoosh, caution alarm,
+balloon pop, UFO warble, structure thud (launch-site solids), plus gentle
+title-screen wind/birdsong and game-over cosmic drone ambience.
 **The 80s/90s soundtrack** (`src/audio/music.js`) drives four thematic modes
 through a look-ahead scheduler: `pad` (launchpad bass & hi-hat groove), `earth`
 (upbeat 8-bar C-major cartoon-arcade lead, octave bass, stabs and drums with

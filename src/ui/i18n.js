@@ -33,7 +33,7 @@ const en = {
   "tele.hs": "H/S",
   "tele.g": "G",
 
-  "hint.strafe": "strafe",
+  "hint.strafe": "rotate",
   "hint.thrust": "thrust",
   "hint.retro": "retro",
   "hint.boost": "boost",
@@ -49,25 +49,25 @@ const en = {
   "util.help": "help (H)",
   "util.restart": "restart (R)",
 
-  "ctl.left": "strafe left",
-  "ctl.right": "strafe right",
+  "ctl.left": "rotate left",
+  "ctl.right": "rotate right",
   "ctl.boost": "boost",
   "ctl.rev": "reverse thrust",
   "ctl.burn": "main engine",
 
   "help.title": "How to fly",
-  "help.strafe": "strafe sideways (hull banks into it)",
+  "help.strafe": "rotate freely 360° (even upside down)",
   "help.thrust": "main engine (nose direction)",
   "help.retro": "retro brake (kills drift, even in vacuum)",
   "help.boost": "boost (higher speed cap)",
   "help.start": "start / restart",
   "help.gravity1": "Earth has gravity & air drag —",
   "help.gravity2": "space has neither. Survive for time!",
-  "help.touch": "touch: hold the sky — the ship flies toward it · " +
-                "◀▶ strafe · ▲ thrust · ▼ reverse · BST boost",
+  "help.touch": "touch: hold the sky — ship turns and burns toward it · " +
+                "↺↻ rotate · ▲ thrust · ▼ reverse · BST boost",
 
   "start.tag": "launch · survive · race for time",
-  "start.sub": "strafe & thrust · birds below · a god above · monsters in space",
+  "start.sub": "rotate & thrust 360° · UFOs & orbit debris · monsters in deep space",
   "start.hint": "press SPACE to launch",
   "start.hintTouch": "tap anywhere to launch",
 
@@ -82,7 +82,9 @@ const en = {
   "pop.graze": "CLOSE CALL! +{n}",
   "pop.shield": "SHIELD!",
   "pop.repair": "HULL REPAIRED!",
+  "pop.heart": "EXTRA HEART! +1 ♥",
   "pop.comet": "COMET! +{n} & SHIELD!",
+  "pop.balloon": "POP! +{n}",
   "pop.streak": "+{n} ×{x}",
 
   "event.comet": "GOLDEN COMET!",
@@ -102,7 +104,8 @@ const en = {
   "mile.strato": "15 KM — STRATOSPHERE!",
   "mile.edge": "50 KM — EDGE OF SPACE!",
   "mile.karman": "100 KM — KÁRMÁN LINE!",
-  "mile.s1": "DEEP SPACE — SECTOR 1",
+  "mile.debris": "ORBITAL BELT — SPACE DEBRIS!",
+  "mile.s1": "DEEP SPACE — MONSTERS AWAKE!",
   "mile.s2": "SECTOR 2 — HUNTERS AWAKE!",
   "mile.s3": "SECTOR 3 — SWARM RISING!",
   "mile.s4": "SECTOR 4 — OVERDRIVE!",
@@ -151,7 +154,7 @@ const cs = {
   "tele.hs": "VODO",
   "tele.g": "G",
 
-  "hint.strafe": "do stran",
+  "hint.strafe": "otočit",
   "hint.thrust": "tah",
   "hint.retro": "retro",
   "hint.boost": "boost",
@@ -167,25 +170,25 @@ const cs = {
   "util.help": "nápověda (H)",
   "util.restart": "restart (R)",
 
-  "ctl.left": "úhyb doleva",
-  "ctl.right": "úhyb doprava",
+  "ctl.left": "otočit doleva",
+  "ctl.right": "otočit doprava",
   "ctl.boost": "boost",
   "ctl.rev": "zpětný tah",
   "ctl.burn": "hlavní motor",
 
   "help.title": "Jak létat",
-  "help.strafe": "úhyb do stran (trup se naklání)",
+  "help.strafe": "otočení o 360° (klidně i hlavou dolů)",
   "help.thrust": "hlavní motor (ve směru nosu)",
   "help.retro": "retro brzda (brzdí drift i ve vakuu)",
   "help.boost": "boost (vyšší strop rychlosti)",
   "help.start": "start / restart",
   "help.gravity1": "Země má gravitaci i odpor vzduchu —",
   "help.gravity2": "vesmír nic z toho. Přežij co nejdéle!",
-  "help.touch": "dotyk: drž prst na obloze — loď letí k němu · " +
-                "◀▶ do stran · ▲ tah · ▼ retro · BST boost",
+  "help.touch": "dotyk: drž prst na obloze — loď se otočí a letí k němu · " +
+                "↺↻ otočení · ▲ tah · ▼ retro · BST boost",
 
   "start.tag": "vzlétni · přežij · závoď s časem",
-  "start.sub": "úhyb a tah · ptáci dole · bůh nahoře · monstra ve vesmíru",
+  "start.sub": "otoč se o 360° a leť · balónky i UFO · trosky na oběžné dráze · monstra",
   "start.hint": "stiskni SPACE a vzlétni",
   "start.hintTouch": "klepni kdekoli ke startu",
 
@@ -200,7 +203,9 @@ const cs = {
   "pop.graze": "TĚSNĚ! +{n}",
   "pop.shield": "ŠTÍT!",
   "pop.repair": "TRUP OPRAVEN!",
+  "pop.heart": "SRDCE NAVÍC! +1 ♥",
   "pop.comet": "KOMETA! +{n} A ŠTÍT!",
+  "pop.balloon": "PRÁSK! +{n}",
   "pop.streak": "+{n} ×{x}",
 
   "event.comet": "ZLATÁ KOMETA!",
@@ -220,7 +225,8 @@ const cs = {
   "mile.strato": "15 KM — STRATOSFÉRA!",
   "mile.edge": "50 KM — HRANICE VESMÍRU!",
   "mile.karman": "100 KM — KÁRMÁNOVA HRANICE!",
-  "mile.s1": "HLUBOKÝ VESMÍR — SEKTOR 1",
+  "mile.debris": "OBĚŽNÁ DRÁHA — VESMÍRNÉ SMETÍ!",
+  "mile.s1": "HLUBOKÝ VESMÍR — MONSTRA SE BUDÍ!",
   "mile.s2": "SEKTOR 2 — LOVCI SE BUDÍ!",
   "mile.s3": "SEKTOR 3 — ROJ SÍLÍ!",
   "mile.s4": "SEKTOR 4 — MAXIMÁLNÍ POPLACH!",

@@ -1,7 +1,7 @@
 /* headless suite: the engine-agnostic sim layer plus the UI locale parity */
 import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt, SPOOL_START,
          pressureAt, PRESSURE_T0, PRESSURE_TAU, MON_CAP, ORB_LOW_ALT, ORB_CAP,
-         ORB_MAGNET_R, ORB_MAGNET_ACC,
+         ORB_MAGNET_R, ORB_MAGNET_ACC, BALLOON_MIN_ALT, UFO_MIN_ALT, MAX_HEARTS,
          viewScale, VIEW_MIN, padGroundY, camZone, padCamY, CAM_LAG } from "./src/config.js";
 import { makeRocket, stepRocket } from "./src/sim/physics.js";
 import { World, shipHits } from "./src/sim/world.js";
@@ -111,36 +111,44 @@ R8.vx = -300;
 for (let i = 0; i < 30; i++) stepRocket(R8, { burn: false, reverse: true, left: false, right: false, boost: false }, 120, dt);
 ok(Math.abs(R8.vx) < 130, "retro brakes lateral drift (vx=" + Math.round(R8.vx) + ")");
 
-/* strafe builds lateral speed in atmosphere and in vacuum alike */
+/* free 360-degree rotation: holding left/right spins past pi (upside down)
+   in atmosphere and vacuum alike, burning upside down pushes downward, and
+   releasing keys dampens angular velocity smoothly */
 const R3 = makeRocket(W, H), R4 = makeRocket(W, H);
-for (let i = 0; i < 60; i++){
+for (let i = 0; i < 90; i++){
   stepRocket(R3, { burn: false, reverse: false, left: true, right: false, boost: false }, 0, dt);
   stepRocket(R4, { burn: false, reverse: false, left: true, right: false, boost: false }, 120, dt);
 }
-ok(R3.vx < -60 && R4.vx < -100,
-   "strafe works in atmosphere and vacuum (" + Math.round(R3.vx) + " / " + Math.round(R4.vx) + ")");
+ok(R3.ang < -Math.PI && R4.ang < -Math.PI,
+   "rotation is unbounded past -pi / upside down (" + R3.ang.toFixed(2) + " / " + R4.ang.toFixed(2) + " rad)");
+const Rdown = makeRocket(W, H); Rdown.ang = Math.PI;
+for (let i = 0; i < 30; i++)
+  stepRocket(Rdown, { burn: true, reverse: false, left: false, right: false, boost: false }, 120, dt);
+ok(Rdown.vy > 100 && Math.abs(Rdown.vx) < 2,
+   "burning upside down thrusts downward (vy=" + Math.round(Rdown.vy) + ")");
+const Rdamp = makeRocket(W, H); Rdamp.rv = 3.2;
+for (let i = 0; i < 30; i++)
+  stepRocket(Rdamp, { burn: false, reverse: false, left: false, right: false, boost: false }, 120, dt);
+ok(Math.abs(Rdamp.rv) < 0.05, "releasing turn dampens spin smoothly (rv=" + Rdamp.rv.toFixed(3) + ")");
 
-/* hull damage at the last heart: the crushed side leaks — the escaping gas
-   acts like a small thruster on that side, pushing the ship away from the
-   damage — and its strafe reacts weak; a clean hull leaks nothing */
+/* hull damage at the last heart: subtle side leak push, gentle torque,
+   and mildly weaker turn authority on the damaged side */
 const Rd = makeRocket(W, H);
 for (let i = 0; i < 60; i++)
   stepRocket(Rd, { burn: false, reverse: false, left: false, right: false, boost: false }, 120, dt, { side: -1 });
-ok(Rd.vx > 40, "the leak pushes the ship away from the damaged side (" +
-   Math.round(Rd.vx) + " px/s after 1 s)");
-const Rw = makeRocket(W, H);
-for (let i = 0; i < 60; i++)
+ok(Rd.vx > 15 && Rd.vx < 30 && Rd.rv < 0,
+   "damage leak nudges ship subtly with gentle torque (vx=" + Math.round(Rd.vx) + ", rv=" + Rd.rv.toFixed(2) + ")");
+const Rw = makeRocket(W, H), Rd2 = makeRocket(W, H);
+for (let i = 0; i < 20; i++){
   stepRocket(Rw, { burn: false, reverse: false, left: true, right: false, boost: false }, 120, dt);
-const Rd2 = makeRocket(W, H);
-for (let i = 0; i < 60; i++)
   stepRocket(Rd2, { burn: false, reverse: false, left: true, right: false, boost: false }, 120, dt, { side: -1 });
-ok(Math.abs(Rd2.vx) < Math.abs(Rw.vx) * 0.8,
-   "the damaged side's strafe reacts weakly (" + Math.round(Rd2.vx) +
-   " vs " + Math.round(Rw.vx) + " px/s)");
+}
+ok(Math.abs(Rd2.ang) < Math.abs(Rw.ang) * 0.92 && Math.abs(Rd2.ang) > Math.abs(Rw.ang) * 0.55,
+   "damaged side turn rate stays controllable while weaker (" + Rd2.ang.toFixed(2) + " vs " + Rw.ang.toFixed(2) + ")");
 const Rc = makeRocket(W, H);
 for (let i = 0; i < 60; i++)
   stepRocket(Rc, { burn: false, reverse: false, left: false, right: false, boost: false }, 120, dt, { side: 0 });
-ok(Math.abs(Rc.vx) < 1, "a clean hull leaks nothing");
+ok(Math.abs(Rc.vx) < 1 && Math.abs(Rc.rv) < 1e-6, "a clean hull leaks nothing");
 
 /* pad idle: docked means quiet — nothing spawns, and hovering low stays capped */
 const R9 = makeRocket(W, H);
@@ -720,6 +728,49 @@ ok(wev.ents.filter(e => e.kind === "comet" || e.kind === "meteor").every(e => Ma
 const wbv = new World();
 wbv.spawnBird(0, W, 0, H, 0, true, false, H, 1, 2);
 ok(wbv.ents[0].variant === 2, "spawnBird stores flock tint variant");
+
+/* weather balloons, omnidirectional UFOs, orbital belt (satellites & debris), +1 heart orb */
+const wsky = new World();
+const Rsky = makeRocket(W, H); Rsky.y = 300;
+wsky.tBalloon = 0; wsky.tUfo = 0; wsky.tSat = 0; wsky.tDebris = 0;
+wsky.update(dt, { W, H, R: Rsky, alt: BALLOON_MIN_ALT + 4, climbPx: 0, groundY: 1e9,
+                  vx0: 0, vx1: W, vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
+wsky.update(dt, { W, H, R: Rsky, alt: UFO_MIN_ALT + 10, climbPx: 0, groundY: 1e9,
+                  vx0: 0, vx1: W, vy0: 0, vy1: H, spawn: true, onHurt(){}, onPoof(){} });
+wsky.update(dt, { W, H, R: Rsky, alt: GOD_ALT + 5, climbPx: 0, groundY: 1e9,
+                  vx0: 0, vx1: W, vy0: 0, vy1: H, spawn: true, debrisPhase: true, onHurt(){}, onPoof(){} });
+const kinds = new Set(wsky.ents.map(e => e.kind));
+ok(kinds.has("balloon") && kinds.has("ufo") && kinds.has("satellite") && kinds.has("debris") && !kinds.has("mon"),
+   "altitude & debrisPhase spawn balloons, UFOs, satellites, and space debris while holding monsters");
+const wUfoBot = new World();
+for (let i = 0; i < 80; i++) wUfoBot.spawnUfo(0, W, 0, H, 80, 1);
+ok(wUfoBot.ents.some(e => e.y > H && e.vy < 0) && MAX_HEARTS === 4,
+   "high-altitude UFOs can enter from the bottom edge toward the screen");
+const bal = wsky.ents.find(e => e.kind === "balloon");
+const ufo = wsky.ents.find(e => e.kind === "ufo");
+const sat = wsky.ents.find(e => e.kind === "satellite");
+const deb = wsky.ents.find(e => e.kind === "debris");
+bal.x = Rsky.x; bal.y = Rsky.y;
+ufo.x = Rsky.x; ufo.y = Rsky.y;
+sat.x = Rsky.x; sat.y = Rsky.y;
+deb.x = Rsky.x; deb.y = Rsky.y;
+const funs = [], hurtKinds = [];
+wsky.update(dt, { W, H, R: Rsky, alt: 105, climbPx: 0, groundY: 1e9,
+                  vx0: 0, vx1: W, vy0: 0, vy1: H, spawn: false, debrisPhase: true,
+                  onFun: k => funs.push(k),
+                  onHurt: k => hurtKinds.push(k),
+                  onPoof(){}, onDie(){} });
+ok(funs.includes("balloon") && hurtKinds.includes("ufo") && hurtKinds.includes("satellite") &&
+   hurtKinds.includes("debris") && hurtKinds.length === 3,
+   "balloon rewards harmless pop while UFO, satellite, and debris count as hazards");
+const wskyR = new World();
+wskyR.spawnBalloon(0, W, 0, H, 1);
+wskyR.spawnUfo(0, W, 0, H, 60, 1);
+wskyR.spawnSatellite(0, W, 0, H, 1);
+wskyR.spawnDebris(0, W, 0, H, 1);
+wskyR.rescale(1, VIEW_MIN);
+ok(wskyR.ents.every(e => Math.abs(e.r - (e.kind === "satellite" ? 25 : e.kind === "ufo" ? 24 : e.kind === "balloon" ? 22 : 18) * VIEW_MIN) < 1e-9),
+   "rescale updates radii for balloon, UFO, satellite, and debris");
 
 /* the sky's interactions scale with the view too: a phone's smaller sky
    shoves the ship and veers the birds proportionally less — fresh worlds

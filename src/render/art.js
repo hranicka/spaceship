@@ -68,38 +68,57 @@ export function drawStars(g, stars, W, H, alpha, t, sc, scy){
   }
 }
 const wrapPar = (v, span) => ((v % span) + span) % span;
-const NEBULAE = [
-  { u: 0.22, v: 0.26, w: 340, h: 170, c: 0x3a247a, a: 0.11 },
-  { u: 0.76, v: 0.42, w: 300, h: 150, c: 0x6d2c7a, a: 0.09 },
-  { u: 0.48, v: 0.74, w: 380, h: 160, c: 0x165a6e, a: 0.08 },
-];
+/* ultra-soft radial nebula smudges (zero hard edges): two slow-parallax backdrop sprites */
+export function makeNebulaBackdrop(scene){
+  const bake = (key, rgb) => {
+    if (scene.textures.exists(key)) return;
+    const tex = scene.textures.createCanvas(key, 128, 128);
+    const c = tex.getContext();
+    const g = c.createRadialGradient(64, 64, 4, 64, 64, 62);
+    g.addColorStop(0, `rgba(${rgb},0.12)`);
+    g.addColorStop(0.45, `rgba(${rgb},0.04)`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+    tex.refresh();
+  };
+  bake("nebulaA", "58,36,122");
+  bake("nebulaB", "22,90,110");
+  const a = scene.add.image(0, 0, "nebulaA").setDepth(0.5).setVisible(false);
+  const b = scene.add.image(0, 0, "nebulaB").setDepth(0.5).setVisible(false);
+  return {
+    update(W, H, alpha, sc, scy, alt){
+      const vis = alpha > 0.01;
+      a.setVisible(vis); b.setVisible(vis);
+      if (!vis) return;
+      const sx = W + 640, sy = H + 520;
+      a.setPosition(sc + wrapPar(W * 0.25 - sc * 0.02, sx) - 320,
+                    scy + wrapPar(H * 0.35 + alt * 0.3, sy) - 260)
+       .setDisplaySize(Math.max(W, H) * 0.72, Math.max(W, H) * 0.56)
+       .setAlpha(0.22 * alpha);
+      b.setPosition(sc + wrapPar(W * 0.78 - sc * 0.02, sx) - 320,
+                    scy + wrapPar(H * 0.72 + alt * 0.22, sy) - 260)
+       .setDisplaySize(Math.max(W, H) * 0.65, Math.max(W, H) * 0.48)
+       .setAlpha(0.20 * alpha);
+    },
+  };
+}
 export function drawSpaceBackdrop(g, W, H, alpha, sc, scy, alt){
   if (alpha <= 0) return;
-  const spanX = W + 420, spanY = H + 320;
-  for (const n of NEBULAE){
-    const x = sc + wrapPar(n.u * spanX - sc * 0.05, spanX) - 210;
-    const y = scy + wrapPar(n.v * spanY + alt * 1.2, spanY) - 160;
-    g.fillStyle(n.c, n.a * alpha);
-    g.fillEllipse(x, y, n.w, n.h);
-    g.fillStyle(n.c, n.a * 0.65 * alpha);
-    g.fillEllipse(x + n.w * 0.14, y - n.h * 0.1, n.w * 0.62, n.h * 0.58);
-  }
-  const px = sc + wrapPar(W * 0.78 - sc * 0.06, W + 240) - 120;
-  const py = scy + wrapPar(H * 0.28 + alt * 0.45, H + 200) - 100;
-  const pr = 26;
+  const px = sc + wrapPar(W * 0.80 - sc * 0.015, W + 260) - 130;
+  const py = scy + wrapPar(H * 0.24 + alt * 0.10, H + 220) - 110;
+  const pr = 10;
   const ring = poolTake(21);
   const ca = Math.cos(-0.32), sa = Math.sin(-0.32);
   for (let i = 0; i <= 20; i++){
     const an = i / 20 * Math.PI * 2;
-    const rx = Math.cos(an) * pr * 1.95, ry = Math.sin(an) * pr * 0.48;
+    const rx = Math.cos(an) * pr * 2.1, ry = Math.sin(an) * pr * 0.46;
     ring[i].x = px + rx * ca - ry * sa;
     ring[i].y = py + rx * sa + ry * ca;
   }
-  g.lineStyle(5, 0xf5d6a7, 0.42 * alpha);
+  g.lineStyle(1.5, 0x8ea0b5, 0.16 * alpha);
   g.strokePoints(ring, true);
-  g.fillStyle(0xe8a87c, 0.55 * alpha); g.fillCircle(px, py, pr);
-  g.fillStyle(0xb97450, 0.42 * alpha); g.fillCircle(px + pr * 0.24, py + pr * 0.18, pr * 0.78);
-  g.lineStyle(2.5, INK, 0.45 * alpha); g.strokeCircle(px, py, pr);
+  g.fillStyle(0x6c7c92, 0.22 * alpha); g.fillCircle(px, py, pr);
+  g.fillStyle(0x485468, 0.18 * alpha); g.fillCircle(px + pr * 0.25, py + pr * 0.18, pr * 0.76);
 }
 export function drawHills(g, W, H, y, sc, scy, alt){
   const sy = y - scy;
@@ -234,14 +253,24 @@ export function drawMeatball(g, x, y, r){
   fill(g, RED); g.fillPoints(m.wing, true);
   g.lineStyle(1.8, WHITE, 1); g.strokePoints(m.orb, true);
 }
-/* hull, nose cone, fins and the damage shapes are the ship's own local
-   points and never change: templates built once — the fins and the
-   crushed-side shapes carry a left/right variant each, cached under it */
-const SHIP_BODY = [{ x: 24, y: -26 }, { x: 24, y: 44 }, { x: -24, y: 44 },
-                   { x: -24, y: -26 }];
-const SHIP_NOZZLE = [{ x: -9, y: 44 }, { x: 9, y: 44 }, { x: 12, y: 50 }, { x: -12, y: 50 }];
-const SHIP_NOSE = [...q(0, -60, 10, -44, 24, -26, 8), { x: -24, y: -26 },
-                   ...q(-24, -26, -10, -44, 0, -60, 8)];
+/* curved retro hull, nose cone, nozzle, swept fins and damage shapes: cached once */
+const SHIP_BODY = [
+  ...q(-24, -26, -27, 8, -21, 44, 6),
+  { x: 21, y: 44 },
+  ...q(21, 44, 27, 8, 24, -26, 6),
+];
+const SHIP_SHADE_L = [
+  ...q(-23, -25, -26, 8, -20, 43, 6),
+  { x: -11, y: 43 }, { x: -13, y: -25 },
+];
+const SHIP_SHADE_R = [
+  { x: 14, y: -25 }, { x: 12, y: 43 },
+  { x: 20, y: 43 }, ...q(20, 43, 26, 8, 23, -25, 6),
+];
+const SHIP_NOZZLE = [{ x: -9, y: 44 }, { x: 9, y: 44 }, { x: 13, y: 51 }, { x: -13, y: 51 }];
+const SHIP_NOSE = [...q(0, -60, 12, -45, 24, -26, 8), { x: -24, y: -26 },
+                   ...q(-24, -26, -12, -45, 0, -60, 8)];
+const SHIP_NOSE_GLINT = q(-4, -52, -11, -40, -16, -30, 5);
 const SHIP_PARTS = new Map();
 function shipPart(key, make){
   let pts = SHIP_PARTS.get(key);
@@ -251,48 +280,82 @@ function shipPart(key, make){
 /* hull damage by hearts: `dmg` { level: 0..2, side: -1|0|1 } — 0 pristine,
    1 bold scratches, 2 the scratches plus a crushed leaking side (bite,
    bent fin, cracked pod) */
-export function drawShip(g, thrust, t, dmg){
-  /* flame behind the body: flicker length rides the throttle */
+export function drawShip(g, thrust, t, dmg, boost = false){
+  /* 3-layer flame behind the nozzle: throttle + boost animate length */
   if (thrust > 0){
-    const f = 1 + Math.sin(t * 40) * 0.15;
-    const len = 46 * thrust * f;
+    const f = 1 + Math.sin(t * 42) * 0.14;
+    const len = 48 * thrust * f;
     const outer = poolTake(9);
-    qInto(outer, -14, 46, 0, 46 + len, 14, 46, 8);
-    fill(g, 0xff8c1a); g.fillPoints(outer, true);
+    qInto(outer, -14, 48, 0, 48 + len, 14, 48, 8);
+    fill(g, 0xff6a1a); g.fillPoints(outer, true);
     ink(g, 4); g.strokePoints(outer, true);
-    const inner = poolTake(9);
-    qInto(inner, -7, 46, 0, 46 + len * 0.55, 7, 46, 8);
-    fill(g, YELLOW); g.fillPoints(inner, true);
+    const mid = poolTake(9);
+    qInto(mid, -9, 48, 0, 48 + len * 0.68, 9, 48, 8);
+    fill(g, YELLOW); g.fillPoints(mid, true);
+    const core = poolTake(9);
+    qInto(core, -4.5, 48, 0, 48 + len * 0.36, 4.5, 48, 8);
+    fill(g, WHITE); g.fillPoints(core, true);
   }
   /* nozzle bell under the body */
   fill(g, 0x565b63); g.fillPoints(SHIP_NOZZLE, true);
+  if (thrust > 0.04){
+    g.fillStyle(0xff8c1a, Math.min(1, thrust));
+    g.fillRect(-7, 45, 14, 4);
+  }
   ink(g, 4); g.strokePoints(SHIP_NOZZLE, true);
-  /* body: straight plating up to the cone joint at y=-26 — the nose cone
-     caps the full width, so the silhouette is one line with a single tip */
-  fill(g, 0xf4f4f4); g.fillPoints(SHIP_BODY, true);
-  ink(g, 6); g.strokePoints(SHIP_BODY, true);
-  /* nose cone: a red ogive from the full-width joint to one sharp tip */
+  g.lineStyle(2, 0x8a929c, 1); g.lineBetween(-10, 47, 10, 47);
+  /* body: warm cream retro capsule with cool sky glint and warm shade */
+  fill(g, 0xfffdf5); g.fillPoints(SHIP_BODY, true);
+  g.fillStyle(0xdcf0ff, 0.55); g.fillPoints(SHIP_SHADE_L, true);
+  g.fillStyle(0xe5dec9, 0.75); g.fillPoints(SHIP_SHADE_R, true);
+  ink(g, 5.5); g.strokePoints(SHIP_BODY, true);
+  /* nose cone + yellow collar stripe + glossy highlight + cute antenna tip */
   fill(g, RED); g.fillPoints(SHIP_NOSE, true);
+  g.lineStyle(3, 0xff7b73, 0.85); g.strokePoints(SHIP_NOSE_GLINT, false);
   ink(g, 5); g.strokePoints(SHIP_NOSE, true);
-  /* fins */
+  fill(g, YELLOW); g.fillRect(-24, -27, 48, 5);
+  ink(g, 2.5); g.strokeRect(-24, -27, 48, 5);
+  fill(g, YELLOW); g.fillCircle(0, -61, 3.2);
+  ink(g, 2); g.strokeCircle(0, -61, 3.2);
+  /* curved retro fins */
   for (const s of [-1, 1]){
     const bent = dmg && dmg.level >= 2 && dmg.side === s;
-    const fin = shipPart("fin" + s + (bent ? 1 : 0), () => bent
-      ? [{ x: s * 24, y: 18 }, { x: s * 33, y: 47 }, { x: s * 24, y: 44 }]
-      : [{ x: s * 24, y: 18 }, { x: s * 40, y: 50 }, { x: s * 24, y: 44 }]);
+    const fin = shipPart("fin3_" + s + (bent ? 1 : 0), () => bent
+      ? [{ x: s * 23, y: 18 }, ...q(s * 23, 18, s * 35, 30, s * 33, 47, 5), { x: s * 21, y: 42 }]
+      : [{ x: s * 23, y: 16 }, ...q(s * 23, 16, s * 44, 28, s * 40, 50, 6),
+         ...q(s * 40, 50, s * 30, 42, s * 21, 44, 4)]);
     fill(g, RED); g.fillPoints(fin, true);
-    ink(g, 5); g.strokePoints(fin, true);
-    if (bent){                              // crack across the bent fin
+    ink(g, 4.5); g.strokePoints(fin, true);
+    if (!bent){
+      g.lineStyle(2.5, 0xff7b73, 0.8);
+      g.lineBetween(s * 26, 23, s * 36, 44);
+    } else {
       g.lineStyle(2, INK, 1);
-      g.lineBetween(s * 27, 26, s * 31, 33);
+      g.lineBetween(s * 26, 26, s * 31, 33);
       g.lineBetween(s * 31, 33, s * 28, 38);
     }
   }
-  /* porthole + specular glint + insignia */
-  fill(g, 0x7ec8ff); g.fillCircle(0, -6, 7);
-  g.fillStyle(WHITE, 0.85); g.fillCircle(-2.2, -8.2, 2);
-  ink(g, 4); g.strokeCircle(0, -6, 7);
-  drawMeatball(g, 0, 24, 15);
+  /* brass-bezeled porthole with cheerful smiling HOOMAN pilot inside */
+  fill(g, 0x3b78b8); g.fillCircle(0, -7, 10.5);
+  fill(g, WHITE); g.fillCircle(0, -5, 8.2);
+  fill(g, 0xfcd7b0); g.fillCircle(0, -5, 6.2);
+  fill(g, 0xff8a80); g.fillCircle(-3.6, -3.4, 1.5); g.fillCircle(3.6, -3.4, 1.5);
+  fill(g, INK); g.fillCircle(-2.2, -6.4, 1.3); g.fillCircle(2.2, -6.4, 1.3);
+  g.fillStyle(WHITE, 0.9); g.fillCircle(-2.6, -6.9, 0.55); g.fillCircle(1.8, -6.9, 0.55);
+  if (dmg && dmg.level >= 2){
+    fill(g, INK); g.fillCircle(0, -2.5, 1.7);
+  } else if (boost || thrust > 1.25){
+    fill(g, 0xd84315); g.fillEllipse(0, -2.8, 5, 3.6);
+  } else {
+    g.lineStyle(1.7, INK, 1);
+    const sm = poolTake(5);
+    qInto(sm, -2.8, -3.2, 0, -0.8, 2.8, -3.2, 4);
+    g.strokePoints(sm, false);
+  }
+  g.fillStyle(WHITE, 0.45); g.fillCircle(-4.5, -11.5, 2.5);
+  g.lineStyle(3.2, YELLOW, 1); g.strokeCircle(0, -7, 11);
+  ink(g, 3); g.strokeCircle(0, -7, 12);
+  drawMeatball(g, 0, 24, 13.5);
   /* hull damage: scratches — bold ink nicks and soot smudges — from two
      hearts down, and one heart adds the crushed leaking side on top of
      them: bite out of the plating, exposed ribs, scorch and the cracked
@@ -415,15 +478,16 @@ export function drawCloud(g, e){
 export function drawOrb(g, e, t){
   const k = e.r / 18;
   const pulse = 1 + 0.1 * Math.sin(t * 5 + e.ph);
-  const core = e.sub === "shield" ? 0x7ec8ff : e.sub === "repair" ? 0xff6b8b : YELLOW;
-  const aura = e.sub === "shield" ? 0xc5e8ff : e.sub === "repair" ? 0xffb3c4 : 0xffe994;
+  const core = e.sub === "shield" ? 0x7ec8ff : e.sub === "repair" ? 0xff6b8b : e.sub === "heart" ? 0xff4747 : YELLOW;
+  const aura = e.sub === "shield" ? 0xc5e8ff : e.sub === "repair" ? 0xffb3c4 : e.sub === "heart" ? 0xffdf70 : 0xffe994;
   if (e.pulled){
     g.lineStyle(2.5 * k, WHITE, 0.55 + 0.35 * Math.sin(t * 22));
     g.strokeCircle(e.x, e.y, e.r * 1.62);
   }
-  g.fillStyle(aura, 0.32); g.fillCircle(e.x, e.y, e.r * 1.38 * pulse);
+  g.fillStyle(aura, e.sub === "heart" ? 0.45 : 0.32); g.fillCircle(e.x, e.y, e.r * 1.38 * pulse);
   fill(g, core); g.fillCircle(e.x, e.y, e.r);
-  ink(g, 4 * k); g.strokeCircle(e.x, e.y, e.r);
+  g.lineStyle((e.sub === "heart" ? 4.5 : 4) * k, e.sub === "heart" ? YELLOW : INK, 1);
+  g.strokeCircle(e.x, e.y, e.r);
   g.fillStyle(WHITE, 0.7); g.fillCircle(e.x - e.r * 0.3, e.y - e.r * 0.3, e.r * 0.24);
   if (e.sub === "shield"){
     g.lineStyle(3 * k, WHITE, 0.95);
@@ -433,6 +497,11 @@ export function drawOrb(g, e, t){
     fill(g, WHITE);
     g.fillRect(e.x - w / 2, e.y - s, w, s * 2);
     g.fillRect(e.x - s, e.y - w / 2, s * 2, w);
+  } else if (e.sub === "heart"){
+    fill(g, WHITE);
+    g.fillCircle(e.x - 4 * k, e.y - 2 * k, 4.4 * k);
+    g.fillCircle(e.x + 4 * k, e.y - 2 * k, 4.4 * k);
+    g.fillTriangle(e.x - 8.2 * k, e.y - 0.5 * k, e.x + 8.2 * k, e.y - 0.5 * k, e.x, e.y + 8.5 * k);
   } else {
     const pts = poolTake(8);
     for (let i = 0; i < 8; i++){
@@ -531,6 +600,103 @@ export function drawMonster(g, e, rx, ry, t){
   }
   g.lineStyle(Math.max(2, 3 * k), INK, 1); g.strokePoints(grin, false);
 }
+export function drawSatellite(g, e, t){
+  const k = e.r / 25;
+  g.translateCanvas(e.x, e.y);
+  g.rotateCanvas(e.rot || 0);
+  /* twin gridded solar arrays */
+  for (const s of [-1, 1]){
+    const x0 = s < 0 ? -38 * k : 12 * k;
+    fill(g, 0x1e64b4); g.fillRect(x0, -8 * k, 26 * k, 16 * k);
+    g.lineStyle(1.5 * k, 0x7ec8ff, 0.8);
+    g.lineBetween(x0 + 8 * k, -8 * k, x0 + 8 * k, 8 * k);
+    g.lineBetween(x0 + 18 * k, -8 * k, x0 + 18 * k, 8 * k);
+    g.lineBetween(x0, 0, x0 + 26 * k, 0);
+    ink(g, Math.max(2, 3 * k)); g.strokeRect(x0, -8 * k, 26 * k, 16 * k);
+    g.lineBetween(s * 8 * k, 0, s * 12 * k, 0);
+  }
+  /* gold-foil satellite bus */
+  fill(g, YELLOW); g.fillRect(-10 * k, -10 * k, 20 * k, 20 * k);
+  g.fillStyle(0xe6a100, 0.7); g.fillRect(2 * k, -10 * k, 8 * k, 20 * k);
+  ink(g, Math.max(2, 3.5 * k)); g.strokeRect(-10 * k, -10 * k, 20 * k, 20 * k);
+  /* top dish + blinking LED */
+  g.lineStyle(2.5 * k, WHITE, 1); g.lineBetween(-7 * k, -16 * k, 7 * k, -16 * k);
+  g.lineStyle(2 * k, INK, 1); g.lineBetween(0, -10 * k, 0, -16 * k);
+  const blink = Math.sin(t * 7 + (e.ph || 0)) > 0;
+  fill(g, blink ? 0x69f0ae : RED); g.fillCircle(0, 0, 3 * k);
+  g.rotateCanvas(-(e.rot || 0));
+  g.translateCanvas(-e.x, -e.y);
+}
+export function drawDebris(g, e){
+  const k = e.r / 18;
+  g.translateCanvas(e.x, e.y);
+  g.rotateCanvas(e.rot || 0);
+  const v = e.variant || 0;
+  if (v === 0){
+    /* spent striped booster segment */
+    fill(g, 0xd8dee6); g.fillRect(-14 * k, -8 * k, 28 * k, 16 * k);
+    fill(g, RED); g.fillRect(-14 * k, -8 * k, 7 * k, 16 * k);
+    ink(g, Math.max(2, 3 * k)); g.strokeRect(-14 * k, -8 * k, 28 * k, 16 * k);
+  } else if (v === 1){
+    /* broken blue solar wing shard */
+    fill(g, 0x2674c4); g.fillTriangle(-16 * k, -8 * k, 16 * k, -4 * k, -4 * k, 13 * k);
+    g.lineStyle(1.5 * k, 0x9ad8ff, 0.8); g.lineBetween(-10 * k, -4 * k, 4 * k, 4 * k);
+    ink(g, Math.max(2, 3 * k)); g.strokeTriangle(-16 * k, -8 * k, 16 * k, -4 * k, -4 * k, 13 * k);
+  } else {
+    /* chunky comic space wrench */
+    fill(g, 0xbec7d1); g.fillRect(-13 * k, -3.5 * k, 26 * k, 7 * k);
+    fill(g, 0xbec7d1); g.fillCircle(-12 * k, 0, 6.5 * k);
+    fill(g, 0xbec7d1); g.fillCircle(12 * k, 0, 6.5 * k);
+    ink(g, Math.max(2, 3 * k)); g.strokeRect(-13 * k, -3.5 * k, 26 * k, 7 * k);
+    g.strokeCircle(-12 * k, 0, 6.5 * k); g.strokeCircle(12 * k, 0, 6.5 * k);
+    fill(g, 0x0a1026); g.fillCircle(-15 * k, 0, 3 * k); g.fillCircle(15 * k, 0, 3 * k);
+  }
+  g.rotateCanvas(-(e.rot || 0));
+  g.translateCanvas(-e.x, -e.y);
+}
+export function drawBalloon(g, e, t){
+  const k = e.r / 22;
+  const sway = Math.sin(t * 2.2 + e.ph) * 4 * k;
+  /* tether + weather sonde */
+  g.lineStyle(2 * k, INK, 0.8);
+  g.lineBetween(e.x, e.y + e.r * 0.9, e.x + sway, e.y + e.r * 2.0);
+  fill(g, YELLOW); g.fillRect(e.x + sway - 6 * k, e.y + e.r * 2.0, 12 * k, 9 * k);
+  ink(g, Math.max(1.5, 2.5 * k)); g.strokeRect(e.x + sway - 6 * k, e.y + e.r * 2.0, 12 * k, 9 * k);
+  /* balloon body */
+  fill(g, 0xf8f9fa); g.fillCircle(e.x, e.y, e.r);
+  g.fillStyle(RED, 0.85); g.fillRect(e.x - e.r * 0.92, e.y - 2.5 * k, e.r * 1.84, 5 * k);
+  ink(g, Math.max(2, 4 * k)); g.strokeCircle(e.x, e.y, e.r);
+  g.fillStyle(WHITE, 0.85); g.fillCircle(e.x - e.r * 0.34, e.y - e.r * 0.34, e.r * 0.24);
+}
+export function drawUfo(g, e, t){
+  const k = e.r / 24;
+  /* faint pulsing tractor cone */
+  const beam = Math.sin(t * 2.5 + (e.seed || 0));
+  if (beam > 0.15){
+    const cone = poolTake(3);
+    cone[0].x = e.x; cone[0].y = e.y + 4 * k;
+    cone[1].x = e.x - 24 * k; cone[1].y = e.y + 62 * k;
+    cone[2].x = e.x + 24 * k; cone[2].y = e.y + 62 * k;
+    g.fillStyle(0x76ff03, 0.16 * beam); g.fillPoints(cone, true);
+  }
+  /* dome */
+  g.fillStyle(0x69f0ae, 0.82); g.fillEllipse(e.x, e.y - 9 * k, 28 * k, 20 * k);
+  ink(g, Math.max(2, 3.5 * k)); g.strokeEllipse(e.x, e.y - 9 * k, 28 * k, 20 * k);
+  fill(g, 0x2e7d32); g.fillCircle(e.x, e.y - 9 * k, 4.5 * k);
+  fill(g, INK); g.fillCircle(e.x - 1.5 * k, e.y - 10 * k, 1.2 * k); g.fillCircle(e.x + 1.5 * k, e.y - 10 * k, 1.2 * k);
+  /* saucer hull */
+  fill(g, 0xb0bec5); g.fillEllipse(e.x, e.y, 58 * k, 18 * k);
+  g.fillStyle(0x78909c, 0.8); g.fillEllipse(e.x, e.y + 3 * k, 44 * k, 8 * k);
+  ink(g, Math.max(2.5, 4 * k)); g.strokeEllipse(e.x, e.y, 58 * k, 18 * k);
+  /* blinking rim lights */
+  const cols = [YELLOW, 0xff4081, 0x40c4ff];
+  const step = Math.floor(t * 6) % 3;
+  for (let i = -2; i <= 2; i++){
+    fill(g, cols[(i + 2 + step) % 3]);
+    g.fillCircle(e.x + i * 10 * k, e.y, 2.4 * k);
+  }
+}
+
 export function drawComet(g, e, t){
   const k = e.r / 22;
   const sp = Math.hypot(e.vx, e.vy) || 1, ux = e.vx / sp, uy = e.vy / sp;

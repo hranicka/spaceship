@@ -8,7 +8,7 @@
   :root{ --ink:#2b1d0e; --yellow:#ffd23f; --red:#e63329; --gutter:18px;
     --gap:10px; --bw:4px; --rad:12px; --shadow:3px 3px 0 rgba(43,29,14,.35);
     --fs-chip:18px; --fs-tele:14px;
-    --comic:"Comic Sans MS","Comic Neue","Chalkboard SE","Segoe Print",system-ui,sans-serif; }
+    --comic:"Balsamiq Sans","Comic Sans MS","Comic Neue","Chalkboard SE","Segoe Print",system-ui,sans-serif; }
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{width:100%;height:100%;overflow:hidden;background:#000;
     font-family:var(--comic);}
@@ -80,6 +80,8 @@
   #hearts.bump,#shieldTag.bump{animation:bump .35s ease-out;}
   @keyframes bump{30%{transform:scale(1.28);}}
   #hearts .h{color:#ff4747;} #hearts .h.off{color:#555;}
+  #hearts .h.extra{display:none;color:var(--yellow);text-shadow:0 0 8px rgba(255,210,63,.7),3px 3px 0 var(--ink);}
+  #hearts .h.extra.show{display:inline;}
   #shieldTag{background:#7ec8ff;padding:6px 14px;font-size:var(--fs-chip);display:none;}
   #shieldTag.show{display:block;}
   #dmgTag{background:var(--red);color:#fff;padding:5px 12px;font-size:var(--fs-tele);
@@ -239,7 +241,7 @@
     #tele .val{grid-area:val;font-size:11px;}
     #tele .unit{grid-area:unit;font-size:9px;align-self:end;}
     #tele .bar{display:none;}
-    #hearts{font-size:16px;letter-spacing:2px;}
+    #hearts{font-size:15px;letter-spacing:1px;}
     #util{flex-direction:row;gap:3px;}
     #util button{width:26px;height:26px;font-size:12px;}
     #util button svg{width:14px;height:14px;}
@@ -313,7 +315,7 @@
     </div>
     <div id="timeBox"><div class="cap" data-i18n="hud.score">SCORE</div><div id="time">0</div><div id="best" data-i18n="hud.best0">BEST 0</div></div>
     <div id="toast" aria-live="polite"></div>
-    <div id="hint"><kbd>&#8592;</kbd><kbd>&#8594;</kbd>/<kbd>A</kbd><kbd>D</kbd> <span data-i18n="hint.strafe">strafe</span> &nbsp;
+    <div id="hint"><kbd>&#8592;</kbd><kbd>&#8594;</kbd>/<kbd>A</kbd><kbd>D</kbd> <span data-i18n="hint.strafe">rotate 360°</span> &nbsp;
       <kbd>&#8593;</kbd>/<kbd>W</kbd> <span data-i18n="hint.thrust">thrust</span> &nbsp;
       <kbd>&#8595;</kbd>/<kbd>S</kbd> <span data-i18n="hint.retro">retro</span> &nbsp;
       <kbd>Shift</kbd> <span data-i18n="hint.boost">boost</span> &nbsp;
@@ -325,7 +327,7 @@
   </div>
 
   <div id="hudRight">
-    <div id="hearts"><span class="h">&#9829;</span><span class="h">&#9829;</span><span class="h">&#9829;</span></div>
+    <div id="hearts"><span class="h">&#9829;</span><span class="h">&#9829;</span><span class="h">&#9829;</span><span class="h extra">&#9829;</span></div>
     <div id="shieldTag">&#128737; <span data-i18n="hud.shield">SHIELD</span></div>
     <div id="dmgTag" data-i18n="hud.dmg">&#9888; LOSING CONTROL</div>
     <div id="util">
@@ -354,8 +356,8 @@
 
   <div id="ctl">
     <div id="ctlL">
-      <button id="ctlLeft" type="button" data-i18n-title="ctl.left" title="strafe left">&#9664;</button>
-      <button id="ctlRight" type="button" data-i18n-title="ctl.right" title="strafe right">&#9654;</button>
+      <button id="ctlLeft" type="button" data-i18n-title="ctl.left" title="rotate left">&#8634;</button>
+      <button id="ctlRight" type="button" data-i18n-title="ctl.right" title="rotate right">&#8635;</button>
     </div>
     <div id="ctlR">
       <button id="ctlBoost" class="small" type="button" data-i18n-title="ctl.boost" title="boost">BST</button>

@@ -214,8 +214,9 @@ export function updateHud(run){
   put("best", el.best, t("hud.bestN", { n: meta.bestScore }));
   const hs = el.hearts.children;
   for (let i = 0; i < 3; i++) cls("h" + i, hs[i], "h" + (i < run.hearts ? "" : " off"));
-  /* lost hearts bump, shield tag pops in: state changes read as events */
-  if (updateHud.prevHearts !== undefined && run.hearts < updateHud.prevHearts) bump(el.hearts);
+  if (hs[3]) cls("h3", hs[3], "h extra" + (run.hearts >= 4 ? " show" : ""));
+  /* heart changes bump the counter so damage and repairs/boosts read clearly */
+  if (updateHud.prevHearts !== undefined && run.hearts !== updateHud.prevHearts) bump(el.hearts);
   if (run.shield > 0 && !updateHud.hadShield) bump(el.shield);
   updateHud.prevHearts = run.hearts;
   updateHud.hadShield = run.shield > 0;

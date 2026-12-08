@@ -21,15 +21,18 @@ vacuum — the atmosphere is a shell, not a 100 km column.
 | Air drag | `exp(−2·density·dt)` | none (frictionless) |
 | Main engine | 1300 px/s² (`420 + 880·d`, fast liftoff) | 420 px/s² (heavy ship) |
 | Speed cap | 800 px/s (`420 + 380·d`; **×1.35 with Shift**) | 420 px/s (×1.35 with Shift) |
-| Side thrusters (RCS) | 420 px/s² | 420 px/s² (works in vacuum) |
-| Retro shove | 0.6× engine, nose-aft | same ratio |
-| Hull attitude | banks into the strafe | same bank (atmosphere-independent) |
+| Rotation (RCS) | free 360° (`TURN_ACC` 19 rad/s², `TURN_MAX` 3.5 rad/s, `TURN_DAMP` 11/s, ×1.45 counter-spin) | identical (works in vacuum) |
+| Retro shove | 0.6× engine, nose-aft (2.2/s slip & forward bleed) | same ratio |
+| Hull attitude | unbounded 360° (loops, flies upside down freely) | same 360° attitude |
 | Sky | daylight blue | star-field black |
 | Stars | hidden below 45 km | fade in 45→85 km, stream with climb |
 | Birds | below 4 km — real bird altitudes, in the sky band above the launch complex (`SKY_CLEAR`) | never |
 | Clouds | below 12 km — the cloud deck, sky band only | never |
-| Aliens | never | from 100 km, dropping in from above — a hunt that scales with the ship's speed **and with field pressure** (the field converges on a cruiser too), every field speed scaling with the **view scale** so a phone's field crosses and hunts in proportion to its smaller screen, awake quirks when it floats still, side spawns head-on while it moves; drifters sweep lanes, zigs swoop wide, and hunters gain telegraphed lunges once pressure builds; silent while the god holds the stage, waking ~3 s after he departs |
-| Energy orbs | from `ORB_LOW_ALT` (18 km) up to 94 km (score orbs) | in deep space (`score`, `shield`, and `repair` when hurt), capped at `ORB_CAP` (5), pulled magnetically inside `ORB_MAGNET_R` (175 px · `viewScale`) at `ORB_MAGNET_ACC` (460 px/s²) while boosting |
+| Weather balloons | 14–48 km (`BALLOON_MIN_ALT`..`BALLOON_MAX_ALT`); pop for +25 bonus | disappears above 48 km |
+| UFOs | 24+ km (`UFO_MIN_ALT`), horizontal/top entry | 45+ km omnidirectional (including bottom!) |
+| Orbital belt | never | 100 km for `ORBIT_DEBRIS_DUR` (15 s) post-God: **satellites** (cap 3) & **space debris** (cap 6) before aliens wake; lighter orbital traffic afterwards |
+| Aliens | never | after orbital debris belt, dropping in from above — a hunt that scales with the ship's speed **and with field pressure** (the field converges on a cruiser too), every field speed scaling with the **view scale** so a phone's field crosses and hunts in proportion to its smaller screen, awake quirks when it floats still, side spawns head-on while it moves; drifters sweep lanes, zigs swoop wide, and hunters gain telegraphed lunges once pressure builds; silent while the god holds the stage, waking ~3 s after he departs |
+| Energy orbs | from `ORB_LOW_ALT` (18 km): `score`, `repair` when hurt (`alt ≥ 24`), `heart` +1 boost up to `MAX_HEARTS = 4` (`alt ≥ 45`), `shield` (`alt ≥ 50`) | all orb types, capped at `ORB_CAP` (5), pulled magnetically inside `ORB_MAGNET_R` (175 px · `viewScale`) at `ORB_MAGNET_ACC` (460 px/s²) while boosting |
 | Space events | never | periodic **Golden Comet** (`+50` bonus + shield) and warned **Meteor Showers** (`warn >= 0.7 s` then 520–620 px/s rocky hazards once pressure ≥ 0.45) |
 
 Scale: **1 km = 60 px** (`KM_PX`); the god judges at **100 km** (`GOD_ALT`,
@@ -85,14 +88,8 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
 
 ## 3. Flight model
 
-- **Side fly**: `←→`/`AD` **strafe the ship sideways in screen space** (gas
-  cones leave the nozzle opposite the push) while the **hull banks into the
-  push** (up to ~28°, `bank = clamp(vx/420)·0.5`) and the nose follows the
-  bank, so burning while strafing curves the thrust like a racing craft. The
-  reaction control is atmosphere-independent: **space flies sideways exactly
-  like Earth**. There is no attitude control — the ship flies free in every
-  direction and the camera keeps it framed. `↑`/`W` fires the main engine
-  **along the nose**; `Shift` = 1.7× boost.
+- **360° Free Flight**: `←→`/`AD` **rotate the ship freely 360°** (`TURN_ACC` 19 rad/s², `TURN_MAX` 3.5 rad/s, ×1.45 counter-spin, crisp `TURN_DAMP` 11/s when released) with zero angle limits — loops and upside-down thrusting work naturally. `↑`/`W` fires the main engine **along the nose** (`nx = sin(ang), ny = -cos(ang)`); `Shift` = 1.7× boost.
+- **Retro**: `↓`/`S` fires front nozzles in hull space: an exponential brake (`2.2/s`) that bleeds perpendicular slip always and forward nose speed when moving forward, plus a strong nose-aft shove (`0.6×` engine along `(-nx, -ny)`), so retro dives or brakes at any angle.
 - **The engines have weight**: thrust eases from a 0.55 ignition-ready spool
   to full over ~0.5 s of burn and spins back down when cut (time constant
   0.25 s, `SPOOL_START`/`SPOOL_TAU`). The spool gates the **main engine and
@@ -141,12 +138,14 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
   recedes with altitude a full touchdown on it stays the crash landing's
   business (only shallow side skims bounce). Nothing else is solid: the sky
   has no walls.
-- **Hull damage at the last heart**: the crushed side's thruster leaks — the
-  escaping gas acts like a small thruster firing on that side, so a constant
-  `DMG_LEAK` (50 px/s²) pushes the ship **away from the damaged side** — and
-  that side's strafe fires at `DMG_SIDE_POWER` (×0.35) with
-  `DMG_SIDE_JITTER` (±90 px/s²) misfire flicker; air drag caps the leak in
-  atmosphere, vacuum lets it build up to the speed cap.
+- **Hull damage at the last heart**: the crushed side's thruster leaks
+  gently — escaping gas adds a subtle constant `DMG_LEAK` (20 px/s²) force
+  **away from the damaged side** along the hull normal plus a mild torque
+  (`DMG_TORQUE` 0.45 rad/s²) — and turning toward the damaged side uses
+  `DMG_SIDE_POWER` (×0.72) with mild `DMG_SIDE_JITTER` (±2.8 rad/s²) sputter,
+  so the damage is palpable without rendering the ship uncontrollable; air
+  drag caps the leak in atmosphere, vacuum lets it slowly build until
+  countered.
 - **Speed cap per axis**: lateral and vertical never compete for one budget
   (a soft cap: overshoot decays at `1.6/s` toward the limit), so a climb at
   the cap never bleeds lateral inertia and sideways motion coasts exactly
@@ -188,45 +187,22 @@ every departure from the real physics is deliberate:
 - **Wind audio dies with the air.** The wind layer is gated by density, so
   above ~20 km the sky is quiet even under blue — no air, no wind.
 
-## 5. Camera — platformer dead zone
+## 5. Camera — velocity-lead spring camera
 
-`stepCamera` in `FlightScene` keeps the ship framed the way platformers keep
-the player: a **dead zone below the middle of the screen** (`camZone` in
-`config.js`: x 30–70 %, y 36–72 % of the viewport — y 44–80 % on phone-class
-views, short side under 620 px). The band sits low so the sky that falls,
-drifts and hunts from above — birds, clouds, aliens, bolts — has a long
-runway over the ship's head instead of crowding its top edge.
+`stepCamera` in `FlightScene` keeps the rocket framed with generous visibility
+ahead in every direction of motion:
 
-- **Inside the zone** the camera holds still — small movements never pan the
-  view, the ship roams freely within it.
-- **Outside the zone** the camera glides after the ship toward the position
-  that re-frames it at the zone edge: an exponential ease (`1 − e^(−k·dt)`).
-  The rate **grows with the ship's speed** on each axis (k ≥ |v| / room), so
-  the steady-state lag `|v|/k` of a sustained climb, dive or strafe never
-  eats the room between the zone edge and the framing margin: at any viewport
-  size a boosted climb or a hard strafe still leaves the ship fully on screen.
-  The climb budget is **capped** (`CAM_LAG`, 40 px) — a sustained climb frames
-  the ship at most that far above the zone's top edge, so the live sky above
-  it never collapses toward the HUD band.
-  Approaching a corner is just both axes easing at once: **no wall, no snap**,
-  and the flight itself is never touched — the ship's world position and
-  velocity integrate undisturbed.
-- The **framing margins** reshape the zone: a ship-length inside every border
-  (`SHIP_EXT` in `config.js`), below the **top HUD band** (the bottom of the
-  panels that reach into the ship's column, measured from the DOM) and above
-  the **touch pad** — so the ship never hides behind a panel or a thumb. The
-  zone edges move to respect the margins with at least a 24 px sliver of lag
-  room, and the **velocity lead** (≤ 30 px) only spends room the margins
-  leave. The margins are the hard boundary — the ship never crosses one — but
-  the capped climb budget keeps a climbing ship far below them, near the zone
-  edge instead of riding the HUD band.
-- **Docked on the pad the camera holds the pad framing** (`padCamY`): the
-  rocket rests exactly on the dead zone's bottom edge — wherever the band
-  sits — so title and flight frame the launch site identically and **liftoff
-  never pans** — the camera stays put until the ship climbs out of the zone.
-- A **crash landing cuts the camera** back to the pad framing under the
-  flash/shake/boom — the pad is thousands of px up after a long climb, and
-  the cut is hidden by the effects.
+- **Base anchor**: neutral hover sits well below center (`y ≈ 64 %` of viewport
+  height, `65 %` on phones, horizontally centered).
+- **Velocity look-ahead**: eased at `3.2/s` toward velocity direction —
+  climbing shifts the anchor down toward `~74 %` height (leaving >480 px of open
+  sky above on desktop), diving lifts it toward `~36 %` height, and lateral
+  motion shifts horizontally up to `±16 %` opposite `vx`.
+- **Smooth spring & safety rails**: exponential camera follow (`8.5/s`) with
+  hard margin clamps (`SHIP_EXT`, `hudTop`, `ctlTop`) so the ship never hides
+  behind HUD panels, touch controls, or viewport edges.
+- **Docked pad framing** (`padCamY`): rests the rocket at `H * camZone(W, H).y1`
+  on both title and flight scenes so liftoff begins cleanly without a jump.
 
 The background follows the camera: the sky gradient and the stars are drawn
 screen-fixed (offset by scroll), the ground is a world object whose fade keys

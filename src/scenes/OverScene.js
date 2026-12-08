@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { drawStars, drawSpaceBackdrop } from "../render/art.js";
+import { drawStars, drawSpaceBackdrop, makeNebulaBackdrop } from "../render/art.js";
 import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
 import { WHITE, STAR_WARM, STAR_COOL } from "../config.js";
@@ -18,6 +18,7 @@ export class OverScene extends Phaser.Scene {
                  this.cardData.dist || 0, this.cardData.score || 0, this.cardData.bonus || 0,
                  { medals: this.cardData.medals, prevBest: this.cardData.prevBest });
     this.sky = new Sky(this);
+    this.nebula = makeNebulaBackdrop(this);
     this.gSky = this.add.graphics().setDepth(1);
     this.stars = [];
     for (let i = 0; i < 130; i++){
@@ -63,6 +64,7 @@ export class OverScene extends Phaser.Scene {
     syncButtons(false);
     const W = this.scale.width, H = this.scale.height;
     this.sky.update(W, H, 400, 0, 0);
+    this.nebula.update(W, H, 0.75, 0, 0, this.t * 2);
     this.gSky.clear();
     drawSpaceBackdrop(this.gSky, W, H, 0.75, 0, 0, this.t * 2);
     drawStars(this.gSky, this.stars, W, H, 1, this.t, 0, 0);

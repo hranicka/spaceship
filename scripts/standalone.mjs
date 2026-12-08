@@ -23,11 +23,26 @@ if (!script){
 html = html.replace(script[0],
   `<script type="module">\n${inline(readFileSync(join(dir, script[1]), "utf8"))}\n</script>`);
 
-/* any stylesheet link becomes an inline <style> the same way */
+/* any stylesheet link becomes an inline <style>, with woff2 fonts embedded as base64 data URIs */
 html = html.replace(/<link[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"[^>]*>/g,
-  (m, href) => `<style>\n${readFileSync(join(dir, href), "utf8")}\n</style>`);
+  (m, href) => {
+    const cssPath = join(dir, href);
+    const cssDir = dirname(cssPath);
+    const css = readFileSync(cssPath, "utf8")
+      .replace(/,\s*url\((['"]?)[^)'"]+\.woff(?:\?[^)'"]*)?\1\)\s*format\((['"]?)woff\2\)/gi, "")
+      .replace(
+        /url\((['"]?)([^)'"]+\.woff2(?:\?[^)'"]*)?)\1\)/gi,
+        (u, q, url) => {
+          if (/^data:/i.test(url)) return u;
+          const cleanUrl = url.split("?")[0];
+          const b64 = readFileSync(join(cssDir, cleanUrl)).toString("base64");
+          return `url(data:font/woff2;base64,${b64})`;
+        }
+      );
+    return `<style>\n${css}\n</style>`;
+  });
 
-const left = html.match(/(?:src|href)="\.?\/?assets\/[^"]+"/g);
+const left = html.match(/(?:src|href)="\.?\/?assets\/[^"]+"|url\(\.?\/[^)]+\)/g);
 if (left){
   console.error("un-inlined asset references left: " + left.join(", "));
   process.exit(1);

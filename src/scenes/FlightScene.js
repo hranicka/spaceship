@@ -1,13 +1,13 @@
 import Phaser from "phaser";
-import { KM_PX, camZone, CAM_LAG, GOD_ALT, FONT, SKY_CLEAR, rnd, clamp, INK, WHITE,
+import { KM_PX, camZone, GOD_ALT, ORBIT_DEBRIS_DUR, MAX_HEARTS, FONT, SKY_CLEAR, rnd, clamp, INK, WHITE,
          YELLOW, padCamY, padGroundY, viewScale, SHIP_EXT, pressureAt, SPOOL_START,
          SPOOL_TAU, FLY_ZONE, densityAt } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
-  beginFrame, drawStars, drawSpaceBackdrop, drawHills, drawGround, drawShip,
+  beginFrame, drawStars, drawSpaceBackdrop, makeNebulaBackdrop, drawHills, drawGround, drawShip,
   drawMach, drawShield, drawBird, drawCrewArm, drawCloud, drawMonster, drawBolt,
-  drawOrb, drawComet, drawHazardMeteor, drawGod,
+  drawOrb, drawBalloon, drawUfo, drawSatellite, drawDebris, drawComet, drawHazardMeteor, drawGod,
 } from "../render/art.js";
 import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
@@ -56,7 +56,7 @@ export class FlightScene extends Phaser.Scene {
       phase: "launch", t: 0, countdown: 5, time: 0, dist: 0, alt: 0, maxAlt: 0, climb: 0,
       bonus: 0, orbs: 0, grazes: 0, comets: 0, survivedGod: false,
       orbStreak: 0, orbStreakT: 0, mileFlags: {},
-      hearts: 3, shield: 0, invuln: 0,
+      hearts: 3, shield: 0, invuln: 0, postGodT: 0,
       onPad: true, godSpent: false, dmgSide: 0, dmgWarned: false,
       god: null, godTimer: 0, godFired: 0, godStep: 0,
       godBless: false,
@@ -64,6 +64,7 @@ export class FlightScene extends Phaser.Scene {
       groundY: padGroundY(H, this.sz), R: makeRocket(W, H),
     };
     this.dashCd = 0; this.dashFlash = 0; this.prevBoost = false;
+    this.camLeadX = 0; this.camLeadY = 0; this.hitStop = 0;
     this.world = new World();
     this.camOff = { x: 0, y: padCamY(W, H) };   // the shared pad framing
     /* the opening sky: clouds already on screen — the count runs under a
@@ -75,6 +76,7 @@ export class FlightScene extends Phaser.Scene {
        drops it (then it tumbles onto the table and fades for good) */
     this.arm = { held: true, cx: 0, y: 0, len: 48, vy: 0, ang: 0, rv: 0, a: 1, landed: false };
     this.sky = new Sky(this);
+    this.nebula = makeNebulaBackdrop(this);
     this.gSky = this.add.graphics().setDepth(1);   // stars + ground over the sky
     this.gEnt = this.add.graphics().setDepth(2);
     this.gShip = this.add.graphics().setDepth(3);
@@ -307,11 +309,15 @@ export class FlightScene extends Phaser.Scene {
       f.karman = true; showToast(t("mile.karman"), "gold");
     }
     if (run.alt >= GOD_ALT && !run.god && run.godSpent){
-      const p = pressureAt(run.time);
-      if (!f.s1){ f.s1 = true; showToast(t("mile.s1"), "deep"); }
-      else if (!f.s2 && p >= 0.45){ f.s2 = true; showToast(t("mile.s2"), "deep"); SFX.milestone(); }
-      else if (!f.s3 && p >= 1.0){ f.s3 = true; showToast(t("mile.s3"), "deep"); SFX.milestone(); }
-      else if (!f.s4 && p >= 1.8){ f.s4 = true; showToast(t("mile.s4"), "gold"); SFX.milestone(); }
+      if (run.postGodT < ORBIT_DEBRIS_DUR){
+        if (!f.debris){ f.debris = true; showToast(t("mile.debris"), "deep"); }
+      } else {
+        const p = pressureAt(run.time);
+        if (!f.s1){ f.s1 = true; showToast(t("mile.s1"), "deep"); SFX.milestone(); }
+        else if (!f.s2 && p >= 0.45){ f.s2 = true; showToast(t("mile.s2"), "deep"); SFX.milestone(); }
+        else if (!f.s3 && p >= 1.0){ f.s3 = true; showToast(t("mile.s3"), "deep"); SFX.milestone(); }
+        else if (!f.s4 && p >= 1.8){ f.s4 = true; showToast(t("mile.s4"), "gold"); SFX.milestone(); }
+      }
     }
   }
 
@@ -345,7 +351,9 @@ export class FlightScene extends Phaser.Scene {
     if (!run.paused && run.phase !== "over"){
       this.monSnd = Math.max(0, this.monSnd - dt);
       if (this.boom) this.boom.t += dt;
-      if (run.phase === "dying"){
+      if (this.hitStop > 0){
+        this.hitStop = Math.max(0, this.hitStop - dt);
+      } else if (run.phase === "dying"){
         /* the wreck's explosion plays out before the card comes up */
         run.dieT -= dt;
         if (run.dieT <= 0) this.gameOver(run.dieMsg);
@@ -373,16 +381,19 @@ export class FlightScene extends Phaser.Scene {
         input.burn = this.keys.UP.isDown || this.keys.W.isDown || touch.burn;
         input.reverse = this.keys.DOWN.isDown || this.keys.S.isDown || touch.reverse;
         input.boost = this.keys.SHIFT.isDown || touch.boost;
-        /* touch-to-fly: a held point in the sky flies the ship toward the
-           finger — it burns while the point is above the ship and strafes
-           while the point is to a side, inside the FLY_ZONE dead band */
+        /* touch-to-fly: holding the sky steers the ship 360° toward the finger
+           and fires the main engine once roughly pointed toward it */
         if (touch.fly){
           const sc = this.cameras.main;
           const dx = touch.fly.x - (R.x - sc.scrollX);
-          const dy = (R.y - sc.scrollY) - touch.fly.y;
-          if (dy > FLY_ZONE) input.burn = true;
-          if (dx < -FLY_ZONE) input.left = true;
-          else if (dx > FLY_ZONE) input.right = true;
+          const dy = touch.fly.y - (R.y - sc.scrollY);
+          if (Math.hypot(dx, dy) > FLY_ZONE){
+            const targetAng = Math.atan2(dx, -dy);
+            const diff = ((targetAng - R.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+            if (diff < -0.14) input.left = true;
+            else if (diff > 0.14) input.right = true;
+            if (Math.abs(diff) < 1.1) input.burn = true;
+          }
         }
         this.stepLaunch(dt, W, H, input);
       }
@@ -451,10 +462,9 @@ export class FlightScene extends Phaser.Scene {
 
     const C = stepRocket(R, input, run.alt, dt, this.dmgView(run));
 
-    /* thruster gas: strafe puffs leave the nozzle opposite the push;
-       the retro fires visible cones out of the front (nose) nozzles */
-    if (input.left) this.strafePuff(1);
-    if (input.right) this.strafePuff(-1);
+    /* reaction-control gas: rotating fires paired nose & tail jets; retro fires front nozzles */
+    if (input.left) this.rotPuff(-1);
+    if (input.right) this.rotPuff(1);
     if (input.reverse) this.revPuff();
     if (run.hearts === 1 && run.dmgSide) this.leakPuff();
 
@@ -527,6 +537,7 @@ export class FlightScene extends Phaser.Scene {
       SFX.setMusicMode(mode, p);
     }
     if (run.alt >= GOD_ALT && !run.godSpent){ run.godSpent = true; this.beginGod(); }
+    if (run.alt >= GOD_ALT && run.godSpent && !run.god) run.postGodT += dt;
     this.checkMilestones(run);
   }
 
@@ -544,6 +555,7 @@ export class FlightScene extends Phaser.Scene {
       hearts: run.hearts,
       hasShield: run.shield > 0,
       godActive: !!run.god,
+      debrisPhase: run.alt >= GOD_ALT && run.godSpent && !run.god && run.postGodT < ORBIT_DEBRIS_DUR,
       boost: !run.onPad && this.lastInput.boost && this.lastInput.burn,
       pressure: pressureAt(run.time),
       onHurt: kind => this.hurt(kind),
@@ -562,6 +574,18 @@ export class FlightScene extends Phaser.Scene {
         haptic(24);
         this.spawnPopup(e.x, e.y - 12, t("pop.comet", { n: 50 }), "#ffd23f");
       },
+      onFun: (kind, e) => {
+        if (kind === "balloon"){
+          run.bonus += 25;
+          SFX.pop(); this.ePoof.explode(14, e.x, e.y); this.eSparkle.explode(16, e.x, e.y);
+          haptic(18);
+          this.spawnPopup(e.x, e.y - 12, t("pop.balloon", { n: 25 }), "#ffffff");
+        }
+      },
+      onUfo: e => {
+        if (e.x > sc - 60 && e.x < sc + W + 60 && e.y > scy - 60 && e.y < scy + H + 60)
+          SFX.ufo();
+      },
       onOrb: e => {
         run.orbs++;
         run.orbStreak = Math.min(4, run.orbStreak + 1);
@@ -579,6 +603,13 @@ export class FlightScene extends Phaser.Scene {
           SFX.powerup(); this.ePoof.explode(12, e.x, e.y); this.eSparkle.explode(16, e.x, e.y);
           haptic(20);
           this.spawnPopup(e.x, e.y - 10, t("pop.repair"), "#ff85a2");
+        } else if (e.sub === "heart"){
+          run.hearts = Math.min(MAX_HEARTS, run.hearts + 1);
+          run.dmgSide = 0; run.dmgWarned = false;
+          run.bonus += 30;
+          SFX.powerup(); this.ePoof.explode(14, e.x, e.y); this.eSparkle.explode(22, e.x, e.y);
+          haptic(24);
+          this.spawnPopup(e.x, e.y - 10, t("pop.heart"), "#ffd23f");
         } else {
           const pts = 15 + (run.orbStreak - 1) * 10;
           run.bonus += pts;
@@ -597,10 +628,13 @@ export class FlightScene extends Phaser.Scene {
         this.spawnPopup(R.x, R.y - 54 * this.sz, t("pop.graze", { n: 10 }), "#ffffff");
       },
       onLunge: () => SFX.lunge(),
-      /* a struck bird, monster or meteor dies: its cry and a burst in its place */
+      /* a struck bird, alien, UFO or orbital object dies with particles */
       onDie: e => {
         if (e.kind === "bird"){ SFX.cheep(); this.eFeather.explode(16, e.x, e.y); }
-        else if (e.kind === "meteor"){ this.eFire.explode(16, e.x, e.y); this.eSpark.explode(20, e.x, e.y); }
+        else if (e.kind === "meteor" || e.kind === "satellite" || e.kind === "debris"){
+          this.eFire.explode(14, e.x, e.y); this.eSpark.explode(18, e.x, e.y);
+        }
+        else if (e.kind === "ufo"){ SFX.squeal(); this.eSpark.explode(18, e.x, e.y); this.eGoo.explode(12, e.x, e.y); }
         else { SFX.squeal(); this.eGoo.explode(e.big ? 26 : 16, e.x, e.y); }
       },
       /* the monster voice: a console pulse per movement beat, nearest
@@ -670,30 +704,29 @@ export class FlightScene extends Phaser.Scene {
     g.fillCircle(hx, hy, 2.5);
   }
 
-  /* strafe gas: cone from the nozzle opposite the push, scaled with view */
-  strafePuff(side){
-    if (Math.random() < 0.7){
-      const R = this.run.R, a = R.ang, lx = side * 26 * this.sz, ly = 4 * this.sz;
-      const wx = R.x + lx * Math.cos(a) - ly * Math.sin(a);
-      const wy = R.y + lx * Math.sin(a) + ly * Math.cos(a);
-      const deg = (side > 0 ? 0 : 180) + a * 180 / Math.PI;
-      this.ePuff.ops.angle.start = deg - 24;
-      this.ePuff.ops.angle.end = deg + 24;
-      this.ePuff.emitParticleAt(wx, wy, 1);
+  /* single hull-local cold-gas jet rotated into world coordinates */
+  jetPuff(lx, ly, localDeg){
+    if (Math.random() >= 0.65) return;
+    const R = this.run.R, a = R.ang, ca = Math.cos(a), sa = Math.sin(a);
+    const wx = R.x + (lx * ca - ly * sa) * this.sz;
+    const wy = R.y + (lx * sa + ly * ca) * this.sz;
+    const deg = localDeg + a * 180 / Math.PI;
+    this.ePuff.ops.angle.start = deg - 22;
+    this.ePuff.ops.angle.end = deg + 22;
+    this.ePuff.emitParticleAt(wx, wy, 1);
+  }
+  /* paired reaction-control jets spin the hull left (-1) or right (+1) */
+  rotPuff(turn){
+    if (turn < 0){
+      this.jetPuff(20, -24, 0);
+      this.jetPuff(-24, 34, 180);
+    } else {
+      this.jetPuff(-20, -24, 180);
+      this.jetPuff(24, 34, 0);
     }
   }
-
   /* retro gas: front nozzles spray along the nose direction */
-  revPuff(){
-    if (Math.random() < 0.7){
-      const R = this.run.R;
-      const nx = Math.sin(R.ang), ny = -Math.cos(R.ang);
-      const deg = Math.atan2(ny, nx) * 180 / Math.PI;
-      this.ePuff.ops.angle.start = deg - 20;
-      this.ePuff.ops.angle.end = deg + 20;
-      this.ePuff.emitParticleAt(R.x + nx * 30 * this.sz, R.y + ny * 30 * this.sz, 1);
-    }
-  }
+  revPuff(){ this.jetPuff(0, -34, -90); }
 
   /* the crushed side's cracked pod leaks gas outward — always, while the
      last heart holds */
@@ -734,72 +767,44 @@ export class FlightScene extends Phaser.Scene {
     return d;
   }
 
-  /* platformer camera: a dead zone below the screen centre. Inside it the
-     camera holds still and the ship roams free; outside it the camera glides
-     after the ship toward the position that re-frames it at the zone edge.
-     The zone is reshaped by the framing margins — the borders, the top HUD
-     band and the touch pad — and the ease rate grows with the ship's speed,
-     so the steady-state lag (|v|/k) never eats the room left inside the zone.
-     The climb budget is capped (CAM_LAG), so a sustained climb frames the
-     ship just above the zone edge — never riding the HUD margin — and the
-     live sky above it stays open */
+  /* velocity-lead spring camera: frames the ship well below center while
+     climbing (wide runway ahead above) and shifts opposite lateral/diving
+     velocity so the view always opens in the direction of motion */
   stepCamera(dt, W, H){
     const run = this.run, R = run.R;
     const cam = this.camOff;
-    /* docked: hold the pad framing — the ship rests on the dead zone's
-       bottom edge, so liftoff starts with the camera already in place and
-       never pans; a resize re-frames live */
     if (run.onPad){
       cam.x = 0;
       cam.y = R.y - H * this.zone.y1;
+      this.camLeadX = 0; this.camLeadY = 0;
       this.cameras.main.setScroll(cam.x, cam.y);
       return;
     }
     const s = this.sz;
-    /* the margins: a ship-length inside every border, below the top HUD band
-       and above the touch pad */
-    const mTop = this.hudTop + SHIP_EXT.top * s + 8;
-    const mSide = SHIP_EXT.x * s + 10;
-    const mBot = (this.ctlTop < H ? H - this.ctlTop : 0) + SHIP_EXT.bottom * s + 8;
-    /* the reshaped zone keeps at least a sliver of room (24 px) between its
-       edges and the margins, so the lag budget below is never negative; on
-       a viewport too short for both, the zone wins and the margins give */
-    const zy0 = Math.max(H * this.zone.y0, mTop + 24);
-    const zy1 = Math.max(Math.min(H * this.zone.y1, H - mBot - 24), zy0 + 24);
-    const zx0 = Math.max(W * this.zone.x0, mSide + 24);
-    const zx1 = Math.max(Math.min(W * this.zone.x1, W - mSide - 24), zx0 + 24);
-    /* the climb lag budget is capped: a sustained climb eats at most CAM_LAG
-       of the room above the zone edge, so the ship never rides the margin */
-    const roomUp = Math.min(zy0 - mTop, CAM_LAG);
-    const roomDown = Math.max(24, (H - mBot) - zy1);
-    let kyRate = Math.max(4.5, 3600 / H);
-    if (R.vy < 0) kyRate = Math.max(kyRate, -R.vy / roomUp);
-    else if (R.vy > 0) kyRate = Math.max(kyRate, R.vy / roomDown);
-    /* lateral: dead zone with a small velocity lead so the view looks ahead —
-       the lead only spends room the margins leave */
-    const leadMax = Math.max(0, Math.min(30,
-      Math.min(zx0 - mSide, (W - mSide) - zx1) - 24));
-    const lead = clamp(R.vx * 0.10, -leadMax, leadMax);
-    const zx0l = zx0 + lead, zx1l = zx1 + lead;
-    const roomLeft = zx0l - mSide;
-    const roomRight = Math.max(24, (W - mSide) - zx1l);
-    let kxRate = 5;
-    if (R.vx < 0) kxRate = Math.max(5, -R.vx / roomLeft);
-    else if (R.vx > 0) kxRate = Math.max(5, R.vx / roomRight);
-    const kx = 1 - Math.exp(-kxRate * dt);
-    const ky = 1 - Math.exp(-kyRate * dt);
-    const sx = R.x - cam.x;
-    let tx = cam.x;
-    if (sx < zx0l) tx = R.x - zx0l;
-    else if (sx > zx1l) tx = R.x - zx1l;
-    /* vertical: dead zone, ease keeps a climbing ship framed near the top
-       edge and a diving ship near the bottom one */
-    const sy = R.y - cam.y;
-    let ty = cam.y;
-    if (sy < zy0) ty = R.y - zy0;
-    else if (sy > zy1) ty = R.y - zy1;
-    cam.x += (tx - cam.x) * kx;
-    cam.y += (ty - cam.y) * ky;
+    const mTop = this.hudTop + SHIP_EXT.top * s + 10;
+    const mSide = SHIP_EXT.x * s + 12;
+    const mBot = (this.ctlTop < H ? H - this.ctlTop : 0) + SHIP_EXT.bottom * s + 10;
+    const yLo = Math.min(mTop + 12, H - 40);
+    const yHi = Math.max(yLo + 20, H - mBot);
+    const baseX = W * 0.5;
+    const baseY = clamp(H * (Math.min(W, H) < 620 ? 0.65 : 0.64), yLo + 20, yHi - 16);
+    const maxClimbShift = Math.max(0, Math.min(yHi - 12, baseY + H * 0.10) - baseY);
+    const maxDiveShift = Math.max(0, baseY - Math.max(yLo + 16, H * 0.36));
+    const targetLeadY = clamp(-R.vy / 380, 0, 1) * maxClimbShift
+                      - clamp(R.vy / 380, 0, 1) * maxDiveShift;
+    const maxLeadX = Math.max(0, Math.min(W * 0.16, W * 0.5 - mSide - 20));
+    const targetLeadX = -clamp(R.vx / 380, -1, 1) * maxLeadX;
+    const lk = 1 - Math.exp(-3.2 * dt);
+    this.camLeadX += (targetLeadX - this.camLeadX) * lk;
+    this.camLeadY += (targetLeadY - this.camLeadY) * lk;
+    const targetSX = clamp(baseX + this.camLeadX, mSide + 6, Math.max(mSide + 6, W - mSide - 6));
+    const targetSY = clamp(baseY + this.camLeadY, yLo, yHi);
+    const kCam = 1 - Math.exp(-8.5 * dt);
+    cam.x += (R.x - targetSX - cam.x) * kCam;
+    cam.y += (R.y - targetSY - cam.y) * kCam;
+    /* safety rails: ship never hides behind HUD, controls, or viewport edges */
+    cam.x = clamp(cam.x, R.x - (W - mSide), R.x - mSide);
+    cam.y = clamp(cam.y, R.y - yHi, R.y - yLo);
     this.cameras.main.setScroll(cam.x, cam.y);
   }
 
@@ -921,6 +926,7 @@ export class FlightScene extends Phaser.Scene {
       return;
     }
     run.hearts--; run.invuln = 2;
+    this.hitStop = 0.045;
     SFX.hit();
     this.cameras.main.shake(200, 0.012);
     hitFlash();
@@ -984,6 +990,7 @@ export class FlightScene extends Phaser.Scene {
       return;
     }
     run.hearts--; run.invuln = 2;
+    this.hitStop = 0.045;
     SFX.hit();
     this.cameras.main.shake(300, 0.02);
     hitFlash();
@@ -1105,6 +1112,7 @@ export class FlightScene extends Phaser.Scene {
     this.sky.update(W, H, run.alt, sc, scy);
     this.gSky.clear();
     const starAlpha = clamp((run.alt - 45) / 40, 0, 1);
+    this.nebula.update(W, H, starAlpha, sc, scy, run.alt);
     drawSpaceBackdrop(this.gSky, W, H, starAlpha, sc, scy, run.alt);
     drawStars(this.gSky, this.world.stars, W, H, starAlpha, run.t, sc, scy);
     this.drawMeteor(this.gSky, sc, scy);
@@ -1115,6 +1123,10 @@ export class FlightScene extends Phaser.Scene {
     for (const e of this.world.ents){
       if (e.kind === "bird") drawBird(this.gEnt, e);
       else if (e.kind === "cloud") drawCloud(this.gEnt, e);
+      else if (e.kind === "balloon") drawBalloon(this.gEnt, e, run.t);
+      else if (e.kind === "ufo") drawUfo(this.gEnt, e, run.t);
+      else if (e.kind === "satellite") drawSatellite(this.gEnt, e, run.t);
+      else if (e.kind === "debris") drawDebris(this.gEnt, e, run.t);
       else if (e.kind === "mon") drawMonster(this.gEnt, e, R.x, R.y, run.t);
       else if (e.kind === "orb") drawOrb(this.gEnt, e, run.t);
       else if (e.kind === "comet") drawComet(this.gEnt, e, run.t);
@@ -1140,7 +1152,7 @@ export class FlightScene extends Phaser.Scene {
     this.gShip.alpha = run.invuln > 0 ? 0.55 + 0.3 * Math.sin(run.t * 18) : 1;
     /* the hull is drawn from the live run, every frame — even through the
        countdown, when no physics step runs, a restart shows a pristine ship */
-    drawShip(this.gShip, thrust, run.t, this.dmgView(run));
+    drawShip(this.gShip, thrust, run.t, this.dmgView(run), this.lastInput.boost && this.lastInput.burn);
     const spd = Math.hypot(R.vx, R.vy);
     const mach = !wreck && !run.onPad && run.alt >= 4 && run.alt <= 50 && spd > 320
       ? clamp((spd - 320) / 360, 0, 1) * clamp(densityAt(run.alt) * 2.4, 0, 1) : 0;
