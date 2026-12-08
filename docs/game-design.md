@@ -216,7 +216,8 @@ mouse keeps the keyboard scheme and never steers by accident. The pad appears
 when the device reports a coarse pointer or the first touch arrives;
 multi-touch works (buttons and the sky pointer together, thrust + strafe
 together) and a held button releases on pointer cancel or
-capture loss; the sky pointer ends on release or cancel, one at a time.
+capture loss; the sky pointer ends on release or cancel, one at a time, showing a
+translucent target reticle at the held point.
 Tapping the title or game-over card starts / restarts a run
 (the leaderboard block on the over card belongs to the name form, not to
 tap-to-restart),
@@ -287,9 +288,9 @@ the ship's name, the unit symbols and the key caps stay as they are.
 
 Comic-book style: thick dark ink outlines (`#2b1d0e`), flat saturated fills,
 one simple comic typeface (`--comic` in `index.html`, `FONT` in `config.js`)
-shared by the DOM HUD, the canvas text and the overlays, puffy clouds shaded
-with a flat light blue-grey underside inside each puff's lower half (under
-the ink outline), chunky shapes. Sky gradient stops by altitude
+shared by the DOM HUD, the canvas text and the overlays, puffy clouds drawn
+as one unified comic ink silhouette with a flat light blue-grey underside
+shade, chunky shapes. Sky gradient stops by altitude
 (`SKY` in `config.js`) and is blitted from one cached screen-fixed gradient
 texture whose rows are dithered when painted, so the smooth ramp never shows
 quantisation bands, repainted only when the altitude-quantised colour pair or
@@ -297,11 +298,11 @@ the viewport changes, stars fade in over 45→85 km — most white, ~15 % warm
 and ~10 % cool tinted, with an occasional meteor streaking across the
 deep-space sky while the stars are out — and the ground with its
 **launch complex** — Czech pad flag, launch table with a flame trench and the
-lattice **service tower** (decks, crew arm, top-deck beacon) — **fades out**
-over the last stretch as it recedes. Rocket: white plating body, capped by a
-red **ogive nose cone** rising from a full-width joint to **one sharp tip**,
-red fins, porthole, and the **meatball insignia lettered NAŠA**
-(`drawMeatball`): blue sphere (a planet), white stars (space), red chevron
+lattice **service tower** (decks, view-scaled crew arm, pulsing top-deck beacon) — **fades out**
+over the last stretch as it recedes. Rocket: white plating body, dark-grey
+nozzle bell, capped by a red **ogive nose cone** rising from a full-width
+joint to **one sharp tip**, red fins, highlighted porthole, and the **meatball
+insignia lettered NAŠA** (`drawMeatball`): blue sphere (a planet), white stars (space), red chevron
 wing (aeronautics, tip past the rim), white orbital ellipse (space travel)
 and white NAŠA lettering. The mission chip carries the same meatball as
 inline SVG, lettered the same way. Aliens are one body ellipse with their
@@ -324,7 +325,9 @@ never a square-wave strobe. Shield break, blessing and wrecks use the
 camera flash. Flame and engine sound exist **only while the main engine burns** (boost
 raises both): coasting, hovering on inertia and freefall are flameless and
 engine-silent — the only atmosphere sound without thrust is the faint
-airspeed wind. The burn carries an **additive exhaust glow** blooming at the
+airspeed wind, while strafing and retro add a soft cold-gas RCS hiss.
+Adaptive synthesized music underscores liftoff and deep space (stepping aside
+for the god's pipe-organ chorale). The burn carries an **additive exhaust glow** blooming at the
 nozzle — a runtime-generated radial texture, white-hot core cooling to
 orange (the Canvas renderer never tints, so the colour lives in the
 texture), drawn under the ship layer — its scale and alpha riding the same

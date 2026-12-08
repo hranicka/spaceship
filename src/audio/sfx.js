@@ -6,9 +6,10 @@
    leaving the pad and vacuum burn sounds like a distant thruster. The
    finished run is answered by a synthesized laugh on its own bus, so the
    card can cut it. */
-let ctxA = null, master, rumbleG, rumbleF, subG, subO, crackleG, crackleF, windG, noiseBuf, brownBuf;
-let revIn, churchG = null, churchTimer = null, churchStep = 0, churchNext = 0;
-let laughG = null;
+let ctxA = null, master, rumbleG, rumbleF, subG, subO, crackleG, crackleF, windG, rcsG, noiseBuf, brownBuf;
+let revIn, churchG = null, churchTimer = null, churchStep = 0, churchNext = 0, churchWanted = false;
+let musicG = null, musicTimer = null, musicStep = 0, musicNext = 0, musicMode = "ascent", musicPressure = 0, musicWanted = false;
+let laughG = null, laughGen = 0, audioPaused = false;
 let muted = false;
 
 function makeNoise(brown){
@@ -37,7 +38,10 @@ function ensure(){
   try { ctxA = new (window.AudioContext || window.webkitAudioContext)(); }
   catch (e){ return false; }
   master = ctxA.createGain(); master.gain.value = muted ? 0 : 0.5;
-  master.connect(ctxA.destination);
+  const comp = ctxA.createDynamicsCompressor();
+  comp.threshold.value = -12; comp.knee.value = 18; comp.ratio.value = 6;
+  comp.attack.value = 0.005; comp.release.value = 0.15;
+  master.connect(comp); comp.connect(ctxA.destination);
   noiseBuf = makeNoise(false); brownBuf = makeNoise(true);
   const rs = ctxA.createBufferSource(); rs.buffer = brownBuf; rs.loop = true;
   rumbleF = ctxA.createBiquadFilter(); rumbleF.type = "lowpass"; rumbleF.frequency.value = 200;
@@ -57,6 +61,10 @@ function ensure(){
   const wf = ctxA.createBiquadFilter(); wf.type = "bandpass"; wf.frequency.value = 600; wf.Q.value = 0.8;
   windG = ctxA.createGain(); windG.gain.value = 0;
   ws.connect(wf); wf.connect(windG); windG.connect(master); ws.start();
+  const rcsS = ctxA.createBufferSource(); rcsS.buffer = noiseBuf; rcsS.loop = true;
+  const rcsF = ctxA.createBiquadFilter(); rcsF.type = "highpass"; rcsF.frequency.value = 2800;
+  rcsG = ctxA.createGain(); rcsG.gain.value = 0;
+  rcsS.connect(rcsF); rcsF.connect(rcsG); rcsG.connect(master); rcsS.start();
   /* the cathedral: one reverb bus the big blasts echo into and the god's
      church organ is sung through */
   revIn = ctxA.createGain();
@@ -66,6 +74,10 @@ function ensure(){
   /* the chorale bus: silent until the god approaches, faded in and out */
   churchG = ctxA.createGain(); churchG.gain.value = 0;
   churchG.connect(master); churchG.connect(revIn);
+  /* adaptive flight music bus: light synth pulse during ascent and deep space */
+  musicG = ctxA.createGain(); musicG.gain.value = 0;
+  const musicWet = ctxA.createGain(); musicWet.gain.value = 0.25;
+  musicG.connect(master); musicG.connect(musicWet); musicWet.connect(revIn);
   /* the laugh bus: the falling growl that answers the wreck, echoed into
      the same cathedral and cuttable as one */
   laughG = ctxA.createGain(); laughG.gain.value = 0;
@@ -226,17 +238,68 @@ function churchTick(){
   churchTimer = setTimeout(churchTick, 150);
 }
 
+/* ---- adaptive flight soundtrack: ascent pulse & deep-space arpeggio ---- */
+const ASCENT_PROG = [
+  [261.63, 329.63, 392.00, 523.25],        // C
+  [174.61, 220.00, 261.63, 349.23],        // F
+  [196.00, 246.94, 293.66, 392.00],        // G
+  [220.00, 261.63, 329.63, 440.00],        // Am
+];
+const SPACE_PROG = [
+  [220.00, 261.63, 329.63, 392.00],        // Am7
+  [174.61, 220.00, 261.63, 329.63],        // Fmaj7
+  [196.00, 246.94, 293.66, 349.23],        // G7
+  [164.81, 196.00, 246.94, 329.63],        // Em7
+];
+function musicTone(freq, t0, dur, type, vol, cutoff){
+  const o = ctxA.createOscillator(), g = ctxA.createGain();
+  o.type = type; o.frequency.value = freq;
+  if (cutoff){
+    const f = ctxA.createBiquadFilter();
+    f.type = "lowpass"; f.frequency.value = cutoff;
+    o.connect(f); f.connect(g);
+  } else o.connect(g);
+  g.connect(musicG);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.018);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.start(t0); o.stop(t0 + dur + 0.03);
+}
+function musicTick(){
+  if (!musicTimer) return;
+  const ahead = ctxA.currentTime + 0.4;
+  while (musicNext < ahead){
+    const space = musicMode === "space";
+    const prog = space ? SPACE_PROG : ASCENT_PROG;
+    const chord = prog[Math.floor(musicStep / 8) % prog.length];
+    const stepDur = space ? 0.24 / (1 + 0.12 * Math.min(3, musicPressure)) : 0.21;
+    const idx = musicStep % 4;
+    if (musicStep % 4 === 0)
+      musicTone(chord[0] * (space ? 0.5 : 0.5), musicNext, stepDur * 3.6, "triangle", space ? 0.14 : 0.12, 500);
+    const arpFreq = chord[idx];
+    musicTone(arpFreq, musicNext, stepDur * (space ? 0.85 : 0.72), space ? "sawtooth" : "triangle",
+              space ? 0.055 : 0.075, space ? 1100 : 1800);
+    musicNext += stepDur;
+    musicStep++;
+  }
+  musicTimer = setTimeout(musicTick, 120);
+}
+
 export const SFX = {
   ensure,
   get muted(){ return muted; },
   get state(){ return ctxA ? ctxA.state : "none"; },
   get church(){ return !!churchTimer; },
+  get music(){ return !!musicTimer; },
   toggleMute(){
     muted = !muted;
     if (ctxA) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctxA.currentTime, 0.05);
     return muted;
   },
-  beep(hi){ blip(hi ? 990 : 660, 0.07, "square", 0.18); },
+  beep(hi){
+    if (hi === 2) blip(1320, 0.16, "square", 0.22);
+    else blip(hi ? 990 : 660, 0.07, "square", 0.18);
+  },
   ignition(){ burst(0.5, 0.6, 250); blip(65, 0.7, "sine", 0.5); },
   /* a collision reads as a bomb going off: the crack, the sweeping blast
      front and the sub thump, all echoing in the cathedral */
@@ -299,44 +362,86 @@ export const SFX = {
     burst(0.3, 0.3, 2500);
   },
   bless(){ blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16); },
+  /* shield deflection: crystalline downward shimmer distinct from blessing */
+  shieldBreak(){
+    drop(1200, 520, 0.22, "triangle", 0.22, 1);
+    drop(1680, 740, 0.18, "sine", 0.16, 1);
+    burst(0.16, 0.14, 2400, 1);
+  },
   /* the laugh that answers the wreck: five falling "ha"s and one long groan,
      each step lower than the last, in the room the blast echoed in */
   laugh(){
     if (!ctxA) return;
-    const t0 = ctxA.currentTime;
-    laughG.gain.cancelScheduledValues(t0);
-    laughG.gain.setValueAtTime(1, t0);
-    let t = t0 + 0.05;
-    let f = 190;
-    for (let i = 0; i < 5; i++){
-      const dur = 0.12 + Math.random() * 0.05;
-      laughHa(t, f * (0.96 + Math.random() * 0.08), dur, 0.6);
-      t += dur + 0.045 + Math.random() * 0.035;
-      f *= 0.9;
-    }
-    laughHa(t, f * 0.92, 1.1, 0.55, 0.5);   // the long falling groan
+    const gen = ++laughGen;
+    const playLaugh = () => {
+      if (gen !== laughGen) return;
+      const t0 = ctxA.currentTime;
+      laughG.gain.cancelScheduledValues(t0);
+      laughG.gain.setValueAtTime(1, t0);
+      let t = t0 + 0.05;
+      let f = 190;
+      for (let i = 0; i < 5; i++){
+        const dur = 0.12 + Math.random() * 0.05;
+        laughHa(t, f * (0.96 + Math.random() * 0.08), dur, 0.6);
+        t += dur + 0.045 + Math.random() * 0.035;
+        f *= 0.9;
+      }
+      laughHa(t, f * 0.92, 1.1, 0.55, 0.5);   // the long falling groan
+    };
+    if (ctxA.state === "suspended") ctxA.resume().then(playLaugh);
+    else playLaugh();
   },
   /* the laugh leaves with the card: a short fade, no click */
   stopLaugh(){
+    laughGen++;
     if (!ctxA || !laughG) return;
     const t = ctxA.currentTime;
     laughG.gain.cancelScheduledValues(t);
     laughG.gain.setValueAtTime(laughG.gain.value, t);
     laughG.gain.linearRampToValueAtTime(0, t + 0.08);
   },
+  startMusic(mode = "ascent"){
+    if (!ctxA) return;
+    musicMode = mode;
+    musicWanted = true;
+    if (musicTimer || churchWanted || audioPaused) return;
+    musicStep = 0;
+    musicNext = ctxA.currentTime + 0.1;
+    const t = ctxA.currentTime;
+    musicG.gain.cancelScheduledValues(t);
+    musicG.gain.setValueAtTime(Math.max(0.0001, musicG.gain.value), t);
+    musicG.gain.linearRampToValueAtTime(0.55, t + 0.8);
+    musicTimer = setTimeout(musicTick, 120);
+  },
+  setMusicMode(mode, pressure = 0){
+    musicMode = mode;
+    musicPressure = pressure;
+  },
+  stopMusic(){
+    musicWanted = false;
+    if (musicTimer){ clearTimeout(musicTimer); musicTimer = null; }
+    if (!ctxA || !musicG) return;
+    const t = ctxA.currentTime;
+    musicG.gain.cancelScheduledValues(t);
+    musicG.gain.setValueAtTime(musicG.gain.value, t);
+    musicG.gain.linearRampToValueAtTime(0, t + 0.5);
+  },
   /* the god's chorale: the organ fades in as he approaches and is walked
      back out once he is gone — startChurch/stopChurch are idempotent */
   startChurch(){
     if (!ctxA || churchTimer) return;
+    this.stopMusic();
+    churchWanted = true;
     churchStep = 0;
     churchNext = ctxA.currentTime + 0.15;
     const t = ctxA.currentTime;
     churchG.gain.cancelScheduledValues(t);
     churchG.gain.setValueAtTime(Math.max(0.0001, churchG.gain.value), t);
     churchG.gain.linearRampToValueAtTime(1, t + 1.6);      // fade in
-    churchTimer = setTimeout(churchTick, 150);
+    if (!audioPaused) churchTimer = setTimeout(churchTick, 150);
   },
   stopChurch(){
+    churchWanted = false;
     if (!ctxA) return;
     if (churchTimer){ clearTimeout(churchTimer); churchTimer = null; }
     const t = ctxA.currentTime;
@@ -344,16 +449,45 @@ export const SFX = {
     churchG.gain.setValueAtTime(churchG.gain.value, t);
     churchG.gain.linearRampToValueAtTime(0, t + 1.4);      // fade out
   },
+  setPaused(paused){
+    audioPaused = !!paused;
+    if (!ctxA) return;
+    if (audioPaused){
+      if (churchTimer){ clearTimeout(churchTimer); churchTimer = null; }
+      if (musicTimer){ clearTimeout(musicTimer); musicTimer = null; }
+      if (ctxA.state === "running") ctxA.suspend();
+    } else {
+      if (ctxA.state === "suspended") ctxA.resume();
+      if (churchWanted && !churchTimer){
+        churchNext = ctxA.currentTime + 0.08;
+        churchTimer = setTimeout(churchTick, 150);
+      }
+      if (musicWanted && !musicTimer){
+        musicNext = ctxA.currentTime + 0.08;
+        musicTimer = setTimeout(musicTick, 120);
+      }
+    }
+  },
   /* hard stop: suspend the whole graph so failure goes fully silent —
      loops, tails of one-shots, everything. The next gesture's ensure()
      resumes it, so a fresh run starts from silence. */
   kill(){
+    laughGen++;
+    churchWanted = false; musicWanted = false; audioPaused = false;
     if (churchTimer){ clearTimeout(churchTimer); churchTimer = null; }
-    if (churchG) churchG.gain.value = 0;
-    if (ctxA && ctxA.state === "running") ctxA.suspend();
+    if (musicTimer){ clearTimeout(musicTimer); musicTimer = null; }
+    if (ctxA){
+      const t = ctxA.currentTime;
+      for (const g of [rumbleG, subG, crackleG, windG, rcsG, churchG, musicG, laughG]){
+        if (!g) continue;
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(0, t);
+      }
+      if (ctxA.state === "running") ctxA.suspend();
+    }
   },
-  /* thrust 0..1.6, wind level px/s — both attenuated by density */
-  update(thrust, density, wind, airborne){
+  /* thrust 0..1.6, wind level px/s — both attenuated by density; rcs adds cold-gas hiss */
+  update(thrust, density, wind, airborne, rcs = false){
     if (!ctxA) return;
     const denR = Math.max(0.10, density);
     const t = ctxA.currentTime;
@@ -365,5 +499,6 @@ export const SFX = {
     crackleG.gain.setTargetAtTime(thrust * (0.04 + 0.10 * denR), t, 0.08);
     crackleF.frequency.setTargetAtTime(900 + 900 * denR + 400 * thrust, t, 0.1);
     windG.gain.setTargetAtTime(Math.min(0.35, wind / 4000) * density * (airborne ? 1 : 0), t, 0.15);
+    rcsG.gain.setTargetAtTime(rcs ? 0.09 : 0, t, 0.04);
   },
 };

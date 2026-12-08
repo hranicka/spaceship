@@ -245,7 +245,9 @@ export class FlightScene extends Phaser.Scene {
     this.events.once("shutdown", () => {
       document.removeEventListener("visibilitychange", this.onVis);
       this.offAction();
+      SFX.stopMusic();
       SFX.stopChurch();
+      SFX.setPaused(false);
     });
   }
 
@@ -385,7 +387,8 @@ export class FlightScene extends Phaser.Scene {
       R.g = 1;
       const lift = input.burn ? C.ACC * (input.boost ? 1.7 : 1) * R.m * Math.cos(R.ang) : 0;
       if (lift > C.G * 1.02){
-        run.onPad = false; SFX.ignition(); this.dropArm(); this.padSteam();
+        run.onPad = false; SFX.ignition(); SFX.startMusic("ascent");
+        this.dropArm(); this.padSteam();
         this.time.delayedCall(150, () => this.padSteam());
       }
     } else {
@@ -421,7 +424,13 @@ export class FlightScene extends Phaser.Scene {
     /* engine sound follows the spooled throttle strictly — coasting is silent
        apart from the airspeed-driven wind layer; boost raises both */
     const thrust = input.burn ? (input.boost ? 1.6 : 1.15) * R.m : 0;
-    SFX.update(thrust, density, Math.hypot(R.vx, R.vy), !run.onPad);
+    const rcs = !run.onPad && (input.left || input.right || input.reverse);
+    SFX.update(thrust, density, Math.hypot(R.vx, R.vy), !run.onPad, rcs);
+    if (!run.onPad && !run.god && run.phase === "launch"){
+      const mode = run.alt >= GOD_ALT ? "space" : "ascent";
+      if (!SFX.music) SFX.startMusic(mode);
+      else SFX.setMusicMode(mode, pressureAt(run.time));
+    }
     if (run.alt >= GOD_ALT && !run.godSpent){ run.godSpent = true; this.beginGod(); }
   }
 
@@ -753,7 +762,7 @@ export class FlightScene extends Phaser.Scene {
     if (run.invuln > 0 || run.phase === "over" || run.phase === "dying") return;
     if (run.shield > 0){
       run.shield = 0; run.invuln = 1.2;
-      SFX.bless(); this.cameras.main.flash(180, 255, 255, 255);
+      SFX.shieldBreak(); this.cameras.main.flash(180, 255, 255, 255);
       return;
     }
     run.hearts--; run.invuln = 2;
@@ -794,6 +803,7 @@ export class FlightScene extends Phaser.Scene {
     if (run.phase === "dying" || run.phase === "over") return;
     run.phase = "dying";
     run.dieT = 1.4; run.dieMsg = msg;
+    SFX.stopMusic();
     SFX.boom();
     SFX.update(0, 0, 0, false);    // engine and wind fade under the boom
     this.boomAt(run.R.x, run.R.y, 1);
@@ -812,7 +822,7 @@ export class FlightScene extends Phaser.Scene {
     if (run.invuln > 0 || run.phase === "over") return;
     if (run.shield > 0){
       run.shield = 0; run.invuln = 1.2; R.vy = -260;
-      SFX.bless(); this.cameras.main.flash(180, 255, 255, 255);
+      SFX.shieldBreak(); this.cameras.main.flash(180, 255, 255, 255);
       return;
     }
     run.hearts--; run.invuln = 2;

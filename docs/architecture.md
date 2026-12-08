@@ -120,34 +120,38 @@ Brown-noise engine rumble + 44–60 Hz sub (pitch follows throttle) +
 band-passed jet crackle — all three scale **strictly with the throttle**, so
 coasting, freefall, the pad and the title screen are engine-silent — plus
 band-passed wind driven by airspeed alone and gated by atmospheric density
-(silence in vacuum). A **cathedral reverb bus** (a synthesized impulse
-response) sits behind the big sounds: the collision blast and the ship's
-death boom — both layered bombs of crack, a downward-sweeping blast front, a
-sub thump and a debris rumble — are thrown into it, so they echo and roll
-long after the flash. Events: countdown beeps, ignition (also on liftoff),
+(silence in vacuum) and a high-passed cold-gas hiss while firing RCS (strafe
+or retro), all routed through a master dynamics compressor. A **cathedral
+reverb bus** (a synthesized impulse response) sits behind the big sounds:
+the collision blast and the ship's death boom — both layered bombs of crack,
+a downward-sweeping blast front, a sub thump and a debris rumble — are
+thrown into it, so they echo and roll long after the flash. Events:
+countdown beeps (with a higher T-0 tone), ignition (also on liftoff),
 the collision bomb, **ambient birdsong** (a few randomized chirps while a
 flock is on screen), **monster chatter** (a dry 80s-console square pulse
 whose rate follows each creature's movement, nearest and fastest loudest),
 bird squawk and monster squeal (impact deaths), cloud poof, the god's
-diving bolt zap, the ship's death boom, blessing chime, structure thud
-(launch-site solids). **The wreck is
-answered by a laugh**: a synthesized falling growl — a detuned saw pair shaped
-by two formant bands with the same fall an octave down kept underneath — five
-falling syllables and one long groan, on its own bus and thrown into the same
-cathedral reverb, raised as the game-over card lands and cut when the card is
-left. **The god's
-approach carries a synthesized pipe-organ chorale** — a slow I–vi–IV–V
-progression of sustained organ ranks (a detuned fundamental pair plus octave
-and twelfth) through the same reverb — faded in as he descends and faded out
-once he has completely left the screen. Mute toggle (`M`); AudioContext
-created on the first user gesture (key or pointer), and resumed if the
-browser suspended it. The moment the ship is destroyed the loop mix fades
-under its boom and stays silent — no engine or wind layer re-inflates over
-a wreck, and no god is summoned for one. **On failure the flight graph
-suspends — total silence, loops and one-shots alike** — and the card
-resumes it for the laugh; the next gesture resumes it, so a fresh run
-always starts from a clean, quiet state; restart rebuilds the run, world
-and HUD from scratch.
+diving bolt zap, the ship's death boom, blessing chime, shield-break shimmer,
+structure thud (launch-site solids). **Adaptive flight music** (an upbeat
+ascent pulse and a pressure-responsive deep-space synth arpeggio) plays from
+liftoff through space, pausing cleanly for the god's chorale and game pause.
+**The wreck is answered by a laugh**: a synthesized falling growl — a detuned
+saw pair shaped by two formant bands with the same fall an octave down kept
+underneath — five falling syllables and one long groan, on its own bus and
+thrown into the same cathedral reverb, raised as the game-over card lands
+and cut when the card is left. **The god's approach carries a synthesized
+pipe-organ chorale** — a slow I–vi–IV–V progression of sustained organ ranks
+(a detuned fundamental pair plus octave and twelfth) through the same reverb
+— faded in as he descends and faded out once he has completely left the
+screen. Mute toggle (`M`); AudioContext created on the first user gesture
+(key or pointer), and resumed if the browser suspended it. Pausing suspends
+the graph and freezes the music/chorale schedulers without losing phase. The
+moment the ship is destroyed the loop mix fades under its boom and stays
+silent — no engine or wind layer re-inflates over a wreck, and no god is
+summoned for one. **On failure the flight graph suspends — total silence,
+loops and one-shots alike** — and the card resumes it for the laugh; the
+next gesture resumes it, so a fresh run always starts from a clean, quiet
+state; restart rebuilds the run, world and HUD from scratch.
 
 ## 6. UI wiring
 
