@@ -10,7 +10,9 @@ Stack, layout and the rules the code lives by. For gameplay see
   `npm run build` emits `dist/`, `npm run preview` serves the build.
 - **Canvas renderer** (`Phaser.CANVAS`): software-GL WebGL ran ~33 fps on the
   test hardware; Canvas holds 60 fps everywhere. The game is immediate-mode
-  2D vector art drawn into a few `Phaser.GameObjects.Graphics` each frame.
+  2D vector art drawn into a few `Phaser.GameObjects.Graphics` each frame —
+  the curves stroke and fill from load-time templates and pooled per-frame
+  point buffers (`beginFrame()`), so the redraw itself allocates nothing.
 - The **HUD and overlays are DOM** (`index.html` + `src/ui/hud.js`); the
   canvas draws the world.
 - **Every sound is synthesized in-page** (Web Audio, `src/audio/sfx.js`) —

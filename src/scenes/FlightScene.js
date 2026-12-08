@@ -5,8 +5,8 @@ import { KM_PX, camZone, CAM_LAG, GOD_ALT, FONT, SKY_CLEAR, rnd, clamp, INK, WHI
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
-  drawStars, drawGround, drawShip, drawShield, drawBird, drawCrewArm,
-  drawCloud, drawMonster, drawBolt, drawGod,
+  beginFrame, drawStars, drawGround, drawShip, drawShield, drawBird,
+  drawCrewArm, drawCloud, drawMonster, drawBolt, drawGod,
 } from "../render/art.js";
 import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
@@ -881,6 +881,7 @@ export class FlightScene extends Phaser.Scene {
 
   /* ---------------- rendering ---------------- */
   render(W, H){
+    beginFrame();   // the pooled point buffers start the frame empty-handed
     const run = this.run, R = run.R;
     const sc = this.cameras.main.scrollX, scy = this.cameras.main.scrollY;
     this.sky.update(W, H, run.alt, sc, scy);

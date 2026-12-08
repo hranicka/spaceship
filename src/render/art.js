@@ -1,6 +1,8 @@
 import { INK, RED, YELLOW, WHITE, SKY, clamp } from "../config.js";
 
-/* sample a quadratic bezier into points (Phaser Graphics has no curves) */
+/* sample a quadratic bezier into fresh points (Phaser Graphics has no
+   curves) — only for the load-time templates below; per-frame curves write
+   into pooled buffers with qInto instead */
 function q(ax, ay, cx, cy, bx, by, n = 10){
   const pts = [];
   for (let i = 0; i <= n; i++){
@@ -9,6 +11,30 @@ function q(ax, ay, cx, cy, bx, by, n = 10){
                y: u * u * ay + 2 * u * t * cy + t * t * by });
   }
   return pts;
+}
+/* the same sampling into a pooled buffer, from `off` points in */
+function qInto(out, ax, ay, cx, cy, bx, by, n, off = 0){
+  for (let i = 0; i <= n; i++){
+    const p = out[off + i], t = i / n, u = 1 - t;
+    p.x = u * u * ax + 2 * u * t * cx + t * t * bx;
+    p.y = u * u * ay + 2 * u * t * cy + t * t * by;
+  }
+}
+/* per-frame point buffers: every fill/stroke takes its own buffer, so no
+   two shapes queued in a frame ever share one — the renderer reads the
+   coordinates from its command buffer, not from here, and the drawing
+   stays correct whichever way a renderer consumes them. beginFrame()
+   releases the last frame's claims; poolTake() hands out the next buffer,
+   grown on demand */
+const POOL = [];
+let poolAt = 0;
+export function beginFrame(){ poolAt = 0; }
+function poolTake(n){
+  if (poolAt >= POOL.length) POOL.push([]);
+  const buf = POOL[poolAt++];
+  while (buf.length < n) buf.push({ x: 0, y: 0 });
+  if (buf.length > n) buf.length = n;
+  return buf;
 }
 const ink = (g, w) => g.lineStyle(w, INK, 1);
 const fill = (g, c) => g.fillStyle(c, 1);
@@ -105,56 +131,82 @@ export function drawCrewArm(g, cx, cy, ang, alpha){
 /* ---------------- the ship (drawn in local space) ---------------- */
 /* meatball-style insignia: blue sphere, stars, red chevron wing, white
    orbit; the lettering (a Text object in the scene) reads NAŠE */
+/* chevron and orbit are the same points for a given spot and radius — the
+   insignia draws at one fixed size in the ship — so they are cached per
+   (x, y, r) instead of rebuilt every frame */
+const MEATBALL_PTS = new Map();
+function meatballPts(x, y, r){
+  const key = x + "," + y + "," + r;
+  let m = MEATBALL_PTS.get(key);
+  if (!m){
+    m = {
+      wing: [[-0.95, 0.6], [0.1, -0.2], [1.08, -0.78], [1.08, -0.34],
+             [0.1, 0.24], [-0.78, 0.92]]
+        .map(([px, py]) => ({ x: x + px * r, y: y + py * r })),
+      orb: [],
+    };
+    for (let i = 0; i <= 24; i++){
+      const a = i / 24 * Math.PI * 2;
+      const ex = Math.cos(a) * 1.16 * r, ey = Math.sin(a) * 0.44 * r;
+      const ca = Math.cos(-0.35), sa = Math.sin(-0.35);
+      m.orb.push({ x: x + ex * ca - ey * sa, y: y + ex * sa + ey * ca });
+    }
+    MEATBALL_PTS.set(key, m);
+  }
+  return m;
+}
 export function drawMeatball(g, x, y, r){
   g.fillStyle(0x0b3d91, 1); g.fillCircle(x, y, r);
   ink(g, 2); g.strokeCircle(x, y, r);
   g.fillStyle(WHITE, 1);
   for (const [sx, sy] of [[-0.6,-0.42],[0.42,-0.58],[0.62,0.28],[-0.52,0.5],[0.05,-0.12]])
     g.fillRect(x + sx * r - 0.8, y + sy * r - 0.8, 1.6, 1.6);
-  const pts = [[-0.95,0.6],[0.1,-0.2],[1.08,-0.78],[1.08,-0.34],[0.1,0.24],[-0.78,0.92]]
-    .map(([px, py]) => ({ x: x + px * r, y: y + py * r }));
-  fill(g, RED); g.fillPoints(pts, true);
-  const orb = [];
-  for (let i = 0; i <= 24; i++){
-    const a = i / 24 * Math.PI * 2;
-    const ex = Math.cos(a) * 1.16 * r, ey = Math.sin(a) * 0.44 * r;
-    const ca = Math.cos(-0.35), sa = Math.sin(-0.35);
-    orb.push({ x: x + ex * ca - ey * sa, y: y + ex * sa + ey * ca });
-  }
-  g.lineStyle(1.8, WHITE, 1); g.strokePoints(orb, true);
+  const m = meatballPts(x, y, r);
+  fill(g, RED); g.fillPoints(m.wing, true);
+  g.lineStyle(1.8, WHITE, 1); g.strokePoints(m.orb, true);
+}
+/* hull, nose cone, fins and the damage shapes are the ship's own local
+   points and never change: templates built once — the fins and the
+   crushed-side shapes carry a left/right variant each, cached under it */
+const SHIP_BODY = [{ x: 24, y: -26 }, { x: 24, y: 44 }, { x: -24, y: 44 },
+                   { x: -24, y: -26 }];
+const SHIP_NOSE = [...q(0, -60, 10, -44, 24, -26, 8), { x: -24, y: -26 },
+                   ...q(-24, -26, -10, -44, 0, -60, 8)];
+const SHIP_PARTS = new Map();
+function shipPart(key, make){
+  let pts = SHIP_PARTS.get(key);
+  if (!pts){ pts = make(); SHIP_PARTS.set(key, pts); }
+  return pts;
 }
 /* hull damage by hearts: `dmg` { level: 0..2, side: -1|0|1 } — 0 pristine,
    1 bold scratches, 2 the scratches plus a crushed leaking side (bite,
    bent fin, cracked pod) */
 export function drawShip(g, thrust, t, dmg){
-  /* flame behind the body */
+  /* flame behind the body: flicker length rides the throttle */
   if (thrust > 0){
     const f = 1 + Math.sin(t * 40) * 0.15;
     const len = 46 * thrust * f;
-    const outer = q(-14, 46, 0, 46 + len, 14, 46, 8);
+    const outer = poolTake(9);
+    qInto(outer, -14, 46, 0, 46 + len, 14, 46, 8);
     fill(g, 0xff8c1a); g.fillPoints(outer, true);
     ink(g, 4); g.strokePoints(outer, true);
-    const inner = q(-7, 46, 0, 46 + len * 0.55, 7, 46, 8);
+    const inner = poolTake(9);
+    qInto(inner, -7, 46, 0, 46 + len * 0.55, 7, 46, 8);
     fill(g, YELLOW); g.fillPoints(inner, true);
   }
   /* body: straight plating up to the cone joint at y=-26 — the nose cone
      caps the full width, so the silhouette is one line with a single tip */
-  const body = [
-    { x: 24, y: -26 }, { x: 24, y: 44 }, { x: -24, y: 44 }, { x: -24, y: -26 },
-  ];
-  fill(g, 0xf4f4f4); g.fillPoints(body, true);
-  ink(g, 6); g.strokePoints(body, true);
+  fill(g, 0xf4f4f4); g.fillPoints(SHIP_BODY, true);
+  ink(g, 6); g.strokePoints(SHIP_BODY, true);
   /* nose cone: a red ogive from the full-width joint to one sharp tip */
-  const nose = [...q(0, -60, 10, -44, 24, -26, 8), { x: -24, y: -26 },
-                ...q(-24, -26, -10, -44, 0, -60, 8)];
-  fill(g, RED); g.fillPoints(nose, true);
-  ink(g, 5); g.strokePoints(nose, true);
+  fill(g, RED); g.fillPoints(SHIP_NOSE, true);
+  ink(g, 5); g.strokePoints(SHIP_NOSE, true);
   /* fins */
   for (const s of [-1, 1]){
     const bent = dmg && dmg.level >= 2 && dmg.side === s;
-    const fin = bent
+    const fin = shipPart("fin" + s + (bent ? 1 : 0), () => bent
       ? [{ x: s * 24, y: 18 }, { x: s * 33, y: 47 }, { x: s * 24, y: 44 }]
-      : [{ x: s * 24, y: 18 }, { x: s * 40, y: 50 }, { x: s * 24, y: 44 }];
+      : [{ x: s * 24, y: 18 }, { x: s * 40, y: 50 }, { x: s * 24, y: 44 }]);
     fill(g, RED); g.fillPoints(fin, true);
     ink(g, 5); g.strokePoints(fin, true);
     if (bent){                              // crack across the bent fin
@@ -185,11 +237,10 @@ export function drawShip(g, thrust, t, dmg){
   }
   if (dmg && dmg.level >= 2){
     const s = dmg.side || 1;
-    const bite = [
+    const bite = shipPart("bite" + s, () => [
       { x: s * 10, y: -10 }, { x: s * 20, y: -14 }, { x: s * 27, y: -4 },
       { x: s * 22, y: 4 }, { x: s * 28, y: 12 }, { x: s * 16, y: 14 },
-      { x: s * 11, y: 2 },
-    ];
+      { x: s * 11, y: 2 }]);
     g.fillStyle(0x2f2117, 1); g.fillPoints(bite, true);
     ink(g, 3); g.strokePoints(bite, true);
     g.lineStyle(2, 0x9a9a9a, 1);            // exposed ribs
@@ -198,10 +249,9 @@ export function drawShip(g, thrust, t, dmg){
     g.fillStyle(0x4a3b2a, 0.45);            // scorch trailing aft
     g.fillEllipse(s * 17, 24, 15, 8);
     g.fillEllipse(s * 21, 34, 9, 5);
-    const pod = [                            // the cracked side thruster
+    const pod = shipPart("pod" + s, () => [ // the cracked side thruster
       { x: s * 22, y: 6 }, { x: s * 31, y: 3 },
-      { x: s * 33, y: 12 }, { x: s * 24, y: 15 },
-    ];
+      { x: s * 33, y: 12 }, { x: s * 24, y: 15 }]);
     g.fillStyle(0x777c83, 1); g.fillPoints(pod, true);
     g.lineStyle(2, INK, 1); g.strokePoints(pod, true);
     g.lineBetween(s * 26, 6, s * 28, 9);
@@ -233,14 +283,20 @@ export function drawBird(g, e){
   const w = Math.sin(e.flap) * 0.9;
   fill(g, 0x8d6e63); g.fillEllipse(e.x, e.y, 28 * k, 18 * k);
   ink(g, 4 * k); g.strokeEllipse(e.x, e.y, 28 * k, 18 * k);
-  const wing = [
-    ...q(e.x - 2 * dir * k, e.y - 2 * k, e.x - 14 * dir * k, e.y - 14 * k - w * 10 * k, e.x - 22 * dir * k, e.y - 6 * k - w * 12 * k, 6),
-    ...q(e.x - 22 * dir * k, e.y - 6 * k - w * 12 * k, e.x - 12 * dir * k, e.y + 2 * k, e.x - 2 * dir * k, e.y + 2 * k, 6),
-  ];
+  /* wing: two flapping beziers joined end to end in one pooled buffer */
+  const wing = poolTake(14);
+  qInto(wing, e.x - 2 * dir * k, e.y - 2 * k,
+        e.x - 14 * dir * k, e.y - 14 * k - w * 10 * k,
+        e.x - 22 * dir * k, e.y - 6 * k - w * 12 * k, 6);
+  qInto(wing, e.x - 22 * dir * k, e.y - 6 * k - w * 12 * k,
+        e.x - 12 * dir * k, e.y + 2 * k,
+        e.x - 2 * dir * k, e.y + 2 * k, 6, 7);
   fill(g, 0xa1887f); g.fillPoints(wing, true);
   ink(g, 4 * k); g.strokePoints(wing, true);
-  const beak = [{ x: e.x + 13 * dir * k, y: e.y - 2 * k }, { x: e.x + 22 * dir * k, y: e.y + 1 * k },
-                { x: e.x + 13 * dir * k, y: e.y + 4 * k }];
+  const beak = poolTake(3);
+  beak[0].x = e.x + 13 * dir * k; beak[0].y = e.y - 2 * k;
+  beak[1].x = e.x + 22 * dir * k; beak[1].y = e.y + 1 * k;
+  beak[2].x = e.x + 13 * dir * k; beak[2].y = e.y + 4 * k;
   fill(g, 0xff9800); g.fillPoints(beak, true);
   ink(g, 3 * k); g.strokePoints(beak, true);
   fill(g, INK); g.fillCircle(e.x + 7 * dir * k, e.y - 3 * k, 2 * k);
@@ -262,9 +318,10 @@ export function drawMonster(g, e, rx, ry, t){
   const k = e.r / 24;
   g.lineStyle(6 * k, c, 1);
   for (let i = -1; i <= 1; i++){
-    const pts = q(e.x + i * 10 * k, e.y + e.r * 0.6,
-                  e.x + i * 10 * k + Math.sin(e.ph + i) * 10 * k, e.y + e.r * 1.2,
-                  e.x + i * 12 * k + Math.sin(e.ph * 1.3 + i) * 14 * k, e.y + e.r * 1.7, 6);
+    const pts = poolTake(7);
+    qInto(pts, e.x + i * 10 * k, e.y + e.r * 0.6,
+          e.x + i * 10 * k + Math.sin(e.ph + i) * 10 * k, e.y + e.r * 1.2,
+          e.x + i * 12 * k + Math.sin(e.ph * 1.3 + i) * 14 * k, e.y + e.r * 1.7, 6);
     g.strokePoints(pts, false);
   }
   /* body */
@@ -275,17 +332,19 @@ export function drawMonster(g, e, rx, ry, t){
   if (e.type === "hunter"){
     for (let i = -1; i <= 1; i++){
       const fx = e.x + i * e.r * 0.4;
-      const fin = [{ x: fx - e.r * 0.11, y: e.y - e.r * 0.42 },
-                   { x: fx, y: e.y - e.r * 0.7 },
-                   { x: fx + e.r * 0.11, y: e.y - e.r * 0.42 }];
+      const fin = poolTake(3);
+      fin[0].x = fx - e.r * 0.11; fin[0].y = e.y - e.r * 0.42;
+      fin[1].x = fx;              fin[1].y = e.y - e.r * 0.7;
+      fin[2].x = fx + e.r * 0.11; fin[2].y = e.y - e.r * 0.42;
       fill(g, WHITE); g.fillPoints(fin, true);
       g.lineStyle(2 * k, INK, 1); g.strokePoints(fin, true);
     }
   } else if (e.type === "zig"){
-    const zig = [];
-    for (let i = 0; i <= 4; i++)
-      zig.push({ x: e.x + (i - 2) * e.r * 0.3,
-                 y: e.y + e.r * (i % 2 ? 0.05 : 0.28) });
+    const zig = poolTake(5);
+    for (let i = 0; i <= 4; i++){
+      zig[i].x = e.x + (i - 2) * e.r * 0.3;
+      zig[i].y = e.y + e.r * (i % 2 ? 0.05 : 0.28);
+    }
     g.lineStyle(4 * k, YELLOW, 1); g.strokePoints(zig, false);
   } else if (e.type === "drift"){
     g.fillStyle(WHITE, 0.35);
@@ -296,9 +355,10 @@ export function drawMonster(g, e, rx, ry, t){
   /* horns */
   if (e.big){
     for (const s of [-1, 1]){
-      const horn = [{ x: e.x + s * e.r * 0.5, y: e.y - e.r * 0.7 },
-                    { x: e.x + s * e.r * 0.7, y: e.y - e.r * 1.3 },
-                    { x: e.x + s * e.r * 0.2, y: e.y - e.r * 0.85 }];
+      const horn = poolTake(3);
+      horn[0].x = e.x + s * e.r * 0.5; horn[0].y = e.y - e.r * 0.7;
+      horn[1].x = e.x + s * e.r * 0.7; horn[1].y = e.y - e.r * 1.3;
+      horn[2].x = e.x + s * e.r * 0.2; horn[2].y = e.y - e.r * 0.85;
       fill(g, WHITE); g.fillPoints(horn, true);
       ink(g, 4); g.strokePoints(horn, true);
     }
@@ -310,10 +370,11 @@ export function drawMonster(g, e, rx, ry, t){
   fill(g, INK);
   g.fillCircle(e.x + dx / d * e.r * 0.18, e.y - e.r * 0.15 + dy / d * e.r * 0.18, e.r * 0.18);
   /* grin */
-  const grin = [];
-  for (let i = 0; i < 4; i++)
-    grin.push({ x: e.x - e.r * 0.35 + (i + 0.5) * e.r * 0.18,
-                y: e.y + e.r * (i % 2 ? 0.4 : 0.55) });
+  const grin = poolTake(4);
+  for (let i = 0; i < 4; i++){
+    grin[i].x = e.x - e.r * 0.35 + (i + 0.5) * e.r * 0.18;
+    grin[i].y = e.y + e.r * (i % 2 ? 0.4 : 0.55);
+  }
   g.lineStyle(3, INK, 1); g.strokePoints(grin, false);
 }
 export function drawBolt(g, e, t, H){
@@ -326,12 +387,17 @@ export function drawBolt(g, e, t, H){
     g.fillRect(e.x - 14 * k, e.y, 28 * k, H + 80);
     return;
   }
-  const pts = [];
-  let y = e.y, x = e.x;
-  pts.push({ x, y });
+  /* crack joints: a dry count first, so the pooled buffer is exactly the
+     length the strokes read (the joint count varies with the bolt width) */
+  let n = 1;
+  for (let y = e.y; y < e.y + 260 * k; y += 26 * k) n++;
+  const pts = poolTake(n);
+  let y = e.y, x = e.x, i = 0;
+  pts[0].x = x; pts[0].y = y;
   while (y < e.y + 260 * k){
     y += 26 * k; x += Math.sin(y * 0.35 + e.seed) * 16 * k;
-    pts.push({ x, y });
+    i++;
+    pts[i].x = x; pts[i].y = y;
   }
   g.lineStyle(7 * k, YELLOW, 1); g.strokePoints(pts, false);
   g.lineStyle(3 * k, WHITE, 1); g.strokePoints(pts, false);
@@ -340,6 +406,25 @@ export function drawBolt(g, e, t, H){
 /* ---------------- the god ---------------- */
 /* drawn in local space around his own centre and scaled by the view, so on a
    small screen his throne, face and bolt stay proportionate to the ship */
+/* every robe and face curve is the same local points every frame: templates
+   built once, filled and stroked straight from them */
+const GOD_ROBE = [...q(-24, 30, -26, -6, -14, -14, 6),
+                  ...q(-14, -14, 0, -20, 14, -14, 6),
+                  ...q(14, -14, 26, -6, 24, 30, 6)];
+const GOD_ARM_L = q(-14, -8, -26, 9, -26, 10, 6);
+const GOD_ARM_R = q(14, -8, 15, -6, 28, -20, 6);
+const GOD_NOSE = [];
+for (let i = 0; i <= 8; i++){
+  const an = 0.2 + (Math.PI - 0.4) * i / 8;
+  GOD_NOSE.push({ x: Math.cos(an) * 3.4, y: -36 + Math.sin(an) * 3.4 });
+}
+const GOD_MUS = [...q(-9, -31, 0, -26, 9, -31, 6),
+                 ...q(9, -31, 0, -34, -9, -31, 6)];
+const GOD_BEARD = [...q(-14, -32, -16, 4, 0, 10, 6),
+                   ...q(0, 10, 16, 4, 14, -32, 6),
+                   ...q(14, -32, 0, -24, -14, -32, 6)];
+const GOD_BOLT = [{ x: 30, y: -34 }, { x: 24, y: -20 },
+                  { x: 31, y: -20 }, { x: 22, y: -6 }];
 export function drawGod(g, god, t, s = 1){
   const a = god.alpha;
   const F = (c, al = 1) => g.fillStyle(c, al * a);
@@ -354,21 +439,13 @@ export function drawGod(g, god, t, s = 1){
   F(WHITE); g.fillCircle(0, 38, 30); S(INK, 5); g.strokeCircle(0, 38, 30);
   F(WHITE); g.fillCircle(34, 30, 26); S(INK, 5); g.strokeCircle(34, 30, 26);
   /* robed torso */
-  const robe = [
-    ...q(-24, 30, -26, -6, -14, -14, 6),
-    ...q(-14, -14, 0, -20, 14, -14, 6),
-    ...q(14, -14, 26, -6, 24, 30, 6),
-  ];
-  F(0xe8e4d8); g.fillPoints(robe, true);
-  S(INK, 5); g.strokePoints(robe, true);
+  F(0xe8e4d8); g.fillPoints(GOD_ROBE, true);
+  S(INK, 5); g.strokePoints(GOD_ROBE, true);
   /* arms: ink under-stroke then robe colour */
-  const arm = (x1, y1, x2, y2) => {
-    const pts = q(x1, y1, (x1 + x2) / 2 - 6, (y1 + y2) / 2 + 8, x2, y2, 6);
-    S(INK, 13); g.strokePoints(pts, false);
-    S(0xe8e4d8, 8); g.strokePoints(pts, false);
-  };
-  arm(-14, -8, -26, 10);
-  arm(14, -8, 28, -20);
+  S(INK, 13); g.strokePoints(GOD_ARM_L, false);
+  S(0xe8e4d8, 8); g.strokePoints(GOD_ARM_L, false);
+  S(INK, 13); g.strokePoints(GOD_ARM_R, false);
+  S(0xe8e4d8, 8); g.strokePoints(GOD_ARM_R, false);
   F(0xfcd7b0); g.fillCircle(-26, 12, 6); S(INK, 3); g.strokeCircle(-26, 12, 6);
   F(0xfcd7b0); g.fillCircle(29, -22, 6); S(INK, 3); g.strokeCircle(29, -22, 6);
   /* head + face */
@@ -381,26 +458,14 @@ export function drawGod(g, god, t, s = 1){
   F(WHITE); g.fillCircle(-6, -41, 3.4); S(INK, 2); g.strokeCircle(-6, -41, 3.4);
   F(WHITE); g.fillCircle(6, -41, 3.4); S(INK, 2); g.strokeCircle(6, -41, 3.4);
   F(INK); g.fillCircle(-6, -41, 1.6); g.fillCircle(6, -41, 1.6);
-  const nose = [];
-  for (let i = 0; i <= 8; i++){
-    const an = 0.2 + (Math.PI - 0.4) * i / 8;
-    nose.push({ x: Math.cos(an) * 3.4, y: -36 + Math.sin(an) * 3.4 });
-  }
-  S(0xd99b6c, 3); g.strokePoints(nose, false);
+  S(0xd99b6c, 3); g.strokePoints(GOD_NOSE, false);
   /* mustache */
-  const mus = [...q(-9, -31, 0, -26, 9, -31, 6),
-               ...q(9, -31, 0, -34, -9, -31, 6)];
-  F(WHITE); g.fillPoints(mus, true); S(INK, 3); g.strokePoints(mus, true);
+  F(WHITE); g.fillPoints(GOD_MUS, true); S(INK, 3); g.strokePoints(GOD_MUS, true);
   /* beard */
-  const beard = [...q(-14, -32, -16, 4, 0, 10, 6),
-                 ...q(0, 10, 16, 4, 14, -32, 6),
-                 ...q(14, -32, 0, -24, -14, -32, 6)];
-  F(WHITE); g.fillPoints(beard, true); S(INK, 4); g.strokePoints(beard, true);
+  F(WHITE); g.fillPoints(GOD_BEARD, true); S(INK, 4); g.strokePoints(GOD_BEARD, true);
   /* lightning bolt in the raised hand */
-  const boltPts = [{ x: 30, y: -34 }, { x: 24, y: -20 },
-                   { x: 31, y: -20 }, { x: 22, y: -6 }];
-  S(YELLOW, 6); g.strokePoints(boltPts, false);
-  S(WHITE, 2.5); g.strokePoints(boltPts, false);
+  S(YELLOW, 6); g.strokePoints(GOD_BOLT, false);
+  S(WHITE, 2.5); g.strokePoints(GOD_BOLT, false);
   g.scaleCanvas(1 / s, 1 / s);
   g.translateCanvas(-god.x, -gy);
 }
