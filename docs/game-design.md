@@ -233,9 +233,15 @@ radius, shadow and padding, and two flex stacks place them — the left column
 (mission chip, phase label, telemetry) and the right column (hearts, shield
 tag, util buttons). The mission chip carries the ship's **meatball
 insignia** as inline SVG beside `HOOMAN-1`; the phase label shows the
-**live altitude**; the top-center box carries the **score** — the flown
+**live altitude** and dresses for the regime — neutral white on the pad
+and while paused, a dark navy chip with yellow text in deep space (alt ≥
+`GOD_ALT`), a golden chip with a warm glow while the god holds the stage —
+and never wraps: long localized lines clip to an ellipsis so they never
+reach the score box; the top-center box carries the **score** — the flown
 kilometres plus flown seconds, counting up from liftoff — with the best
-score under it; the controls hint bar is bottom, the help card bottom-right.
+score under it; the controls hint bar is bottom, the help card bottom-right,
+raised above the title and game-over cards so H shows it crisp over the
+dim veil.
 The **telemetry panel** (left column, under the chip) reads ALT (km),
 SPD, V/S and HS in km/s on the game scale (1 km = 60 px), and **G** — the
 ship's **proper acceleration in g**: an accelerometer's truth, so it reads
@@ -250,7 +256,9 @@ value, unit): rows without a gauge leave the gauge cell empty, so every
 number and unit sits in one shared column.
 "press SPACE to launch" is a high-contrast chip under the title card (on
 touch devices it reads "tap anywhere to launch"). The score only counts
-after liftoff.
+after liftoff. A hurt and a crash landing pulse a soft red edge vignette
+across the stage (~350 ms in and out); a shield absorbing the hit keeps
+its white flash instead.
 
 The HUD rescales at ≤900 px with one compact token set (smaller gutter,
 gap, border and fonts), the keyboard hint bar is replaced by the touch pad,

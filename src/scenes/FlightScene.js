@@ -11,7 +11,7 @@ import {
 import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
 import { meta } from "../state.js";
-import { showOverlay, setOverCard, updateHud, toggleHelp, hudTopBottom } from "../ui/hud.js";
+import { showOverlay, setOverCard, updateHud, toggleHelp, hudTopBottom, hitFlash } from "../ui/hud.js";
 import { t } from "../ui/i18n.js";
 import { onAction } from "../ui/actions.js";
 import { touch } from "../ui/controls.js";
@@ -680,6 +680,7 @@ export class FlightScene extends Phaser.Scene {
     run.hearts--; run.invuln = 2;
     SFX.hit();
     this.cameras.main.shake(200, 0.012);
+    hitFlash();
     if (run.hearts <= 0) this.die();
   }
 
@@ -738,6 +739,7 @@ export class FlightScene extends Phaser.Scene {
     run.hearts--; run.invuln = 2;
     SFX.hit();
     this.cameras.main.shake(300, 0.02);
+    hitFlash();
     this.boomAt(R.x, R.y, 0.45);
     if (run.hearts <= 0){ this.die("title.crash"); return; }
     const W = this.scale.width, H = this.scale.height;

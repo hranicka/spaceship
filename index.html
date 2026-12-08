@@ -19,6 +19,13 @@
   #game{position:absolute;inset:0;}
   #game canvas{display:block;}
 
+  /* hit vignette: a soft red edge flash over the canvas, under the HUD */
+  #vignette{position:absolute;inset:0;z-index:9;pointer-events:none;opacity:0;
+    box-shadow:inset 0 0 7vmax 2vmax rgba(230,51,41,.6),
+               inset 0 0 16vmax 3vmax rgba(230,51,41,.28);}
+  #vignette.hit{animation:vignetteHit .35s ease-out;}
+  @keyframes vignetteHit{0%{opacity:0}22%{opacity:1}100%{opacity:0}}
+
   /* ---------- HUD: two stacks on one scale ---------- */
   #hud{position:absolute;inset:0;pointer-events:none;z-index:10;user-select:none;}
   /* left column (mission, phase, telemetry) and right column (hearts,
@@ -34,7 +41,13 @@
   #mission{background:var(--yellow);padding:6px 14px;font-size:var(--fs-chip);}
   /* the mission chip carries the ship's insignia, lettered like the hull badge */
   #mission svg{width:40px;height:40px;vertical-align:-12px;margin-right:8px;}
-  #phase{background:#fff;padding:6px 14px;font-size:var(--fs-chip);}
+  #phase{background:#fff;padding:6px 14px;font-size:var(--fs-chip);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw;}
+  /* the chip dresses for the regime: deep space navy, the god's visit
+     golden; the pad and the pause keep the neutral white */
+  #phase.deep{background:#0d2149;color:var(--yellow);}
+  #phase.god{background:var(--yellow);
+    box-shadow:0 0 12px 3px rgba(255,210,63,.6),var(--shadow);}
 
   /* telemetry: altitude + speed gauges under the phase chip */
   #tele{background:rgba(0,0,0,.45);padding:8px 12px;font-family:var(--comic);
@@ -106,7 +119,7 @@
     padding:10px 26px;text-shadow:2px 2px 0 var(--ink);
     animation:hintPulse 1.8s ease-in-out infinite alternate;}
   @keyframes hintPulse{from{opacity:1}to{opacity:.55}}
-  #help{position:absolute;bottom:52px;right:14px;z-index:15;max-width:250px;
+  #help{position:absolute;bottom:52px;right:14px;z-index:25;max-width:250px;
     background:rgba(255,255,255,.94);border:5px solid var(--ink);border-radius:14px;
     padding:10px 14px;font-size:13px;line-height:1.6;box-shadow:4px 4px 0 rgba(0,0,0,.35);}
   #help kbd{background:var(--ink);color:var(--yellow);border-radius:5px;padding:0 6px;
@@ -215,6 +228,7 @@
 <body>
 <div id="stage">
   <div id="game"></div>
+  <div id="vignette"></div>
 
   <div id="hud">
     <div id="hudLeft">

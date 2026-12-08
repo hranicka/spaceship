@@ -6,7 +6,7 @@ import { t, num, fmtTime } from "./i18n.js";
 const $ = id => document.getElementById(id);
 const el = {
   phase: $("phase"), time: $("time"), best: $("best"), hearts: $("hearts"),
-  shield: $("shieldTag"), start: $("start"), over: $("over"), help: $("help"),
+  vignette: $("vignette"), shield: $("shieldTag"), start: $("start"), over: $("over"), help: $("help"),
   overTitle: $("overTitle"), overKm: $("overKm"), overScore: $("overScore"),
   overBest: $("overBest"),
   board: $("board"), boardList: $("boardList"), boardForm: $("boardForm"),
@@ -126,6 +126,14 @@ function bump(node){
   node.classList.add("bump");
 }
 
+/* one soft red edge flash per hurt, restarted the same way */
+export function hitFlash(){
+  const v = el.vignette;
+  v.classList.remove("hit");
+  void v.offsetWidth;                  // reflow so the animation restarts
+  v.classList.add("hit");
+}
+
 /* signed center-origin bar: positive fills right, negative left */
 function bar(key, i, v, max){
   const w = Math.round(Math.min(50, Math.abs(v) / max * 50) * 20) / 20;
@@ -154,6 +162,10 @@ export function updateHud(run){
     el.shield.style.display = shielded ? "block" : "none";
   }
   put("phase", el.phase, run.paused ? t("phase.paused") : phaseLabel(run));
+  /* the chip dresses for the regime: gold while the god holds the stage,
+     navy in deep space, neutral on the pad and while paused */
+  cls("regime", el.phase, run.paused ? "" : run.god ? "god"
+    : run.alt >= GOD_ALT ? "deep" : "");
   syncButtons(run.paused);
   /* telemetry: speed in km/s on the game scale (1 km = 60 px); G is the
      proper acceleration the sim reports (every force but gravity) */
