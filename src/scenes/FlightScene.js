@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { KM_PX, CAM, GOD_ALT, GOD_LINES, FONT, SKY_CLEAR, rnd, clamp, INK, WHITE,
+import { KM_PX, camZone, CAM_LAG, GOD_ALT, GOD_LINES, FONT, SKY_CLEAR, rnd, clamp, INK, WHITE,
          padCamY, padGroundY, viewScale, SHIP_EXT, pressureAt, SPOOL_START, SPOOL_TAU } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
@@ -32,6 +32,7 @@ export class FlightScene extends Phaser.Scene {
          spawned entity to the new one in the same step */
       if (this.world && sz !== this.sz) this.world.rescale(this.sz, sz);
       this.sz = sz;
+      this.zone = camZone(w, h);
       this.hudTop = hudTopBottom(w * 0.3 - 90, w * 0.7 + 90);
       const ctl = document.getElementById("ctl");
       const cr = ctl && ctl.getBoundingClientRect();
@@ -58,7 +59,7 @@ export class FlightScene extends Phaser.Scene {
       groundY: padGroundY(H, this.sz), R: makeRocket(W, H),
     };
     this.world = new World();
-    this.camOff = { x: 0, y: padCamY(H) };   // the shared pad framing
+    this.camOff = { x: 0, y: padCamY(W, H) };   // the shared pad framing
     /* the opening sky: clouds already on screen — the count runs under a
        lived-in sky, and the birds join it from T-1 */
     this.cameras.main.setScroll(this.camOff.x, this.camOff.y);
@@ -452,14 +453,15 @@ export class FlightScene extends Phaser.Scene {
     return d;
   }
 
-  /* platformer camera: a dead zone around the screen centre. Inside it the
+  /* platformer camera: a dead zone below the screen centre. Inside it the
      camera holds still and the ship roams free; outside it the camera glides
      after the ship toward the position that re-frames it at the zone edge.
      The zone is reshaped by the framing margins — the borders, the top HUD
      band and the touch pad — and the ease rate grows with the ship's speed,
-     so the steady-state lag of a sustained climb or strafe (|v|/k) never
-     eats the room left inside the zone: the ship always stays a ship-length
-     inside every edge and below the HUD, at any viewport size */
+     so the steady-state lag (|v|/k) never eats the room left inside the zone.
+     The climb budget is capped (CAM_LAG), so a sustained climb frames the
+     ship just above the zone edge — never riding the HUD margin — and the
+     live sky above it stays open */
   stepCamera(dt, W, H){
     const run = this.run, R = run.R;
     const cam = this.camOff;
@@ -468,7 +470,7 @@ export class FlightScene extends Phaser.Scene {
        never pans; a resize re-frames live */
     if (run.onPad){
       cam.x = 0;
-      cam.y = R.y - H * CAM.y1;
+      cam.y = R.y - H * this.zone.y1;
       this.cameras.main.setScroll(cam.x, cam.y);
       return;
     }
@@ -481,11 +483,13 @@ export class FlightScene extends Phaser.Scene {
     /* the reshaped zone keeps at least a sliver of room (24 px) between its
        edges and the margins, so the lag budget below is never negative; on
        a viewport too short for both, the zone wins and the margins give */
-    const zy0 = Math.max(H * CAM.y0, mTop + 24);
-    const zy1 = Math.max(Math.min(H * CAM.y1, H - mBot - 24), zy0 + 24);
-    const zx0 = Math.max(W * CAM.x0, mSide + 24);
-    const zx1 = Math.max(Math.min(W * CAM.x1, W - mSide - 24), zx0 + 24);
-    const roomUp = zy0 - mTop;
+    const zy0 = Math.max(H * this.zone.y0, mTop + 24);
+    const zy1 = Math.max(Math.min(H * this.zone.y1, H - mBot - 24), zy0 + 24);
+    const zx0 = Math.max(W * this.zone.x0, mSide + 24);
+    const zx1 = Math.max(Math.min(W * this.zone.x1, W - mSide - 24), zx0 + 24);
+    /* the climb lag budget is capped: a sustained climb eats at most CAM_LAG
+       of the room above the zone edge, so the ship never rides the margin */
+    const roomUp = Math.min(zy0 - mTop, CAM_LAG);
     const roomDown = Math.max(24, (H - mBot) - zy1);
     let kyRate = Math.max(4.5, 3600 / H);
     if (R.vy < 0) kyRate = Math.max(kyRate, -R.vy / roomUp);
@@ -690,7 +694,7 @@ export class FlightScene extends Phaser.Scene {
     a.held = true; a.a = 1; a.landed = false;
     /* cut the camera back to the pad framing — the world below is thousands
        of px up, and the flash/shake/boom hide the cut */
-    this.camOff.x = 0; this.camOff.y = padCamY(H);
+    this.camOff.x = 0; this.camOff.y = padCamY(W, H);
   }
 
   /* the first liftoff drops the crew arm: it tumbles down onto the launch

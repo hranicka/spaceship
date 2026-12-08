@@ -28,7 +28,7 @@ export class TitleScene extends Phaser.Scene {
     /* a cloud-only sky: clouds already on screen before the countdown ever
        starts, drifting across until the flight takes over */
     this.world = new World({ birds: false });
-    const scy = padCamY(this.scale.height);
+    const scy = padCamY(this.scale.width, this.scale.height);
     this.world.seedClouds(3, 0, this.scale.width, scy, scy + this.scale.height,
                           padGroundY(this.scale.height, this.sz) - SKY_CLEAR,
                           this.sz);
@@ -57,7 +57,7 @@ export class TitleScene extends Phaser.Scene {
     /* the shared pad framing: the rocket rests exactly where the flight
        scene docks it — on the dead zone's bottom edge — so starting never
        re-frames or moves the ship */
-    const scy = padCamY(H);
+    const scy = padCamY(W, H);
     this.cameras.main.setScroll(0, scy);
     /* the cloud sky drifts on: clouds cross the view from the sides while
        the launch site waits */

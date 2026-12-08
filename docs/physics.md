@@ -181,8 +181,11 @@ every departure from the real physics is deliberate:
 ## 5. Camera — platformer dead zone
 
 `stepCamera` in `FlightScene` keeps the ship framed the way platformers keep
-the player: a **dead zone** around the screen centre
-(`CAM` in `config.js`: x 30–70 %, y 30–66 % of the viewport).
+the player: a **dead zone below the middle of the screen** (`camZone` in
+`config.js`: x 30–70 %, y 36–72 % of the viewport — y 44–80 % on phone-class
+views, short side under 620 px). The band sits low so the sky that falls,
+drifts and hunts from above — birds, clouds, aliens, bolts — has a long
+runway over the ship's head instead of crowding its top edge.
 
 - **Inside the zone** the camera holds still — small movements never pan the
   view, the ship roams freely within it.
@@ -192,6 +195,9 @@ the player: a **dead zone** around the screen centre
   the steady-state lag `|v|/k` of a sustained climb, dive or strafe never
   eats the room between the zone edge and the framing margin: at any viewport
   size a boosted climb or a hard strafe still leaves the ship fully on screen.
+  The climb budget is **capped** (`CAM_LAG`, 40 px) — a sustained climb frames
+  the ship at most that far above the zone's top edge, so the live sky above
+  it never collapses toward the HUD band.
   Approaching a corner is just both axes easing at once: **no wall, no snap**,
   and the flight itself is never touched — the ship's world position and
   velocity integrate undisturbed.
@@ -201,12 +207,13 @@ the player: a **dead zone** around the screen centre
   the **touch pad** — so the ship never hides behind a panel or a thumb. The
   zone edges move to respect the margins with at least a 24 px sliver of lag
   room, and the **velocity lead** (≤ 30 px) only spends room the margins
-  leave. On a phone that means the camera locks onto a climbing ship just
-  under the HUD instead of letting it crawl into the top border.
+  leave. The margins are the hard boundary — the ship never crosses one — but
+  the capped climb budget keeps a climbing ship far below them, near the zone
+  edge instead of riding the HUD band.
 - **Docked on the pad the camera holds the pad framing** (`padCamY`): the
-  rocket rests exactly on the dead zone's bottom edge, so title and flight
-  frame the launch site identically and **liftoff never pans** — the camera
-  stays put until the ship climbs out of the zone.
+  rocket rests exactly on the dead zone's bottom edge — wherever the band
+  sits — so title and flight frame the launch site identically and **liftoff
+  never pans** — the camera stays put until the ship climbs out of the zone.
 - A **crash landing cuts the camera** back to the pad framing under the
   flash/shake/boom — the pad is thousands of px up after a long climb, and
   the cut is hidden by the effects.

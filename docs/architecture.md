@@ -23,7 +23,7 @@ Stack, layout and the rules the code lives by. For gameplay see
 index.html            DOM stage: HUD, overlays, touch pad markup
 src/
   main.js             Phaser game boot (Canvas, scenes, debug hooks)
-  config.js           shared tuning + palette (constants, SKY, CAM, FONT…)
+  config.js           shared tuning + palette (constants, SKY, camZone, FONT…)
   state.js            meta state: best time / distance / score + named
                       leaderboard (localStorage)
   sim/

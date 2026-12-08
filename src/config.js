@@ -13,8 +13,19 @@ export const GOD_ALT = 100;
 export const BOOST_CAP = 1.35;
 /* camera dead zone, fractions of the viewport: the ship roams freely inside
    it while the camera holds still; outside it the camera glides after the
-   ship (platformer-style), so there are no walls anywhere */
-export const CAM = { x0: 0.3, x1: 0.7, y0: 0.3, y1: 0.66 };
+   ship (platformer-style), so there are no walls anywhere. The vertical band
+   sits below the middle of the view everywhere — clear of the top edge — and
+   much lower on phone-class views (short side under 620 px), so the sky that
+   falls, drifts and hunts from above gets a long runway over the ship's head */
+export const camZone = (W, H) => {
+  const y0 = Math.min(W, H) < 620 ? 0.44 : 0.36;
+  return { x0: 0.3, x1: 0.7, y0, y1: y0 + 0.36 };
+};
+
+/* the climb lag budget: the camera ease grows with the ship's speed, but a
+   sustained climb frames the ship at most this far above the zone's top
+   edge — the live sky above the ship never collapses onto the HUD band */
+export const CAM_LAG = 40;
 
 /* view scale: small viewports draw and collide the ship and the sky entities
    smaller, so a phone screen stays readable — 1 on desktop-class views,
@@ -29,9 +40,9 @@ export const SHIP_EXT = { x: 44, top: 62, bottom: 51 };
 
 /* the pad framing shared by title and flight: the docked rocket (centre
    196 px above the viewport bottom) rests exactly on the dead zone's bottom
-   edge, so both scenes frame the launch site identically and liftoff never
-   pans the camera */
-export const padCamY = H => H - 196 - H * CAM.y1;
+   edge — wherever the band sits — so both scenes frame the launch site
+   identically and liftoff never pans the camera */
+export const padCamY = (W, H) => H - 196 - H * camZone(W, H).y1;
 
 /* the ground line under a docked rocket: the launch table meets the ship's
    tail at any view scale (s = 1 is the classic 76 px centre-to-ground gap) */

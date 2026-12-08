@@ -1,7 +1,7 @@
 /* headless simulation test for the engine-agnostic sim layer */
 import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt, SPOOL_START,
          pressureAt, PRESSURE_T0, PRESSURE_TAU, MON_CAP, viewScale, VIEW_MIN,
-         padGroundY } from "./src/config.js";
+         padGroundY, camZone, padCamY, CAM_LAG } from "./src/config.js";
 import { makeRocket, stepRocket } from "./src/sim/physics.js";
 import { World, shipHits } from "./src/sim/world.js";
 
@@ -645,6 +645,24 @@ while (altD > 0 && tD < 150){
 ok(Math.abs(Rdive.vy - 187) < 8 && tD > 55 && tD < 110,
    "the 90 km dive re-enters slowly at terminal (" + Math.round(Rdive.vy) +
    " px/s after " + tD.toFixed(0) + " s)");
+
+/* camera framing: the dead zone sits below the middle of the view — much
+   lower on phone-class views — and the pad framing rests the docked rocket
+   exactly on the zone's bottom edge at any viewport */
+const zd = camZone(1280, 800), zp = camZone(390, 844), zl = camZone(844, 390);
+ok(zd.y0 > 0.3 && zd.y1 > 0.66 && zp.y0 > zd.y0 + 0.05 && zp.y1 > zd.y1 + 0.05,
+   "the dead zone sits below the old centre band, and much lower on phones");
+ok(zl.y0 === zp.y0 && zl.y1 === zp.y1, "landscape phones share the phone band");
+ok(Math.abs((zd.y1 - zd.y0) - (zp.y1 - zp.y0)) < 1e-12 && zd.x0 === zp.x0 && zd.x1 === zp.x1,
+   "the band keeps its height and the lateral band is shared");
+ok(CAM_LAG > 0 && CAM_LAG < 120, "the climb lag cap is a small positive budget (" +
+   CAM_LAG + " px)");
+let padOk = true;
+for (const [w, h] of [[1280, 800], [390, 844], [844, 390], [640, 480]]){
+  const z = camZone(w, h);
+  if (Math.abs(((h - 196) - padCamY(w, h)) - h * z.y1) > 1e-9) padOk = false;
+}
+ok(padOk, "the pad framing rests the docked rocket on the zone's bottom edge");
 
 console.log(fails === 0 ? "ALL SIM TESTS PASSED" : fails + " SIM TESTS FAILED");
 process.exit(fails === 0 ? 0 : 1);
