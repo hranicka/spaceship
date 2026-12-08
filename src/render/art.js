@@ -369,7 +369,7 @@ export function drawMonster(g, e, rx, ry, t){
   }
   /* body */
   fill(g, c); g.fillEllipse(e.x, e.y, e.r * 2, e.r * 1.7);
-  ink(g, 5); g.strokeEllipse(e.x, e.y, e.r * 2, e.r * 1.7);
+  ink(g, Math.max(2.5, 5 * k)); g.strokeEllipse(e.x, e.y, e.r * 2, e.r * 1.7);
   /* type accents, all inside the body ellipse: hunter fin spikes, the
      zig's yellow stripe, the drifter's lighter spots */
   if (e.type === "hunter"){
@@ -403,19 +403,19 @@ export function drawMonster(g, e, rx, ry, t){
       horn[1].x = e.x + s * e.r * 0.7; horn[1].y = e.y - e.r * 1.3;
       horn[2].x = e.x + s * e.r * 0.2; horn[2].y = e.y - e.r * 0.85;
       fill(g, WHITE); g.fillPoints(horn, true);
-      ink(g, 4); g.strokePoints(horn, true);
+      ink(g, Math.max(2, 4 * k)); g.strokePoints(horn, true);
     }
   }
   /* eye looking at the rocket */
   const dx = rx - e.x, dy = ry - e.y, d = Math.hypot(dx, dy) || 1;
   fill(g, WHITE); g.fillCircle(e.x, e.y - e.r * 0.15, e.r * 0.45);
-  ink(g, 4); g.strokeCircle(e.x, e.y - e.r * 0.15, e.r * 0.45);
+  ink(g, Math.max(2, 4 * k)); g.strokeCircle(e.x, e.y - e.r * 0.15, e.r * 0.45);
   fill(g, INK);
   g.fillCircle(e.x + dx / d * e.r * 0.18, e.y - e.r * 0.15 + dy / d * e.r * 0.18, e.r * 0.18);
   if (e.type === "hunter"){
-    g.lineStyle(3.5 * k, INK, 1);
-    g.lineBetween(e.x - e.r * 0.42, e.y - e.r * 0.52, e.x - e.r * 0.04, e.y - e.r * 0.36);
-    g.lineBetween(e.x + e.r * 0.42, e.y - e.r * 0.52, e.x + e.r * 0.04, e.y - e.r * 0.36);
+    g.lineStyle(Math.max(2, 3.2 * k), INK, 1);
+    g.lineBetween(e.x - e.r * 0.42, e.y - e.r * 0.54, e.x - e.r * 0.04, e.y - e.r * 0.39);
+    g.lineBetween(e.x + e.r * 0.42, e.y - e.r * 0.54, e.x + e.r * 0.04, e.y - e.r * 0.39);
   }
   /* grin */
   const grin = poolTake(4);
@@ -423,7 +423,7 @@ export function drawMonster(g, e, rx, ry, t){
     grin[i].x = e.x - e.r * 0.35 + (i + 0.5) * e.r * 0.18;
     grin[i].y = e.y + e.r * (i % 2 ? 0.4 : 0.55);
   }
-  g.lineStyle(3, INK, 1); g.strokePoints(grin, false);
+  g.lineStyle(Math.max(2, 3 * k), INK, 1); g.strokePoints(grin, false);
 }
 export function drawBolt(g, e, t, H){
   /* the column and the crack scale with the bolt's own width, so on a small

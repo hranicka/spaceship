@@ -745,7 +745,10 @@ export class FlightScene extends Phaser.Scene {
      the blessing line — then departs upward; flight resumes */
   stepGod(dt, H){
     const run = this.run, g = run.god;
-    if (!g) return;
+    if (!g){
+      if (this.bubble.visible){ this.bubble.setVisible(false); this.gBub.clear(); }
+      return;
+    }
     const R = run.R;
     /* the act: four speech lines (1.5 s each), the warned volley right after
        the speech, the blessing line + shield after the volley on blessed
