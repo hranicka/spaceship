@@ -33,6 +33,8 @@ npm run standalone # emits dist-standalone/play.html — the whole game in one f
 | `P` / `M` / `H` / `R` | pause / mute / help / restart |
 
 Touch devices get an on-screen pad (shown on coarse pointers / first touch).
+The interface follows the browser's language — a `cs*` locale gets Czech,
+every other browser English.
 
 ## Play & ship
 

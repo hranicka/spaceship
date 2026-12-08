@@ -3,7 +3,12 @@ import { TitleScene } from "./scenes/TitleScene.js";
 import { FlightScene } from "./scenes/FlightScene.js";
 import { OverScene } from "./scenes/OverScene.js";
 import { initControls } from "./ui/controls.js";
+import { initLang, applyLang } from "./ui/i18n.js";
 import { SFX } from "./audio/sfx.js";
+
+/* the browser's locale picks the UI language before anything draws text */
+initLang();
+applyLang();
 
 const game = new Phaser.Game({
   /* Canvas renderer: the whole scene is immediate-mode 2D vector art

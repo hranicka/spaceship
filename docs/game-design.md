@@ -258,6 +258,13 @@ frames the ship below the whole top band — the DOM publishes the bottom of
 the panels that reach into the ship's column (`hudTopBottom`) — so the
 flight never hides behind a panel on any screen.
 
+The interface speaks the browser's language: a `cs*` locale gets Czech,
+every other browser English — picked once at boot, no in-game switch.
+Every string follows it (phase chip, telemetry labels, key hints, help
+card, title and game-over cards, the god's speech) and the numbers take
+the locale's decimal comma, so both languages always read the same facts;
+the ship's name, the unit symbols and the key caps stay as they are.
+
 ## 7. Visual style
 
 Comic-book style: thick dark ink outlines (`#2b1d0e`), flat saturated fills,

@@ -1,9 +1,10 @@
-/* headless simulation test for the engine-agnostic sim layer */
+/* headless suite: the engine-agnostic sim layer plus the UI locale parity */
 import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt, SPOOL_START,
          pressureAt, PRESSURE_T0, PRESSURE_TAU, MON_CAP, viewScale, VIEW_MIN,
          padGroundY, camZone, padCamY, CAM_LAG } from "./src/config.js";
 import { makeRocket, stepRocket } from "./src/sim/physics.js";
 import { World, shipHits } from "./src/sim/world.js";
+import { LOCALES, t as tr, setLang, detectLang, num, fmtTime } from "./src/ui/i18n.js";
 
 const W = 1280, H = 800;
 const dt = 1 / 60;
@@ -663,6 +664,23 @@ for (const [w, h] of [[1280, 800], [390, 844], [844, 390], [640, 480]]){
   if (Math.abs(((h - 196) - padCamY(w, h)) - h * z.y1) > 1e-9) padOk = false;
 }
 ok(padOk, "the pad framing rests the docked rocket on the zone's bottom edge");
+
+/* locale: both dictionaries cover the same keys, the browser's tags pick
+   the language, and numbers follow the locale decimal comma */
+const enKeys = Object.keys(LOCALES.en).sort(), csKeys = Object.keys(LOCALES.cs).sort();
+ok(enKeys.length === csKeys.length && enKeys.every((k, i) => k === csKeys[i]),
+   "the cs dictionary covers exactly the en keys");
+ok(detectLang(["cs-CZ", "en-US"]) === "cs" && detectLang(["en-US"]) === "en" &&
+   detectLang(["sk-SK"]) === "en" && detectLang([]) === "en",
+   "only Czech browser tags pick cs, the rest of the world en");
+setLang("cs");
+ok(fmtTime(12.25) === "T+12,3 s" && num(7.25) === "7,3" &&
+   tr("phase.over") === "KONEC HRY" && tr("phase.ascent", { n: 12 }) === "STOUPÁNÍ — 12 KM",
+   "cs writes the decimal comma and fills {n} placeholders");
+setLang("en");
+ok(fmtTime(12.25) === "T+12.3s" && num(7.25) === "7.3" && tr("phase.over") === "GAME OVER",
+   "en keeps dots and the original strings");
+ok(tr("no.such.key") === "no.such.key", "an unknown key renders as itself");
 
 console.log(fails === 0 ? "ALL SIM TESTS PASSED" : fails + " SIM TESTS FAILED");
 process.exit(fails === 0 ? 0 : 1);

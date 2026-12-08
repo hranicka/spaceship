@@ -118,11 +118,6 @@ export const SKY = [
   [400, [  2,   3,  12], [  6,   8,  20]],
 ];
 
-export const GOD_LINES = [
-  "MORTAL CHILD…", "THIS SKY IS MINE.", "BEHOLD:",
-  "DODGE MY BOLTS!", "BE BLESSED, SMALL ONE.",
-];
-
 export const MON_HUES = [280, 120, 20, 340];
 
 /* deep-space pressure: the field heats up the longer the run goes on —
@@ -136,4 +131,3 @@ export const pressureAt = t => Math.max(0, (t - PRESSURE_T0) / PRESSURE_TAU);
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const fmtTime = s => "T+" + s.toFixed(1) + "s";

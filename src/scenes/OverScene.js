@@ -3,6 +3,7 @@ import { drawStars } from "../render/art.js";
 import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
 import { showOverlay, setOverCard, syncButtons } from "../ui/hud.js";
+import { t } from "../ui/i18n.js";
 import { onAction } from "../ui/actions.js";
 
 /* game-over card over a quiet star field — the laugh answers the wreck as the
@@ -12,7 +13,7 @@ export class OverScene extends Phaser.Scene {
   init(data){ this.cardData = data || {}; }
   create(){
     showOverlay("over");          // before the card fills: the name input
-    setOverCard(this.cardData.title || "GAME OVER", this.cardData.time || 0,
+    setOverCard(t(this.cardData.title || "title.over"), this.cardData.time || 0,
                  this.cardData.dist || 0, this.cardData.score || 0);
     this.sky = new Sky(this);
     this.gSky = this.add.graphics().setDepth(1);

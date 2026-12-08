@@ -42,7 +42,9 @@ src/
                       measure the camera frames against (hudTopBottom)
     actions.js        one action bus (start/pause/mute/help/restart)
     controls.js       on-screen pad + hold-the-sky touch state
-sim.test.mjs          headless simulation suite (npm test)
+    i18n.js           language tables (en / cs), t() lookups, locale numbers,
+                      the boot-time browser-locale pick
+sim.test.mjs          headless suite: sim layer + locale parity (npm test)
 ```
 
 ## 3. Scenes & run state
@@ -148,6 +150,13 @@ and HUD from scratch.
 UI actions (start / pause / mute / help / restart) flow through
 `src/ui/actions.js`, so keyboard handlers, utility buttons and overlay taps
 share one handler per scene; subscribers unsubscribe on scene shutdown.
+The UI language is picked once at boot from the browser's locale
+(`src/ui/i18n.js`): any `cs*` tag gets Czech, everything else English. Both
+dictionaries hold the same keys — the suite checks parity — static DOM text
+carries `data-i18n` / `data-i18n-title` / `data-i18n-aria` / `data-i18n-ph`
+attributes that `applyLang` fills once, dynamic strings and the game-over
+titles go through `t()` (titles travel as keys through the Over scene), and
+numbers follow the locale decimal comma (`num`, `fmtTime`).
 Touch controls (`src/ui/controls.js`) expose a plain state object — the pad
 buttons plus the held point in the sky for touch-to-fly — merged with the
 keyboard state each frame; both schemes are always equivalent, and the

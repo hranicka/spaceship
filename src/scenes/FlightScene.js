@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { KM_PX, camZone, CAM_LAG, GOD_ALT, GOD_LINES, FONT, SKY_CLEAR, rnd, clamp, INK, WHITE,
+import { KM_PX, camZone, CAM_LAG, GOD_ALT, FONT, SKY_CLEAR, rnd, clamp, INK, WHITE,
          padCamY, padGroundY, viewScale, SHIP_EXT, pressureAt, SPOOL_START, SPOOL_TAU,
          FLY_ZONE } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
@@ -12,6 +12,7 @@ import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
 import { meta } from "../state.js";
 import { showOverlay, setOverCard, updateHud, toggleHelp, hudTopBottom } from "../ui/hud.js";
+import { t } from "../ui/i18n.js";
 import { onAction } from "../ui/actions.js";
 import { touch } from "../ui/controls.js";
 
@@ -567,8 +568,8 @@ export class FlightScene extends Phaser.Scene {
       }
       /* the speech: the four opening lines, then — on a blessed visit — the
          blessing line once the volley is loose */
-      const line = GOD_LINES[run.godBless && run.godTimer >= blessAt ? 4
-        : Math.min(3, Math.floor(run.godTimer / 1.5))];
+      const line = t("god." + (run.godBless && run.godTimer >= blessAt ? 4
+        : Math.min(3, Math.floor(run.godTimer / 1.5))));
       /* bubble under the cloud throne, tail pointing up at the god;
          hidden until he has descended into view (screen space) */
       const vis = g.y - this.cameras.main.scrollY > 40;
@@ -664,7 +665,8 @@ export class FlightScene extends Phaser.Scene {
   }
 
   /* the last heart: the ship goes up as a bomb — fireball, flash and shake —
-     and the game-over card follows only once the explosion has played out */
+     and the game-over card follows only once the explosion has played out;
+     msg is an i18n key for the card title */
   die(msg){
     const run = this.run;
     if (run.phase === "dying" || run.phase === "over") return;
@@ -695,7 +697,7 @@ export class FlightScene extends Phaser.Scene {
     SFX.hit();
     this.cameras.main.shake(300, 0.02);
     this.boomAt(R.x, R.y, 0.45);
-    if (run.hearts <= 0){ this.die("CRASH LANDING"); return; }
+    if (run.hearts <= 0){ this.die("title.crash"); return; }
     const W = this.scale.width, H = this.scale.height;
     run.onPad = true;
     R.x = W / 2; R.vx = 0; R.vy = 0; R.rv = 0; R.ang = 0;
@@ -779,7 +781,7 @@ export class FlightScene extends Phaser.Scene {
     SFX.kill();
     const newBest = meta.submit(run.time, run.dist);
     this.scene.start("Over", {
-      title: msg || (newBest ? "NEW BEST!" : "GAME OVER"),
+      title: msg || (newBest ? "title.newBest" : "title.over"),
       time: run.time,
       dist: run.dist,
       score: meta.score(run.time, run.dist),

@@ -1,6 +1,7 @@
-import { fmtTime, GOD_ALT } from "../config.js";
+import { GOD_ALT } from "../config.js";
 import { meta } from "../state.js";
 import { SFX } from "../audio/sfx.js";
+import { t, num, fmtTime } from "./i18n.js";
 
 const $ = id => document.getElementById(id);
 const el = {
@@ -70,13 +71,13 @@ function renderBoard(fresh){
   if (!meta.board.length){
     const li = document.createElement("li");
     li.className = "empty";
-    li.textContent = "no flights logged yet";
+    li.textContent = t("board.empty");
     el.boardList.appendChild(li);
     return;
   }
   meta.board.forEach(e => {
     const li = document.createElement("li");
-    li.textContent = e.name + " — " + e.score + "  (" + e.dist + " km, " +
+    li.textContent = e.name + " — " + e.score + "  (" + num(e.dist) + " km, " +
                      fmtTime(e.time) + ")";
     if (fresh && e === fresh) li.classList.add("new");
     el.boardList.appendChild(li);
@@ -85,11 +86,11 @@ function renderBoard(fresh){
 
 export function setOverCard(title, time, dist, score){
   el.overTitle.textContent = title;
-  el.overKm.textContent = "you flew " + (dist || 0).toFixed(1) + " km in " +
-                          fmtTime(time || 0);
-  el.overScore.textContent = "score " + (score || 0) + "  (km + s)";
-  el.overBest.textContent = "best: " + fmtTime(meta.best) + " · " +
-    meta.bestDist.toFixed(1) + " km · score " + meta.bestScore;
+  el.overKm.textContent = t("over.km", { km: num(dist || 0), t: fmtTime(time || 0) });
+  el.overScore.textContent = t("over.score", { n: score || 0 });
+  el.overBest.textContent = t("over.best", { t: fmtTime(meta.best),
+                                             km: num(meta.bestDist),
+                                             s: meta.bestScore });
   overRun = { time: time || 0, dist: dist || 0, score: score || 0 };
   el.board.classList.remove("done");
   el.boardName.value = meta.lastName;
@@ -139,7 +140,7 @@ function bar(key, i, v, max){
 export function updateHud(run){
   /* the big number is the score this run is flying right now: km + s */
   put("time", el.time, String(meta.score(run.time, run.dist)));
-  put("best", el.best, "BEST " + meta.bestScore);
+  put("best", el.best, t("hud.bestN", { n: meta.bestScore }));
   const hs = el.hearts.children;
   for (let i = 0; i < 3; i++) cls("h" + i, hs[i], "h" + (i < run.hearts ? "" : " off"));
   /* lost hearts bump, shield tag pops in: state changes read as events */
@@ -152,7 +153,7 @@ export function updateHud(run){
     txt.shieldDisp = shielded;
     el.shield.style.display = shielded ? "block" : "none";
   }
-  put("phase", el.phase, run.paused ? "PAUSED" : phaseLabel(run));
+  put("phase", el.phase, run.paused ? t("phase.paused") : phaseLabel(run));
   syncButtons(run.paused);
   /* telemetry: speed in km/s on the game scale (1 km = 60 px); G is the
      proper acceleration the sim reports (every force but gravity) */
@@ -161,20 +162,20 @@ export function updateHud(run){
   const vs = nz(-run.R.vy / 60);   // the ship's own vertical speed, signed:
                                    // climb positive, freefall negative
   const hsV = nz(run.R.vx / 60);
-  put("tAlt", el.tAlt, run.alt.toFixed(1));
-  put("tSpd", el.tSpd, spd.toFixed(1));
-  put("tVs", el.tVs, (vs >= 0 ? "+" : "") + vs.toFixed(1));
-  put("tHs", el.tHs, hsV.toFixed(1));
-  put("tG", el.tG, run.R.g.toFixed(1));
+  put("tAlt", el.tAlt, num(run.alt));
+  put("tSpd", el.tSpd, num(spd));
+  put("tVs", el.tVs, (vs >= 0 ? "+" : "") + num(vs));
+  put("tHs", el.tHs, num(hsV));
+  put("tG", el.tG, num(run.R.g));
   bar("vs", el.tVsBar, vs, 12);
   bar("hs", el.tHsBar, hsV, 6);
 }
 
 function phaseLabel(run){
-  if (run.phase === "title") return "SYSTEMS HOLD — PRESS SPACE";
-  if (run.god) return "THE GOD SPEAKS";
-  if (run.phase === "over") return "GAME OVER";
-  if (run.countdown > 0) return "LAUNCH IN T-" + Math.ceil(run.countdown);
-  if (run.alt >= GOD_ALT) return "DEEP SPACE — SURVIVE!";
-  return "ASCENT — " + Math.round(run.alt) + " KM";
+  if (run.phase === "title") return t("phase.hold");
+  if (run.god) return t("phase.god");
+  if (run.phase === "over") return t("phase.over");
+  if (run.countdown > 0) return t("phase.countdown", { n: Math.ceil(run.countdown) });
+  if (run.alt >= GOD_ALT) return t("phase.deep");
+  return t("phase.ascent", { n: Math.round(run.alt) });
 }
