@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { drawStars } from "../render/art.js";
 import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
+import { WHITE, STAR_WARM, STAR_COOL } from "../config.js";
 import { showOverlay, setOverCard, syncButtons } from "../ui/hud.js";
 import { t } from "../ui/i18n.js";
 import { onAction } from "../ui/actions.js";
@@ -18,10 +19,13 @@ export class OverScene extends Phaser.Scene {
     this.sky = new Sky(this);
     this.gSky = this.add.graphics().setDepth(1);
     this.stars = [];
-    for (let i = 0; i < 130; i++)
+    for (let i = 0; i < 130; i++){
+      const tr = Math.random();          // tint: ~15 % warm, ~10 % cool, rest white
       this.stars.push({ x: Math.random(), y: Math.random(),
                          z: 0.35 + Math.random() * 0.65,
-                         s: 1 + Math.random() * 1.6, tw: Math.random() < 0.3 });
+                         s: 1 + Math.random() * 1.6, tw: Math.random() < 0.3,
+                         c: tr < 0.15 ? STAR_WARM : tr < 0.25 ? STAR_COOL : WHITE });
+    }
     this.t = 0;
     /* the wreck is answered: the laugh rises as the card lands */
     SFX.ensure();
@@ -42,7 +46,14 @@ export class OverScene extends Phaser.Scene {
 
   startFlight(){ this.scene.start("Flight"); }
   update(_, delta){
-    this.t += Math.min(0.033, delta / 1000);
+    const dt = Math.min(0.033, delta / 1000);
+    this.t += dt;
+    /* the card's star field drifts slowly sideways, nearer stars faster,
+       wrapping over the [0,1] span */
+    for (const s of this.stars){
+      s.x += dt * 0.004 * s.z;
+      if (s.x > 1) s.x -= 1;
+    }
     syncButtons(false);
     const W = this.scale.width, H = this.scale.height;
     this.sky.update(W, H, 400, 0, 0);

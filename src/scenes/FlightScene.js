@@ -231,6 +231,8 @@ export class FlightScene extends Phaser.Scene {
     this.thrustSm = 0;            // the flame starts cold on every run
     this.boom = null;             // the live fireball animation (world space)
     this.birdT = rnd(0.6, 1.6);   // ambient birdsong timer
+    this.meteor = null;           // the live deep-space shooting star
+    this.meteorT = rnd(7, 14);    // seconds until the next meteor
     this.monSnd = 0;              // monster-voice budget: one pulse at a time
     this.churchOn = false;        // the god's chorale is not running
     this.offAction = onAction(a => this.onAction(a));
@@ -293,6 +295,7 @@ export class FlightScene extends Phaser.Scene {
         }
         this.stepLaunch(dt, W, H, input);
       }
+      this.stepMeteor(dt, W, H);
     }
     /* camera: platformer dead-zone follow — the ship roams a central zone
        while the camera holds still, and glides after it outside the zone */
@@ -440,6 +443,50 @@ export class FlightScene extends Phaser.Scene {
             e.y > scy - 40 && e.y < scy + H + 40) n++;
       if (n) SFX.chirp(Math.min(0.12, 0.05 + 0.02 * n));
     }
+  }
+
+  /* deep-space shooting star: only while the stars are out (the same
+     altitude gate drawStars gets), a meteor streaks across the sky every
+     7–14 s — one tiny state object per meteor, no more */
+  stepMeteor(dt, W, H){
+    const run = this.run;
+    if (run.phase === "over") return;
+    if (!this.meteor){
+      this.meteorT -= dt;
+      if (this.meteorT <= 0 && clamp((run.alt - 45) / 40, 0, 1) > 0){
+        this.meteorT = rnd(7, 14);
+        const fromLeft = Math.random() < 0.5;
+        const a = fromLeft ? rnd(0.35, 0.7) : Math.PI - rnd(0.35, 0.7);
+        const spd = rnd(900, 1400);
+        this.meteor = {
+          x: fromLeft ? rnd(-60, W * 0.35) : rnd(W * 0.65, W + 60),
+          y: rnd(-30, H * 0.4),
+          dx: Math.cos(a) * spd, dy: Math.sin(a) * spd,
+          t: 0, life: rnd(0.4, 0.6),
+        };
+      }
+    } else {
+      const m = this.meteor;
+      m.t += dt; m.x += m.dx * dt; m.y += m.dy * dt;
+      if (m.t >= m.life) this.meteor = null;
+    }
+  }
+
+  /* the meteor: a bright head line over a fading warm tail, alpha riding
+     the same star gate so it never shows under blue sky */
+  drawMeteor(g, sc, scy){
+    const m = this.meteor;
+    if (!m) return;
+    const a = clamp((this.run.alt - 45) / 40, 0, 1) * (1 - m.t / m.life);
+    if (a <= 0) return;
+    const sp = Math.hypot(m.dx, m.dy), ux = m.dx / sp, uy = m.dy / sp;
+    const hx = m.x + sc, hy = m.y + scy;
+    g.lineStyle(4, 0xffd9a0, 0.4 * a);
+    g.lineBetween(hx - ux * 26, hy - uy * 26, hx - ux * 120, hy - uy * 120);
+    g.lineStyle(2, 0xfff6dc, 0.8 * a);
+    g.lineBetween(hx, hy, hx - ux * 60, hy - uy * 60);
+    g.fillStyle(WHITE, a);
+    g.fillCircle(hx, hy, 2.5);
   }
 
   /* strafe gas: cone from the nozzle opposite the strafe, sprayed away from
@@ -840,6 +887,7 @@ export class FlightScene extends Phaser.Scene {
     this.gSky.clear();
     drawStars(this.gSky, this.world.stars, W, H,
               clamp((run.alt - 45) / 40, 0, 1), run.t, sc, scy);
+    this.drawMeteor(this.gSky, sc, scy);
     drawGround(this.gSky, W, H, run.groundY, sc, scy);
 
     this.gEnt.clear();

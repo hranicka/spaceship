@@ -3,6 +3,9 @@ export const INK = 0x2b1d0e;
 export const YELLOW = 0xffd23f;
 export const RED = 0xe63329;
 export const WHITE = 0xffffff;
+/* star tints: most stars white, a warm and a cool minority */
+export const STAR_WARM = 0xffd9a0;
+export const STAR_COOL = 0xbfe0ff;
 
 /* one km of altitude = this many world pixels */
 export const KM_PX = 60;

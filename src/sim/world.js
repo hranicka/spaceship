@@ -1,4 +1,4 @@
-import { rnd, clamp, MON_HUES, MON_CAP, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_CLEAR, viewScale } from "../config.js";
+import { rnd, clamp, MON_HUES, MON_CAP, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_CLEAR, viewScale, WHITE, STAR_WARM, STAR_COOL } from "../config.js";
 
 /* squared distance — compare against squared radii */
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
@@ -28,9 +28,12 @@ export class World {
   constructor(opts = {}){
     this.birds = opts.birds !== false;
     this.stars = [];
-    for (let i = 0; i < 130; i++)
+    for (let i = 0; i < 130; i++){
+      const tr = Math.random();          // tint: ~15 % warm, ~10 % cool, rest white
       this.stars.push({ x: Math.random(), y: Math.random(),
-                        z: rnd(0.35, 1), s: rnd(1, 2.6), tw: Math.random() < 0.3 });
+                        z: rnd(0.35, 1), s: rnd(1, 2.6), tw: Math.random() < 0.3,
+                        c: tr < 0.15 ? STAR_WARM : tr < 0.25 ? STAR_COOL : WHITE });
+    }
     this.ents = [];
     this.tBird = 1; this.tCloud = 2; this.tMon = 0;
     this.cloudSlow = 0;

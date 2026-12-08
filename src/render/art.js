@@ -37,7 +37,7 @@ export function drawStars(g, stars, W, H, alpha, t, sc, scy){
   if (alpha <= 0) return;
   for (const s of stars){
     const tw = s.tw ? 0.6 + 0.4 * Math.sin(t * 4 + s.x * 40) : 1;
-    g.fillStyle(WHITE, alpha * s.z * tw);
+    g.fillStyle(s.c, alpha * s.z * tw);
     g.fillRect(sc + s.x * (W + 640) - 320, s.y * (H + 640) - 320 + scy, s.s, s.s);
   }
 }
@@ -209,8 +209,19 @@ export function drawShip(g, thrust, t, dmg){
   }
 }
 export function drawShield(g, t){
-  g.lineStyle(5, 0x7ec8ff, 0.5 + 0.3 * Math.sin(t * 6));
-  g.strokeCircle(0, 0, 52 + Math.sin(t * 6) * 4);
+  const w = Math.sin(t * 6);
+  g.lineStyle(5, 0x7ec8ff, 0.5 + 0.3 * w);
+  g.strokeCircle(0, 0, 52 + w * 4);
+  /* shimmer: a thin white ring breathing against the main one, plus three
+     sparkles orbiting the rim inside the bubble */
+  g.lineStyle(2, WHITE, 0.5 - 0.28 * w);
+  g.strokeCircle(0, 0, 46 - w * 2);
+  for (let i = 0; i < 3; i++){
+    const a = t * 3.1 + i * 2.094;
+    const r = 48 + Math.sin(t * 2.3 + i * 1.9) * 3;
+    g.fillStyle(WHITE, 0.55 + 0.35 * Math.sin(t * 9 + i * 2.4));
+    g.fillCircle(Math.cos(a) * r, Math.sin(a) * r, 2.2);
+  }
 }
 
 /* ---------------- entities ---------------- */
@@ -236,8 +247,12 @@ export function drawBird(g, e){
 }
 export function drawCloud(g, e){
   for (const p of e.puffs){
-    fill(g, WHITE); g.fillCircle(e.x + p.dx, e.y + p.dy, p.r);
-    ink(g, 5); g.strokeCircle(e.x + p.dx, e.y + p.dy, p.r);
+    const x = e.x + p.dx, y = e.y + p.dy, r = p.r;
+    fill(g, WHITE); g.fillCircle(x, y, r);
+    /* flat underside shade inside the puff's lower half, under the ink */
+    g.fillStyle(0xdbe6ef, 1);
+    g.fillEllipse(x, y + r * 0.28, r * 1.5, r * 1.24);
+    ink(g, 5); g.strokeCircle(x, y, r);
   }
 }
 export function drawMonster(g, e, rx, ry, t){
@@ -255,6 +270,29 @@ export function drawMonster(g, e, rx, ry, t){
   /* body */
   fill(g, c); g.fillEllipse(e.x, e.y, e.r * 2, e.r * 1.7);
   ink(g, 5); g.strokeEllipse(e.x, e.y, e.r * 2, e.r * 1.7);
+  /* type accents, all inside the body ellipse: hunter fin spikes, the
+     zig's yellow stripe, the drifter's lighter spots */
+  if (e.type === "hunter"){
+    for (let i = -1; i <= 1; i++){
+      const fx = e.x + i * e.r * 0.4;
+      const fin = [{ x: fx - e.r * 0.11, y: e.y - e.r * 0.42 },
+                   { x: fx, y: e.y - e.r * 0.7 },
+                   { x: fx + e.r * 0.11, y: e.y - e.r * 0.42 }];
+      fill(g, WHITE); g.fillPoints(fin, true);
+      g.lineStyle(2 * k, INK, 1); g.strokePoints(fin, true);
+    }
+  } else if (e.type === "zig"){
+    const zig = [];
+    for (let i = 0; i <= 4; i++)
+      zig.push({ x: e.x + (i - 2) * e.r * 0.3,
+                 y: e.y + e.r * (i % 2 ? 0.05 : 0.28) });
+    g.lineStyle(4 * k, YELLOW, 1); g.strokePoints(zig, false);
+  } else if (e.type === "drift"){
+    g.fillStyle(WHITE, 0.35);
+    g.fillEllipse(e.x - e.r * 0.45, e.y - e.r * 0.25, e.r * 0.3, e.r * 0.24);
+    g.fillEllipse(e.x + e.r * 0.38, e.y - e.r * 0.42, e.r * 0.26, e.r * 0.2);
+    g.fillEllipse(e.x - e.r * 0.5, e.y + e.r * 0.4, e.r * 0.24, e.r * 0.18);
+  }
   /* horns */
   if (e.big){
     for (const s of [-1, 1]){

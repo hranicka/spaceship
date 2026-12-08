@@ -287,12 +287,15 @@ the ship's name, the unit symbols and the key caps stay as they are.
 
 Comic-book style: thick dark ink outlines (`#2b1d0e`), flat saturated fills,
 one simple comic typeface (`--comic` in `index.html`, `FONT` in `config.js`)
-shared by the DOM HUD, the canvas text and the overlays, puffy clouds,
-chunky shapes. Sky gradient stops by altitude
+shared by the DOM HUD, the canvas text and the overlays, puffy clouds shaded
+with a flat light blue-grey underside inside each puff's lower half (under
+the ink outline), chunky shapes. Sky gradient stops by altitude
 (`SKY` in `config.js`) and is blitted from one cached screen-fixed gradient
 texture whose rows are dithered when painted, so the smooth ramp never shows
 quantisation bands, repainted only when the altitude-quantised colour pair or
-the viewport changes, stars fade in over 45→85 km, and the ground with its
+the viewport changes, stars fade in over 45→85 km — most white, ~15 % warm
+and ~10 % cool tinted, with an occasional meteor streaking across the
+deep-space sky while the stars are out — and the ground with its
 **launch complex** — Czech pad flag, launch table with a flame trench and the
 lattice **service tower** (decks, crew arm, top-deck beacon) — **fades out**
 over the last stretch as it recedes. Rocket: white plating body, capped by a
@@ -301,7 +304,11 @@ red fins, porthole, and the **meatball insignia lettered NAŠE**
 (`drawMeatball`): blue sphere (a planet), white stars (space), red chevron
 wing (aeronautics, tip past the rim), white orbital ellipse (space travel)
 and white NAŠE lettering. The mission chip carries the same meatball as
-inline SVG, lettered the same way. Graphics
+inline SVG, lettered the same way. Aliens are one body ellipse with their
+type accents drawn inside it: hunters wear small white fin spikes along the
+top, zigs a yellow zigzag stripe across the body, drifters lighter spots (a
+white 35 % overlay) and bigs their white horns — everything scaled with the
+body. Graphics
 layers are depth-ordered (sky < entities < exhaust glow < ship < particles <
 countdown/bubble text); the puff, fireball, smoke and exhaust-glow textures
 are generated at runtime. A
@@ -309,7 +316,8 @@ wreck is a **fire bomb**: the fireball is a churn of additive flame sprites —
 a white-hot core with flickering lobes riding its rim — that races out, holds
 its heat and cools to embers, a bright shockwave ring runs ahead of it,
 secondary pops keep it cooking, and additive sparks and fire scatter while
-dark smoke rolls in afterwards.
+dark smoke rolls in afterwards. The game-over card sits over a quiet star
+field that drifts slowly sideways, nearer stars faster.
 
 Hit feedback is a **soft sine pulse** on ship alpha plus camera shake —
 never a square-wave strobe. Shield break, blessing and wrecks use the
@@ -322,7 +330,9 @@ orange (the Canvas renderer never tints, so the colour lives in the
 texture), drawn under the ship layer — its scale and alpha riding the same
 spooled throttle with a small flicker, and a boost at real speed lays thin
 white/yellow **speed streaks** along the flight path beside the hull, keyed
-to speed and gone when slow. Nothing snaps: flame length eases with throttle
+to speed and gone when slow. The shield is a blue ring bubble around the hull:
+a thin white shimmer ring breathes counter to the main ring and three white
+sparkles orbit the rim inside the bubble. Nothing snaps: flame length eases with throttle
 and settles cold — the glow rides the same eased throttle — the god's speech
 bubble pops on each new line, lost hearts bump and the
 shield tag pops in as CSS events, the camera's dead-zone follow eases, and

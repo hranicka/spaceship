@@ -69,7 +69,9 @@ spawned field in one step (`World.rescale`), so a rotation never leaves the
 sky at mixed scales. Per
 frame: input merge (keyboard + touch) → `stepLaunch` (physics, streaming,
 god, collisions, altitude) → `stepCamera` (dead-zone follow) → `render`
-(all vector layers) → `updateHud` (DOM bridge). The world step runs
+(all vector layers) → `updateHud` (DOM bridge). In deep space an occasional
+meteor — scene-level timer, one tiny state object per streak — is drawn on
+the sky layer right after the stars. The world step runs
 through the countdown too (`stepSky`, gated by `env.cd`), so the sky is
 alive before liftoff: clouds seeded on screen at scene start, birds from
 T-1, and the run's field pressure heats the alien field the longer it
