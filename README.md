@@ -9,6 +9,9 @@ side that pushes you sideways. Vertical motion is real — cut the throttle
 and you fall; the score weighs flown distance **and** flown time. No
 external assets: all art is vector-drawn, all sound synthesized in-page.
 
+![Deep-space combat: the upgraded battleship fires lasers from behind its
+shield ring while the alien field closes in](docs/screenshot.png)
+
 **Stack:** Phaser 3.90 (pinned) + Vite, Canvas renderer, DOM HUD.
 
 ## Quickstart
