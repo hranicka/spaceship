@@ -36,6 +36,14 @@ Touch devices get an on-screen pad (shown on coarse pointers / first touch).
 The interface follows the browser's language — a `cs*` locale gets Czech,
 every other browser English.
 
+## Origin
+
+The game began as a capabilities test of a local small coding model
+(Qwen 4 35B A3B): every commit up to and including `f99ac85` is its
+output, built and reviewed agent-style. Since then the project has been
+developed and maintained model-agnostically — whatever agent or human
+picks up the work, under the rules in [AGENTS.md](AGENTS.md).
+
 ## Play & ship
 
 The game lives on **GitHub Pages**: <https://hranicka.github.io/spaceship/>
