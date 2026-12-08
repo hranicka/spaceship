@@ -1,15 +1,13 @@
-/* synthesized Web Audio: engine rumble + sub + jet crackle + wind mixed
-   against atmospheric density, plus one-shot events and a cathedral reverb
-   bus the big blasts echo into. The god's approach carries a synthesized
-   pipe-organ chorale through that same reverb. Created on first gesture.
-   The mix follows thrust and density so liftoff sounds like a rocket
-   leaving the pad and vacuum burn sounds like a distant thruster. The
-   finished run is answered by a synthesized laugh on its own bus, so the
-   card can cut it. */
+/* synthesized Web Audio: engine rumble + sub + jet crackle + wind + RCS hiss
+   mixed against atmospheric density, plus one-shot events, a cathedral
+   reverb bus and the 80s/90s synth & organ music engine (src/audio/music.js).
+   Created on first gesture. The finished run is answered by a synthesized
+   laugh on its own bus, so the card can cut it. */
+import { createMusic } from "./music.js";
+
 let ctxA = null, master, rumbleG, rumbleF, subG, subO, crackleG, crackleF, windG, rcsG, noiseBuf, brownBuf;
-let revIn, churchG = null, churchTimer = null, churchStep = 0, churchNext = 0, churchWanted = false;
-let musicG = null, musicTimer = null, musicStep = 0, musicNext = 0, musicMode = "ascent", musicPressure = 0, musicWanted = false;
-let laughG = null, laughGen = 0, audioPaused = false;
+let revIn, music = null;
+let laughG = null, laughGen = 0;
 let muted = false;
 
 function makeNoise(brown){
@@ -71,13 +69,7 @@ function ensure(){
   const conv = ctxA.createConvolver(); conv.buffer = makeImpulse(2.6, 2.4);
   const revOut = ctxA.createGain(); revOut.gain.value = 0.55;
   revIn.connect(conv); conv.connect(revOut); revOut.connect(master);
-  /* the chorale bus: silent until the god approaches, faded in and out */
-  churchG = ctxA.createGain(); churchG.gain.value = 0;
-  churchG.connect(master); churchG.connect(revIn);
-  /* adaptive flight music bus: light synth pulse during ascent and deep space */
-  musicG = ctxA.createGain(); musicG.gain.value = 0;
-  const musicWet = ctxA.createGain(); musicWet.gain.value = 0.25;
-  musicG.connect(master); musicG.connect(musicWet); musicWet.connect(revIn);
+  music = createMusic(ctxA, master, revIn, noiseBuf);
   /* the laugh bus: the falling growl that answers the wreck, echoed into
      the same cathedral and cuttable as one */
   laughG = ctxA.createGain(); laughG.gain.value = 0;
@@ -198,99 +190,13 @@ function laughHa(t0, f, dur, vol, hold){
   }
 }
 
-/* ---- church music: a pipe-organ chorale through the cathedral reverb ----
-   one sustained rank per note — a slightly detuned fundamental pair for
-   ensemble warmth plus octave and twelfth ranks — held through a slow
-   attack and release, the way a pipe organ breathes. A look-ahead scheduler
-   walks the progression; it runs only while the god is on his stage. */
-const ORGAN_PROG = [                        // I – vi – IV – V, solemn and bright
-  [130.81, 196.00, 261.63, 329.63],        // C
-  [110.00, 164.81, 220.00, 261.63],        // Am
-  [ 87.31, 130.81, 174.61, 220.00],        // F
-  [ 98.00, 146.83, 196.00, 246.94],        // G
-];
-const CHORD_DUR = 2.2;
-function organNote(f, t0, dur, vol){
-  const g = ctxA.createGain();
-  g.connect(churchG);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.12);            // pipe speech
-  g.gain.setValueAtTime(vol, t0 + Math.max(0.12, dur - 0.7));
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);          // release
-  const rank = (freq, amp) => {
-    const o = ctxA.createOscillator(); o.type = "sine"; o.frequency.value = freq;
-    const og = ctxA.createGain(); og.gain.value = amp;
-    o.connect(og); og.connect(g); o.start(t0); o.stop(t0 + dur + 0.05);
-  };
-  rank(f, 0.9); rank(f * 1.004, 0.5);   // detuned pair: the ensemble breathes
-  rank(f * 2, 0.38); rank(f * 3, 0.2);  // octave + twelfth ranks
-}
-function churchTick(){
-  if (!churchTimer) return;
-  const ahead = ctxA.currentTime + 0.5;
-  while (churchNext < ahead){
-    const chord = ORGAN_PROG[churchStep % ORGAN_PROG.length];
-    for (const f of chord) organNote(f, churchNext, CHORD_DUR, 0.15);
-    organNote(chord[0] / 2, churchNext, CHORD_DUR, 0.2);   // bass root, an octave down
-    churchNext += CHORD_DUR;
-    churchStep++;
-  }
-  churchTimer = setTimeout(churchTick, 150);
-}
-
-/* ---- adaptive flight soundtrack: ascent pulse & deep-space arpeggio ---- */
-const ASCENT_PROG = [
-  [261.63, 329.63, 392.00, 523.25],        // C
-  [174.61, 220.00, 261.63, 349.23],        // F
-  [196.00, 246.94, 293.66, 392.00],        // G
-  [220.00, 261.63, 329.63, 440.00],        // Am
-];
-const SPACE_PROG = [
-  [220.00, 261.63, 329.63, 392.00],        // Am7
-  [174.61, 220.00, 261.63, 329.63],        // Fmaj7
-  [196.00, 246.94, 293.66, 349.23],        // G7
-  [164.81, 196.00, 246.94, 329.63],        // Em7
-];
-function musicTone(freq, t0, dur, type, vol, cutoff){
-  const o = ctxA.createOscillator(), g = ctxA.createGain();
-  o.type = type; o.frequency.value = freq;
-  if (cutoff){
-    const f = ctxA.createBiquadFilter();
-    f.type = "lowpass"; f.frequency.value = cutoff;
-    o.connect(f); f.connect(g);
-  } else o.connect(g);
-  g.connect(musicG);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.018);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.start(t0); o.stop(t0 + dur + 0.03);
-}
-function musicTick(){
-  if (!musicTimer) return;
-  const ahead = ctxA.currentTime + 0.4;
-  while (musicNext < ahead){
-    const space = musicMode === "space";
-    const prog = space ? SPACE_PROG : ASCENT_PROG;
-    const chord = prog[Math.floor(musicStep / 8) % prog.length];
-    const stepDur = space ? 0.24 / (1 + 0.12 * Math.min(3, musicPressure)) : 0.21;
-    const idx = musicStep % 4;
-    if (musicStep % 4 === 0)
-      musicTone(chord[0] * (space ? 0.5 : 0.5), musicNext, stepDur * 3.6, "triangle", space ? 0.14 : 0.12, 500);
-    const arpFreq = chord[idx];
-    musicTone(arpFreq, musicNext, stepDur * (space ? 0.85 : 0.72), space ? "sawtooth" : "triangle",
-              space ? 0.055 : 0.075, space ? 1100 : 1800);
-    musicNext += stepDur;
-    musicStep++;
-  }
-  musicTimer = setTimeout(musicTick, 120);
-}
-
 export const SFX = {
   ensure,
   get muted(){ return muted; },
   get state(){ return ctxA ? ctxA.state : "none"; },
-  get church(){ return !!churchTimer; },
-  get music(){ return !!musicTimer; },
+  get church(){ return !!(music && music.isGod); },
+  get music(){ return !!(music && music.active); },
+  get musicMode(){ return music ? music.mode : "none"; },
   toggleMute(){
     muted = !muted;
     if (ctxA) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctxA.currentTime, 0.05);
@@ -300,10 +206,16 @@ export const SFX = {
     if (hi === 2) blip(1320, 0.16, "square", 0.22);
     else blip(hi ? 990 : 660, 0.07, "square", 0.18);
   },
-  ignition(){ burst(0.5, 0.6, 250); blip(65, 0.7, "sine", 0.5); },
+  ignition(){
+    burst(0.5, 0.6, 250); blip(65, 0.7, "sine", 0.5);
+    music && music.duck(0.55, 0.5);
+  },
   /* a collision reads as a bomb going off: the crack, the sweeping blast
      front and the sub thump, all echoing in the cathedral */
-  hit(){ burst(0.5, 0.16, 1500, 1); sweep(0.65, 0.5, 2200, 110, 1); drop(130, 38, 0.45, "sine", 0.55, 1); },
+  hit(){
+    burst(0.5, 0.16, 1500, 1); sweep(0.65, 0.5, 2200, 110, 1); drop(130, 38, 0.45, "sine", 0.55, 1);
+    music && music.duck(0.42, 0.5);
+  },
   thud(){
     if (!ctxA) return;
     const s = ctxA.createBufferSource(); s.buffer = brownBuf;
@@ -342,6 +254,7 @@ export const SFX = {
      low whump, every layer thrown into the cathedral reverb so the blast
      echoes and rolls long after the flash */
   boom(){
+    music && music.duck(0.25, 0.8);
     burst(0.6, 0.16, 3000, 1);                 // the crack
     sweep(1.0, 1.4, 3000, 40, 1);              // the blast front, rolling down
     drop(120, 25, 1.2, "sine", 0.8, 1);        // the deep sub thump
@@ -361,13 +274,33 @@ export const SFX = {
     o.start(t); o.stop(t + 0.45);
     burst(0.3, 0.3, 2500);
   },
-  bless(){ blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16); },
+  bless(){
+    blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16);
+    music && music.blessAccent();
+  },
   /* shield deflection: crystalline downward shimmer distinct from blessing */
   shieldBreak(){
     drop(1200, 520, 0.22, "triangle", 0.22, 1);
     drop(1680, 740, 0.18, "sine", 0.16, 1);
     burst(0.16, 0.14, 2400, 1);
   },
+  /* 80s arcade pickup, powerup, near-miss graze, milestone and hunter lunge */
+  pickup(streak = 0){
+    const k = 1 + 0.06 * Math.min(5, streak);
+    blip(587 * k, 0.06, "triangle", 0.16);
+    setTimeout(() => blip(880 * k, 0.07, "square", 0.12), 45);
+    setTimeout(() => blip(1175 * k, 0.1, "triangle", 0.13), 90);
+  },
+  powerup(){
+    [523, 659, 784, 1046].forEach((f, i) =>
+      setTimeout(() => blip(f, i === 3 ? 0.22 : 0.08, i === 3 ? "square" : "triangle", 0.16), i * 60));
+  },
+  graze(){ drop(1480, 1975, 0.09, "triangle", 0.11, 0); },
+  milestone(){
+    [523, 659, 784].forEach((f, i) =>
+      setTimeout(() => blip(f, 0.14, "square", 0.13), i * 95));
+  },
+  lunge(){ drop(240, 460, 0.09, "sawtooth", 0.11, 0); setTimeout(() => drop(460, 180, 0.1, "sawtooth", 0.1, 0), 80); },
   /* the laugh that answers the wreck: five falling "ha"s and one long groan,
      each step lower than the last, in the room the blast echoed in */
   laugh(){
@@ -400,85 +333,27 @@ export const SFX = {
     laughG.gain.setValueAtTime(laughG.gain.value, t);
     laughG.gain.linearRampToValueAtTime(0, t + 0.08);
   },
-  startMusic(mode = "ascent"){
-    if (!ctxA) return;
-    musicMode = mode;
-    musicWanted = true;
-    if (musicTimer || churchWanted || audioPaused) return;
-    musicStep = 0;
-    musicNext = ctxA.currentTime + 0.1;
-    const t = ctxA.currentTime;
-    musicG.gain.cancelScheduledValues(t);
-    musicG.gain.setValueAtTime(Math.max(0.0001, musicG.gain.value), t);
-    musicG.gain.linearRampToValueAtTime(0.55, t + 0.8);
-    musicTimer = setTimeout(musicTick, 120);
-  },
-  setMusicMode(mode, pressure = 0){
-    musicMode = mode;
-    musicPressure = pressure;
-  },
-  stopMusic(){
-    musicWanted = false;
-    if (musicTimer){ clearTimeout(musicTimer); musicTimer = null; }
-    if (!ctxA || !musicG) return;
-    const t = ctxA.currentTime;
-    musicG.gain.cancelScheduledValues(t);
-    musicG.gain.setValueAtTime(musicG.gain.value, t);
-    musicG.gain.linearRampToValueAtTime(0, t + 0.5);
-  },
-  /* the god's chorale: the organ fades in as he approaches and is walked
-     back out once he is gone — startChurch/stopChurch are idempotent */
-  startChurch(){
-    if (!ctxA || churchTimer) return;
-    this.stopMusic();
-    churchWanted = true;
-    churchStep = 0;
-    churchNext = ctxA.currentTime + 0.15;
-    const t = ctxA.currentTime;
-    churchG.gain.cancelScheduledValues(t);
-    churchG.gain.setValueAtTime(Math.max(0.0001, churchG.gain.value), t);
-    churchG.gain.linearRampToValueAtTime(1, t + 1.6);      // fade in
-    if (!audioPaused) churchTimer = setTimeout(churchTick, 150);
-  },
-  stopChurch(){
-    churchWanted = false;
-    if (!ctxA) return;
-    if (churchTimer){ clearTimeout(churchTimer); churchTimer = null; }
-    const t = ctxA.currentTime;
-    churchG.gain.cancelScheduledValues(t);
-    churchG.gain.setValueAtTime(churchG.gain.value, t);
-    churchG.gain.linearRampToValueAtTime(0, t + 1.4);      // fade out
-  },
+  startMusic(mode = "earth"){ if (music) music.start(mode); },
+  setMusicMode(mode, param = 0){ if (music) music.setMode(mode, param); },
+  stopMusic(){ if (music) music.stop(); },
+  /* the god's cathedral organ theme */
+  startChurch(){ if (music) music.start("god"); },
+  stopChurch(){ if (music && music.isGod) music.stop(); },
   setPaused(paused){
-    audioPaused = !!paused;
+    if (music) music.setPaused(paused);
     if (!ctxA) return;
-    if (audioPaused){
-      if (churchTimer){ clearTimeout(churchTimer); churchTimer = null; }
-      if (musicTimer){ clearTimeout(musicTimer); musicTimer = null; }
-      if (ctxA.state === "running") ctxA.suspend();
-    } else {
-      if (ctxA.state === "suspended") ctxA.resume();
-      if (churchWanted && !churchTimer){
-        churchNext = ctxA.currentTime + 0.08;
-        churchTimer = setTimeout(churchTick, 150);
-      }
-      if (musicWanted && !musicTimer){
-        musicNext = ctxA.currentTime + 0.08;
-        musicTimer = setTimeout(musicTick, 120);
-      }
-    }
+    if (paused && ctxA.state === "running") ctxA.suspend();
+    else if (!paused && ctxA.state === "suspended") ctxA.resume();
   },
   /* hard stop: suspend the whole graph so failure goes fully silent —
      loops, tails of one-shots, everything. The next gesture's ensure()
      resumes it, so a fresh run starts from silence. */
   kill(){
     laughGen++;
-    churchWanted = false; musicWanted = false; audioPaused = false;
-    if (churchTimer){ clearTimeout(churchTimer); churchTimer = null; }
-    if (musicTimer){ clearTimeout(musicTimer); musicTimer = null; }
+    if (music) music.kill();
     if (ctxA){
       const t = ctxA.currentTime;
-      for (const g of [rumbleG, subG, crackleG, windG, rcsG, churchG, musicG, laughG]){
+      for (const g of [rumbleG, subG, crackleG, windG, rcsG, laughG]){
         if (!g) continue;
         g.gain.cancelScheduledValues(t);
         g.gain.setValueAtTime(0, t);

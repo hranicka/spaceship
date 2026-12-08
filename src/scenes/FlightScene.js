@@ -235,6 +235,8 @@ export class FlightScene extends Phaser.Scene {
     this.meteorT = rnd(7, 14);    // seconds until the next meteor
     this.monSnd = 0;              // monster-voice budget: one pulse at a time
     this.churchOn = false;        // the god's chorale is not running
+    SFX.ensure();
+    SFX.startMusic("pad");
     this.onVis = () => {
       if (document.hidden && this.run.phase === "launch" && !this.run.paused)
         this.setPaused(true);
@@ -387,7 +389,7 @@ export class FlightScene extends Phaser.Scene {
       R.g = 1;
       const lift = input.burn ? C.ACC * (input.boost ? 1.7 : 1) * R.m * Math.cos(R.ang) : 0;
       if (lift > C.G * 1.02){
-        run.onPad = false; SFX.ignition(); SFX.startMusic("ascent");
+        run.onPad = false; SFX.ignition(); SFX.startMusic("earth");
         this.dropArm(); this.padSteam();
         this.time.delayedCall(150, () => this.padSteam());
       }
@@ -427,9 +429,10 @@ export class FlightScene extends Phaser.Scene {
     const rcs = !run.onPad && (input.left || input.right || input.reverse);
     SFX.update(thrust, density, Math.hypot(R.vx, R.vy), !run.onPad, rcs);
     if (!run.onPad && !run.god && run.phase === "launch"){
-      const mode = run.alt >= GOD_ALT ? "space" : "ascent";
-      if (!SFX.music) SFX.startMusic(mode);
-      else SFX.setMusicMode(mode, pressureAt(run.time));
+      const mode = run.alt >= GOD_ALT ? "space" : "earth";
+      const p = mode === "space" ? pressureAt(run.time) : clamp(run.alt / GOD_ALT, 0, 1);
+      if (SFX.musicMode !== mode || !SFX.music) SFX.startMusic(mode);
+      SFX.setMusicMode(mode, p);
     }
     if (run.alt >= GOD_ALT && !run.godSpent){ run.godSpent = true; this.beginGod(); }
   }
@@ -832,6 +835,7 @@ export class FlightScene extends Phaser.Scene {
     if (run.hearts <= 0){ this.die("title.crash"); return; }
     const W = this.scale.width, H = this.scale.height;
     run.onPad = true;
+    SFX.startMusic("pad");
     R.x = W / 2; R.vx = 0; R.vy = 0; R.rv = 0; R.ang = 0;
     R.m = SPOOL_START; R.g = 1;               // engines re-ignite cold on the pad
     R.y = H - 196;                       // the pad rest spot, world origin frame

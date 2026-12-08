@@ -37,8 +37,9 @@ src/
     OverScene.js      game-over card
   render/art.js       all vector drawing (stars, ground + launch complex, ship, entities, god)
   render/sky.js       cached screen-fixed sky-gradient texture
-  audio/sfx.js        synthesized engine + event sounds + cathedral reverb
-                      + the god's organ chorale
+  audio/
+    music.js          80s/90s Web Audio music engine (pad, earth, god organ, space synthwave)
+    sfx.js            synthesized engine + event sounds + cathedral reverb
   ui/
     hud.js            run state -> DOM HUD bridge, overlays, and the top-band
                       measure the camera frames against (hudTopBottom)
@@ -132,18 +133,18 @@ flock is on screen), **monster chatter** (a dry 80s-console square pulse
 whose rate follows each creature's movement, nearest and fastest loudest),
 bird squawk and monster squeal (impact deaths), cloud poof, the god's
 diving bolt zap, the ship's death boom, blessing chime, shield-break shimmer,
-structure thud (launch-site solids). **Adaptive flight music** (an upbeat
-ascent pulse and a pressure-responsive deep-space synth arpeggio) plays from
-liftoff through space, pausing cleanly for the god's chorale and game pause.
+structure thud (launch-site solids). **The 80s/90s soundtrack** (`src/audio/music.js`) drives four thematic modes
+through a look-ahead scheduler: `pad` (launchpad bass & hi-hat groove), `earth`
+(upbeat 8-bar C-major cartoon-arcade lead, octave bass, stabs and drums with
+high-altitude chimes), `god` (multi-rank Baroque cathedral organ, pedal bass,
+tubular bells and timpani, shifting to major on blessing) and `space` (thematic
+A-minor sci-fi synthwave with rolling bass, cosmic pads, gated snare and
+pressure-driven starlight arpeggios), ducking briefly under heavy blasts.
 **The wreck is answered by a laugh**: a synthesized falling growl — a detuned
 saw pair shaped by two formant bands with the same fall an octave down kept
 underneath — five falling syllables and one long groan, on its own bus and
 thrown into the same cathedral reverb, raised as the game-over card lands
-and cut when the card is left. **The god's approach carries a synthesized
-pipe-organ chorale** — a slow I–vi–IV–V progression of sustained organ ranks
-(a detuned fundamental pair plus octave and twelfth) through the same reverb
-— faded in as he descends and faded out once he has completely left the
-screen. Mute toggle (`M`); AudioContext created on the first user gesture
+and cut when the card is left. Mute toggle (`M`); AudioContext created on the first user gesture
 (key or pointer), and resumed if the browser suspended it. Pausing suspends
 the graph and freezes the music/chorale schedulers without losing phase. The
 moment the ship is destroyed the loop mix fades under its boom and stays
