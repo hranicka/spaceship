@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id);
 const el = {
   phase: $("phase"), time: $("time"), best: $("best"), hearts: $("hearts"),
   vignette: $("vignette"), shield: $("shieldTag"), start: $("start"), over: $("over"), help: $("help"),
-  pauseBanner: $("pauseBanner"),
+  pauseBanner: $("pauseBanner"), toast: $("toast"),
   overTitle: $("overTitle"), overKm: $("overKm"), overScore: $("overScore"),
   overBest: $("overBest"),
   board: $("board"), boardList: $("boardList"), boardForm: $("boardForm"),
@@ -25,10 +25,25 @@ export function showOverlay(which){
   document.body.classList.toggle("menu", which !== null);
   if (which !== null){
     el.pauseBanner.classList.remove("show");
+    showToast("");
     resetTouch();
   }
 }
 export function toggleHelp(){ el.help.classList.toggle("hidden"); }
+
+let toastTimer = null;
+export function showToast(text, tone = ""){
+  if (toastTimer){ clearTimeout(toastTimer); toastTimer = null; }
+  if (!el.toast) return;
+  if (!text){
+    el.toast.className = "";
+    el.toast.textContent = "";
+    return;
+  }
+  el.toast.textContent = text;
+  el.toast.className = "show" + (tone ? " " + tone : "");
+  toastTimer = setTimeout(() => { el.toast.className = ""; }, 2400);
+}
 
 /* the bottom of the top HUD band inside a horizontal span: the camera keeps
    the ship below it, so the ship never hides behind a panel. Hidden elements
@@ -90,14 +105,14 @@ function renderBoard(fresh){
   });
 }
 
-export function setOverCard(title, time, dist, score){
+export function setOverCard(title, time, dist, score, bonus = 0){
   el.overTitle.textContent = title;
   el.overKm.textContent = t("over.km", { km: num(dist || 0), t: fmtTime(time || 0) });
   el.overScore.textContent = t("over.score", { n: score || 0 });
   el.overBest.textContent = t("over.best", { t: fmtTime(meta.best),
                                              km: num(meta.bestDist),
                                              s: meta.bestScore });
-  overRun = { time: time || 0, dist: dist || 0, score: score || 0 };
+  overRun = { time: time || 0, dist: dist || 0, score: score || 0, bonus: bonus || 0 };
   el.board.classList.remove("done");
   el.boardName.value = meta.lastName;
   renderBoard();
@@ -109,7 +124,7 @@ el.boardForm.addEventListener("submit", ev => {
   ev.preventDefault();
   if (!overRun || el.board.classList.contains("done")) return;
   const name = el.boardName.value.trim().slice(0, 10) || t("board.default");
-  const entry = meta.addBoard(name, overRun.time, overRun.dist);
+  const entry = meta.addBoard(name, overRun.time, overRun.dist, overRun.bonus);
   el.board.classList.add("done");
   renderBoard(entry);
   el.boardName.blur();
@@ -152,8 +167,8 @@ function bar(key, i, v, max){
 }
 
 export function updateHud(run){
-  /* the big number is the score this run is flying right now: km + s */
-  put("time", el.time, String(meta.score(run.time, run.dist)));
+  /* the big number is the score this run is flying right now: km + s + bonus */
+  put("time", el.time, String(meta.score(run.time, run.dist, run.bonus || 0)));
   put("best", el.best, t("hud.bestN", { n: meta.bestScore }));
   const hs = el.hearts.children;
   for (let i = 0; i < 3; i++) cls("h" + i, hs[i], "h" + (i < run.hearts ? "" : " off"));

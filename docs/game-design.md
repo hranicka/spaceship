@@ -7,7 +7,8 @@ How HOOMAN-1 plays, looks and feels. For the numbers behind the feel see
 
 Fly a cartoon NAŠA rocket from the launch pad to deep space and survive —
 the mission is **not to collide with the monsters**, and the score weighs
-both the flown distance and the flown time (score = km + s). Birds and
+flown distance, flown time and risk-reward bonuses (score = km + s + ★ from
+energy orbs and near-miss grazes). Birds and
 clouds guard the lower sky — **in the sky only, never over the ground**;
 at 100 km a human-like white-bearded **god on a cloud** judges you
 (lightning bolts or a blessing); in deep space you thread a **field of
@@ -98,18 +99,24 @@ dry 80s-console pulses whose rate follows the movement, so a diving hunter
 barks fast and a heavy drifter moans slow, and the field sounds like what it
 is doing. **A floating
 ship wakes the field's quirks** (the wake fading out over 120 px/s of ship
-speed): `drift` crossers slide across the view (40–75 px/s at full scale), `zig` swoopers
-zigzag fast and wide, `big` stays heavy and slow (under half the sink) —
+speed): `drift` crossers sweep across lanes (40–75 px/s at full scale), `zig` swoopers
+zigzag fast and wide, `big` stays heavy and slow (under half the sink) and
+`hunter` unlocks telegraphed lunge bursts as pressure builds —
 stalling is neither safe nor possible. A ship that camps gets aliens
 **from the sides too** (the chance growing with how still it is), and a
 ship on the move gets its side spawns **head-on** — into its own motion —
 so parking or ploughing straight through is never free; the whole mission
 is to **not get touched**. And the field **heats up the longer the run**:
-after a short grace, field pressure ramps without limit — the hunt
-multiplies with it (once hot, hunters out-fly the ship's own ceiling, so
-kiting through the field dies), arrivals thicken, flanking widens and the
-big share grows, all inside the 24-alien cap — deep space gets harder and
-harder the longer you survive, and free travel stops being free. Spawn
+the field heats up the longer the run: after a short grace, field pressure
+ramps without limit — the hunt multiplies with it (once hot, hunters out-fly
+the ship's own ceiling, so kiting through the field dies), arrivals thicken,
+flanking widens, the hunter share ramps from 15 % to 40 % and the big share
+grows from 10 % to 28 %, all inside the 24-alien cap — deep space gets
+gradually harder the longer you survive, and free travel stops being free.
+Above 18 km, comic **energy orbs** (`score` orbs with streak multipliers up
+to ×4, `shield` orbs and rare `repair` orbs in deep space when hurt) offer
+risk-reward flight lines, while skimming close past birds, aliens or active
+bolts without touching earns a **near-miss graze** (+10). Spawn
 rate also ramps with altitude, **but spawning pauses while the rocket is
 re-docked after a crash** — the countdown, though, runs under a lived-in
 sky: clouds are on screen before the count begins (the title screen
@@ -181,10 +188,11 @@ while the flight continues around him:
 - **Half the visits also carry a blessing**: once the volley is loose the
   "BE BLESSED, SMALL ONE." line pops and an 8 s shield lands with a white
   camera flash.
-- **A pipe-organ chorale** swells as he descends toward the ship — a slow,
-  solemn progression sounding through a cathedral reverb — and holds through
-  the storm and the departure, fading out only once he has **completely left
-  the screen**.
+- **A cathedral pipe-organ score** swells as he descends toward the ship —
+  multi-rank Baroque organ chords, pedal bass, upper-manual melody, cathedral
+  bells and timpani through reverb, lifting to a major fanfare when blessed —
+  and holds through the storm and the departure, fading out only once he has
+  **completely left the screen**.
 - When the act is done (10.7 s, or 11.7 s on a blessed visit) he **departs
   upward and fades** while the flight simply continues; the score never
   stops counting for him. The alien field stays silent while he holds the
@@ -242,7 +250,8 @@ and never wraps: long localized lines clip to an ellipsis so they never
 reach the score box; the top-center box carries the **score** — the flown
 kilometres plus flown seconds, counting up from liftoff — with the best
 score under it; a centered pause banner appears while paused (tappable to
-resume); the controls hint bar is bottom, the help card bottom-right,
+resume), and non-blocking milestone banners celebrate 15 km, 50 km, 100 km
+and deep-space Sectors 1–4; the controls hint bar is bottom, the help card bottom-right,
 raised above the title and game-over cards so H shows it crisp over the
 dim veil.
 The **telemetry panel** (left column, under the chip) reads ALT (km),
@@ -310,9 +319,10 @@ wing (aeronautics, tip past the rim), white orbital ellipse (space travel)
 and white NAŠA lettering. The mission chip carries the same meatball as
 inline SVG, lettered the same way. Aliens are one body ellipse with their
 type accents drawn inside it: hunters wear small white fin spikes along the
-top, zigs a yellow zigzag stripe across the body, drifters lighter spots (a
+top, angry brows and a lunge telegraph ring when charging, zigs a yellow zigzag stripe across the body, drifters lighter spots (a
 white 35 % overlay) and bigs their white horns — everything scaled with the
-body. Graphics
+body. Energy orbs draw as pulsing comic spheres with inner star, shield or
+repair symbols. Graphics
 layers are depth-ordered (sky < entities < exhaust glow < ship < particles <
 countdown/bubble text); the puff, fireball, smoke and exhaust-glow textures
 are generated at runtime. A
@@ -329,8 +339,10 @@ camera flash. Flame and engine sound exist **only while the main engine burns** 
 raises both): coasting, hovering on inertia and freefall are flameless and
 engine-silent — the only atmosphere sound without thrust is the faint
 airspeed wind, while strafing and retro add a soft cold-gas RCS hiss.
-Adaptive synthesized music underscores liftoff and deep space (stepping aside
-for the god's pipe-organ chorale). The burn carries an **additive exhaust glow** blooming at the
+An 80s/90s synthesized soundtrack adapts to every regime (`pad` groove on the
+launchpad, upbeat cartoon-arcade `earth` melody in the sky, rich Baroque
+`god` cathedral organ, and thematic sci-fi `space` synthwave that builds with
+field pressure). The burn carries an **additive exhaust glow** blooming at the
 nozzle — a runtime-generated radial texture, white-hot core cooling to
 orange (the Canvas renderer never tints, so the colour lives in the
 texture), drawn under the ship layer — its scale and alpha riding the same

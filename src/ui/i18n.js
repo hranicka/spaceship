@@ -71,8 +71,21 @@ const en = {
   "title.crash": "CRASH LANDING",
 
   "over.km": "you flew {km} km in {t}",
-  "over.score": "score {n}  (km + s)",
+  "over.score": "score {n}  (km + s + ★)",
   "over.best": "best: {t} · {km} km · score {s}",
+
+  "pop.graze": "CLOSE CALL! +{n}",
+  "pop.shield": "SHIELD!",
+  "pop.repair": "HULL REPAIRED!",
+  "pop.streak": "+{n} ×{x}",
+
+  "mile.strato": "15 KM — STRATOSPHERE!",
+  "mile.edge": "50 KM — EDGE OF SPACE!",
+  "mile.karman": "100 KM — KÁRMÁN LINE!",
+  "mile.s1": "DEEP SPACE — SECTOR 1",
+  "mile.s2": "SECTOR 2 — HUNTERS AWAKE!",
+  "mile.s3": "SECTOR 3 — SWARM RISING!",
+  "mile.s4": "SECTOR 4 — OVERDRIVE!",
 
   "board.empty": "no flights logged yet",
   "board.ph": "your name",
@@ -156,8 +169,21 @@ const cs = {
   "title.crash": "TVRDÉ PŘISTÁNÍ",
 
   "over.km": "{km} km za {t}",
-  "over.score": "skóre {n}  (km + s)",
+  "over.score": "skóre {n}  (km + s + ★)",
   "over.best": "rekord: {t} · {km} km · skóre {s}",
+
+  "pop.graze": "TĚSNĚ! +{n}",
+  "pop.shield": "ŠTÍT!",
+  "pop.repair": "TRUP OPRAVEN!",
+  "pop.streak": "+{n} ×{x}",
+
+  "mile.strato": "15 KM — STRATOSFÉRA!",
+  "mile.edge": "50 KM — HRANICE VESMÍRU!",
+  "mile.karman": "100 KM — KÁRMÁNOVA HRANICE!",
+  "mile.s1": "HLUBOKÝ VESMÍR — SEKTOR 1",
+  "mile.s2": "SEKTOR 2 — LOVCI SE BUDÍ!",
+  "mile.s3": "SEKTOR 3 — ROJ SÍLÍ!",
+  "mile.s4": "SEKTOR 4 — MAXIMÁLNÍ POPLACH!",
 
   "board.empty": "zatím žádné lety v žebříčku",
   "board.ph": "tvé jméno",

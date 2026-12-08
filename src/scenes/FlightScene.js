@@ -6,12 +6,12 @@ import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
   beginFrame, drawStars, drawGround, drawShip, drawShield, drawBird,
-  drawCrewArm, drawCloud, drawMonster, drawBolt, drawGod,
+  drawCrewArm, drawCloud, drawMonster, drawBolt, drawOrb, drawGod,
 } from "../render/art.js";
 import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
 import { meta } from "../state.js";
-import { showOverlay, setOverCard, updateHud, toggleHelp, hudTopBottom, hitFlash } from "../ui/hud.js";
+import { showOverlay, setOverCard, updateHud, toggleHelp, hudTopBottom, hitFlash, showToast } from "../ui/hud.js";
 import { t } from "../ui/i18n.js";
 import { onAction } from "../ui/actions.js";
 import { touch } from "../ui/controls.js";
@@ -53,6 +53,7 @@ export class FlightScene extends Phaser.Scene {
     });
     this.run = {
       phase: "launch", t: 0, countdown: 5, time: 0, dist: 0, alt: 0, climb: 0,
+      bonus: 0, orbStreak: 0, orbStreakT: 0, mileFlags: {},
       hearts: 3, shield: 0, invuln: 0,
       onPad: true, godSpent: false, dmgSide: 0,
       god: null, godTimer: 0, godFired: 0, godStep: 0,
@@ -235,6 +236,15 @@ export class FlightScene extends Phaser.Scene {
     this.meteorT = rnd(7, 14);    // seconds until the next meteor
     this.monSnd = 0;              // monster-voice budget: one pulse at a time
     this.churchOn = false;        // the god's chorale is not running
+    this.popups = [];
+    for (let i = 0; i < 6; i++){
+      const txt = this.add.text(0, 0, "", {
+        fontFamily: FONT, fontSize: "16px", fontStyle: "bold",
+        color: "#ffd23f", stroke: "#2b1d0e", strokeThickness: 5,
+      }).setOrigin(0.5).setVisible(false).setDepth(8);
+      this.popups.push({ txt, t: 0, dur: 0.85, vy: -52 });
+    }
+    showToast("");
     SFX.ensure();
     SFX.startMusic("pad");
     this.onVis = () => {
@@ -247,10 +257,39 @@ export class FlightScene extends Phaser.Scene {
     this.events.once("shutdown", () => {
       document.removeEventListener("visibilitychange", this.onVis);
       this.offAction();
+      showToast("");
       SFX.stopMusic();
       SFX.stopChurch();
       SFX.setPaused(false);
     });
+  }
+
+  spawnPopup(x, y, label, color = "#ffd23f"){
+    const slot = this.popups.find(p => p.t <= 0) || this.popups[0];
+    slot.t = slot.dur;
+    slot.txt.setText(label).setColor(color).setPosition(x, y)
+      .setScale(Math.max(0.8, this.sz)).setAlpha(1).setVisible(true);
+  }
+
+  checkMilestones(run){
+    if (run.onPad || run.phase !== "launch") return;
+    const f = run.mileFlags;
+    if (!f.strato && run.alt >= 15){
+      f.strato = true; showToast(t("mile.strato")); SFX.milestone();
+    }
+    if (!f.edge && run.alt >= 50){
+      f.edge = true; showToast(t("mile.edge")); SFX.milestone();
+    }
+    if (!f.karman && run.alt >= GOD_ALT){
+      f.karman = true; showToast(t("mile.karman"), "gold");
+    }
+    if (run.alt >= GOD_ALT && !run.god && run.godSpent){
+      const p = pressureAt(run.time);
+      if (!f.s1){ f.s1 = true; showToast(t("mile.s1"), "deep"); }
+      else if (!f.s2 && p >= 0.45){ f.s2 = true; showToast(t("mile.s2"), "deep"); SFX.milestone(); }
+      else if (!f.s3 && p >= 1.0){ f.s3 = true; showToast(t("mile.s3"), "deep"); SFX.milestone(); }
+      else if (!f.s4 && p >= 1.8){ f.s4 = true; showToast(t("mile.s4"), "gold"); SFX.milestone(); }
+    }
   }
 
   setPaused(on){
@@ -294,6 +333,10 @@ export class FlightScene extends Phaser.Scene {
         if (!run.onPad && run.countdown <= 0){
           run.time += dt;
           run.dist += Math.hypot(R.vx, R.vy) / 60 * dt;   // km on the game scale
+          if (run.orbStreakT > 0){
+            run.orbStreakT -= dt;
+            if (run.orbStreakT <= 0) run.orbStreak = 0;
+          }
         }
         /* keyboard and on-screen touch controls merge into one input state
            (reused object: no per-frame allocation) */
@@ -317,6 +360,13 @@ export class FlightScene extends Phaser.Scene {
         this.stepLaunch(dt, W, H, input);
       }
       this.stepMeteor(dt, W, H);
+      for (const p of this.popups){
+        if (p.t <= 0) continue;
+        p.t -= dt;
+        if (p.t <= 0){ p.txt.setVisible(false); continue; }
+        p.txt.y += p.vy * dt;
+        p.txt.setAlpha(clamp(p.t / 0.35, 0, 1));
+      }
     }
     /* camera: platformer dead-zone follow — the ship roams a central zone
        while the camera holds still, and glides after it outside the zone */
@@ -435,6 +485,7 @@ export class FlightScene extends Phaser.Scene {
       SFX.setMusicMode(mode, p);
     }
     if (run.alt >= GOD_ALT && !run.godSpent){ run.godSpent = true; this.beginGod(); }
+    this.checkMilestones(run);
   }
 
   /* one world step for the whole flight: spawns and streaming run through
@@ -448,9 +499,42 @@ export class FlightScene extends Phaser.Scene {
       vx0: sc - 80, vx1: sc + W + 80,
       vy0: scy, vy1: scy + H,
       spawn, cd,
+      hearts: run.hearts,
+      hasShield: run.shield > 0,
+      godActive: !!run.god,
       pressure: pressureAt(run.time),
       onHurt: kind => this.hurt(kind),
       onPoof: (x, y) => { SFX.poof(); this.ePoof.explode(8, x, y); },
+      onOrb: e => {
+        run.orbStreak = Math.min(4, run.orbStreak + 1);
+        run.orbStreakT = 6;
+        if (e.sub === "shield"){
+          run.shield = Math.max(run.shield, 6);
+          run.bonus += 15;
+          SFX.powerup(); this.ePoof.explode(10, e.x, e.y);
+          this.spawnPopup(e.x, e.y - 10, t("pop.shield"), "#7ec8ff");
+        } else if (e.sub === "repair"){
+          if (run.hearts < 3) run.hearts++;
+          if (run.hearts >= 2) run.dmgSide = 0;
+          run.bonus += 20;
+          SFX.powerup(); this.ePoof.explode(12, e.x, e.y);
+          this.spawnPopup(e.x, e.y - 10, t("pop.repair"), "#ff85a2");
+        } else {
+          const pts = 15 + (run.orbStreak - 1) * 10;
+          run.bonus += pts;
+          SFX.pickup(run.orbStreak - 1); this.ePoof.explode(8, e.x, e.y);
+          this.spawnPopup(e.x, e.y - 10,
+            run.orbStreak > 1 ? t("pop.streak", { n: pts, x: run.orbStreak }) : "+" + pts,
+            "#ffd23f");
+        }
+      },
+      onGraze: () => {
+        if (run.invuln > 0) return;
+        run.bonus += 10;
+        SFX.graze();
+        this.spawnPopup(R.x, R.y - 54 * this.sz, t("pop.graze", { n: 10 }), "#ffffff");
+      },
+      onLunge: () => SFX.lunge(),
       /* a struck bird or monster dies: its cry and a burst in its place */
       onDie: e => {
         if (e.kind === "bird"){ SFX.cheep(); this.eFeather.explode(16, e.x, e.y); }
@@ -921,13 +1005,14 @@ export class FlightScene extends Phaser.Scene {
     this.gBub.clear();
     /* failure goes fully silent: loops and one-shots alike stop dead */
     SFX.kill();
-    const newBest = meta.submit(run.time, run.dist);
+    const newBest = meta.submit(run.time, run.dist, run.bonus);
     updateHud(run);
     this.scene.start("Over", {
       title: msg || (newBest ? "title.newBest" : "title.over"),
       time: run.time,
       dist: run.dist,
-      score: meta.score(run.time, run.dist),
+      score: meta.score(run.time, run.dist, run.bonus),
+      bonus: run.bonus,
     });
   }
 
@@ -948,6 +1033,7 @@ export class FlightScene extends Phaser.Scene {
       if (e.kind === "bird") drawBird(this.gEnt, e);
       else if (e.kind === "cloud") drawCloud(this.gEnt, e);
       else if (e.kind === "mon") drawMonster(this.gEnt, e, R.x, R.y, run.t);
+      else if (e.kind === "orb") drawOrb(this.gEnt, e, run.t);
       else if (e.kind === "bolt") drawBolt(this.gEnt, e, run.t, H);
     }
     if (run.god) drawGod(this.gEnt, run.god, run.t, this.sz);

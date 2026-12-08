@@ -321,11 +321,44 @@ export function drawCloud(g, e){
     g.fillEllipse(x, y + r * 0.28, r * 1.5, r * 1.24);
   }
 }
+export function drawOrb(g, e, t){
+  const k = e.r / 18;
+  const pulse = 1 + 0.1 * Math.sin(t * 5 + e.ph);
+  const core = e.sub === "shield" ? 0x7ec8ff : e.sub === "repair" ? 0xff6b8b : YELLOW;
+  const aura = e.sub === "shield" ? 0xc5e8ff : e.sub === "repair" ? 0xffb3c4 : 0xffe994;
+  g.fillStyle(aura, 0.32); g.fillCircle(e.x, e.y, e.r * 1.38 * pulse);
+  fill(g, core); g.fillCircle(e.x, e.y, e.r);
+  ink(g, 4 * k); g.strokeCircle(e.x, e.y, e.r);
+  g.fillStyle(WHITE, 0.7); g.fillCircle(e.x - e.r * 0.3, e.y - e.r * 0.3, e.r * 0.24);
+  if (e.sub === "shield"){
+    g.lineStyle(3 * k, WHITE, 0.95);
+    g.strokeCircle(e.x, e.y, e.r * 0.45);
+  } else if (e.sub === "repair"){
+    const s = e.r * 0.5, w = 5 * k;
+    fill(g, WHITE);
+    g.fillRect(e.x - w / 2, e.y - s, w, s * 2);
+    g.fillRect(e.x - s, e.y - w / 2, s * 2, w);
+  } else {
+    const pts = poolTake(8);
+    for (let i = 0; i < 8; i++){
+      const a = i * Math.PI / 4, rad = i % 2 === 0 ? e.r * 0.56 : e.r * 0.22;
+      pts[i].x = e.x + Math.cos(a) * rad;
+      pts[i].y = e.y + Math.sin(a) * rad;
+    }
+    fill(g, WHITE); g.fillPoints(pts, true);
+  }
+}
+
 export function drawMonster(g, e, rx, ry, t){
   const c = hslToHex(e.hue, 70, 58);
+  const k = e.r / 24;
+  if (e.type === "hunter" && e.lunge > 0){
+    const warn = e.lunge > 0.45;
+    g.lineStyle(3 * k, warn ? YELLOW : 0xff6a1a, warn ? 0.85 : 0.65);
+    g.strokeEllipse(e.x, e.y, e.r * (warn ? 2.4 : 2.25), e.r * (warn ? 2.1 : 1.95));
+  }
   /* tentacles: the fixed spread scales with the body, so the whole alien
      shrinks together on a small view */
-  const k = e.r / 24;
   g.lineStyle(6 * k, c, 1);
   for (let i = -1; i <= 1; i++){
     const pts = poolTake(7);
@@ -379,6 +412,11 @@ export function drawMonster(g, e, rx, ry, t){
   ink(g, 4); g.strokeCircle(e.x, e.y - e.r * 0.15, e.r * 0.45);
   fill(g, INK);
   g.fillCircle(e.x + dx / d * e.r * 0.18, e.y - e.r * 0.15 + dy / d * e.r * 0.18, e.r * 0.18);
+  if (e.type === "hunter"){
+    g.lineStyle(3.5 * k, INK, 1);
+    g.lineBetween(e.x - e.r * 0.42, e.y - e.r * 0.52, e.x - e.r * 0.04, e.y - e.r * 0.36);
+    g.lineBetween(e.x + e.r * 0.42, e.y - e.r * 0.52, e.x + e.r * 0.04, e.y - e.r * 0.36);
+  }
   /* grin */
   const grin = poolTake(4);
   for (let i = 0; i < 4; i++){

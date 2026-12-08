@@ -136,6 +136,17 @@
     border-radius:16px;padding:12px 24px;font-size:20px;font-weight:bold;
     box-shadow:5px 5px 0 rgba(0,0,0,.45);text-align:center;max-width:calc(100vw - 32px);}
   #pauseBanner.show{display:block;}
+  #toast{position:absolute;top:144px;left:50%;transform:translateX(-50%);
+    z-index:15;display:none;pointer-events:none;
+    background:var(--yellow);color:var(--ink);border:var(--bw) solid var(--ink);
+    border-radius:var(--rad);box-shadow:var(--shadow);padding:6px 16px;
+    font-size:16px;font-weight:bold;white-space:nowrap;
+    max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;}
+  #toast.show{display:block;animation:toastPop .28s ease-out;}
+  #toast.deep{background:#0d2149;color:var(--yellow);}
+  #toast.gold{background:var(--yellow);box-shadow:0 0 14px 4px rgba(255,210,63,.7),var(--shadow);}
+  @keyframes toastPop{from{opacity:0;transform:translate(-50%,-8px) scale(.92)}
+    to{opacity:1;transform:translate(-50%,0) scale(1)}}
 
   /* ---------- utility buttons: pause / mute / help / restart (mouse + touch) ---------- */
   /* above the overlays so mute / help stay clickable behind the cards */
@@ -190,6 +201,7 @@
     #boardName{width:90px;}
     .overlay .hint{font-size:15px;padding:8px 16px;margin-top:16px;}
     #pauseBanner{font-size:15px;padding:9px 18px;border-width:4px;}
+    #toast{top:88px;font-size:12px;padding:4px 12px;}
   }
   /* phones: the top band stays one compact row plus a telemetry strip — the
      mission chip yields to the score box, the phase chip stays narrow of
@@ -216,6 +228,7 @@
     .card{padding:14px 16px;border-width:5px;max-width:calc(100vw - 44px);transform:rotate(-1.5deg);}
     .card h1{font-size:24px;} .card p{font-size:12px;} .card .sub{font-size:11px;}
     #boardList{font-size:11px;max-height:140px;overflow-y:auto;pointer-events:auto;touch-action:pan-y;}
+    #toast{top:126px;font-size:11px;padding:4px 10px;}
   }
   /* phones: the pad shrinks so five buttons, four gaps and the gutters fit
      inside 320 px with the same consistent spacing */
@@ -266,6 +279,7 @@
     </div>
     </div>
     <div id="timeBox"><div class="cap" data-i18n="hud.score">SCORE</div><div id="time">0</div><div id="best" data-i18n="hud.best0">BEST 0</div></div>
+    <div id="toast" aria-live="polite"></div>
     <div id="hint"><kbd>&#8592;</kbd><kbd>&#8594;</kbd>/<kbd>A</kbd><kbd>D</kbd> <span data-i18n="hint.strafe">strafe</span> &nbsp;
       <kbd>&#8593;</kbd>/<kbd>W</kbd> <span data-i18n="hint.thrust">thrust</span> &nbsp;
       <kbd>&#8595;</kbd>/<kbd>S</kbd> <span data-i18n="hint.retro">retro</span> &nbsp;

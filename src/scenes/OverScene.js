@@ -15,7 +15,7 @@ export class OverScene extends Phaser.Scene {
   create(){
     showOverlay("over");          // before the card fills: the name input
     setOverCard(t(this.cardData.title || "title.over"), this.cardData.time || 0,
-                 this.cardData.dist || 0, this.cardData.score || 0);
+                 this.cardData.dist || 0, this.cardData.score || 0, this.cardData.bonus || 0);
     this.sky = new Sky(this);
     this.gSky = this.add.graphics().setDepth(1);
     this.stars = [];
