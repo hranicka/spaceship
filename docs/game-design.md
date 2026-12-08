@@ -230,9 +230,10 @@ score under it; the controls hint bar is bottom, the help card bottom-right.
 The **telemetry panel** (left column, under the chip) reads ALT (km),
 SPD, V/S and HS in km/s on the game scale (1 km = 60 px), and **G** — the
 ship's **proper acceleration in g**: an accelerometer's truth, so it reads
-the launch load (~2.3 g), the drag hold of freefall (~1 g in the low sky,
-thinning with the air aloft), and the weightlessness of a vacuum coast
-(0.0 g). V/S is the ship's **signed vertical
+the pad's 1 g under the hold-down clamps (engines firing against them
+included), the launch load (~2.3 g), the drag hold of freefall (~1 g in
+the low sky, thinning with the air aloft), and the weightlessness of a
+vacuum coast (0.0 g). V/S is the ship's **signed vertical
 speed** (climb positive, freefall negative) and HS the signed lateral speed —
 both with signed center-origin bars; values never
 print `-0.0`. The panel is a four-column grid (label, gauge, right-aligned

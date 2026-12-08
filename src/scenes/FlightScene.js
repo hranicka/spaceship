@@ -309,6 +309,7 @@ export class FlightScene extends Phaser.Scene {
       R.vx = 0; R.vy = 0; R.rv = 0;
       R.y = run.groundY - 26 - 50 * this.sz;
       run.climb = 0;
+      R.g = 1;
       /* pre-spool: holding burn through the countdown spins the engines up
          to match the sound already playing — at T-0 thrust answers the roar;
          released, they settle back to the ignition-ready spool */
@@ -341,6 +342,9 @@ export class FlightScene extends Phaser.Scene {
       R.x = clamp(R.x, 50, W - 50);
       R.y = run.groundY - 26 - 50 * this.sz;
       run.climb = 0;
+      /* the clamps carry the ship, not the engine: the accelerometer
+         reads a steady 1 g, engines leaning on them included */
+      R.g = 1;
       const lift = input.burn ? C.ACC * (input.boost ? 1.7 : 1) * R.m * Math.cos(R.ang) : 0;
       if (lift > C.G * 1.02){ run.onPad = false; SFX.ignition(); this.dropArm(); }
     } else {
@@ -701,7 +705,7 @@ export class FlightScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     run.onPad = true;
     R.x = W / 2; R.vx = 0; R.vy = 0; R.rv = 0; R.ang = 0;
-    R.m = SPOOL_START; R.g = 0;               // engines re-ignite cold on the pad
+    R.m = SPOOL_START; R.g = 1;               // engines re-ignite cold on the pad
     R.y = H - 196;                       // the pad rest spot, world origin frame
     /* the reflown ship gets its crew arm back on the tower */
     const a = this.arm;

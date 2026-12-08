@@ -96,8 +96,11 @@ ground with speed is a **crash landing** (one heart, reflown from the pad).
   ready state.
 - **G telemetry**: the `G` row is the **proper acceleration** — every force
   but gravity (thrust, RCS, retro shove, the damage leak, drag) over 1 g
-  (`G_UNIT`). An accelerometer's truth: ~2.3 g at liftoff, a dip **under 1 g
-  mid-ascent** where thinning thrust meets still-thick air (drag eats the
+  (`G_UNIT`). An accelerometer's truth: **1 g docked on the pad** — the
+  hold-down clamps carry the ship, so the hull accelerometer reads the
+  clamps' hold, engines firing against them included — then ~2.3 g at
+  liftoff, a dip **under 1 g mid-ascent** where thinning thrust meets
+  still-thick air (drag eats the
   reading — honest, not a bug), ~1.1 g in a space burn, **0 g coasting**
   (weightlessness), and at freefall terminal the drag hold reads the air
   itself: ~1 g in the low sky — the skydiver's feeling — thinning with the
