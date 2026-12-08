@@ -23,6 +23,9 @@ const en = {
   "hud.best0": "BEST 0",
   "hud.bestN": "BEST {n}",
   "hud.shield": "SHIELD",
+  "hud.dmg": "⚠ LOSING CONTROL",
+  "toast.dmg": "HULL CRUSHED — LOSING CONTROL!",
+  "pop.dmg": "LOSING CONTROL!",
 
   "tele.alt": "ALT",
   "tele.spd": "SPD",
@@ -121,6 +124,9 @@ const cs = {
   "hud.best0": "REKORD 0",
   "hud.bestN": "REKORD {n}",
   "hud.shield": "ŠTÍT",
+  "hud.dmg": "⚠ ZTRÁTA KONTROLY",
+  "toast.dmg": "POŠKOZENÝ TRUP — LOĎ ZTRÁCÍ KONTROLU!",
+  "pop.dmg": "ZTRÁTA KONTROLY!",
 
   "tele.alt": "VÝŠ",
   "tele.spd": "RYCH",

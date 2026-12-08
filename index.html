@@ -36,7 +36,7 @@
     display:flex;flex-direction:column;align-items:flex-end;gap:var(--gap);
     pointer-events:none;}
   /* every HUD panel shares border weight, corner radius and shadow */
-  #mission,#phase,#tele,#timeBox,#shieldTag{border:var(--bw) solid var(--ink);
+  #mission,#phase,#tele,#timeBox,#shieldTag,#dmgTag{border:var(--bw) solid var(--ink);
     border-radius:var(--rad);box-shadow:var(--shadow);font-weight:bold;}
   #mission{background:var(--yellow);padding:6px 14px;font-size:var(--fs-chip);}
   /* the mission chip carries the ship's insignia, lettered like the hull badge */
@@ -48,6 +48,7 @@
   #phase.deep{background:#0d2149;color:var(--yellow);}
   #phase.god{background:var(--yellow);
     box-shadow:0 0 12px 3px rgba(255,210,63,.6),var(--shadow);}
+  #phase.dmg{border-color:var(--red);box-shadow:0 0 10px 2px rgba(230,51,41,.6),var(--shadow);}
 
   /* telemetry: altitude + speed gauges under the phase chip */
   #tele{background:rgba(0,0,0,.45);padding:8px 12px;font-family:var(--comic);
@@ -81,6 +82,10 @@
   #hearts .h{color:#ff4747;} #hearts .h.off{color:#555;}
   #shieldTag{background:#7ec8ff;padding:6px 14px;font-size:var(--fs-chip);display:none;}
   #shieldTag.show{display:block;}
+  #dmgTag{background:var(--red);color:#fff;padding:5px 12px;font-size:var(--fs-tele);
+    display:none;white-space:nowrap;}
+  #dmgTag.show{display:block;animation:dmgPulse 1.1s ease-in-out infinite alternate;}
+  @keyframes dmgPulse{from{opacity:1}to{opacity:.68}}
   #hint{position:absolute;bottom:var(--gutter);left:50%;transform:translateX(-50%);
     background:rgba(0,0,0,.6);color:#fff;border-radius:var(--rad);padding:8px 18px;
     font-size:var(--fs-tele);white-space:nowrap;}
@@ -145,6 +150,7 @@
   #toast.show{display:block;animation:toastPop .28s ease-out;}
   #toast.deep{background:#0d2149;color:var(--yellow);}
   #toast.gold{background:var(--yellow);box-shadow:0 0 14px 4px rgba(255,210,63,.7),var(--shadow);}
+  #toast.danger{background:var(--red);color:#fff;box-shadow:0 0 14px 4px rgba(230,51,41,.65),var(--shadow);}
   @keyframes toastPop{from{opacity:0;transform:translate(-50%,-8px) scale(.92)}
     to{opacity:1;transform:translate(-50%,0) scale(1)}}
 
@@ -214,7 +220,7 @@
     #mission{display:none;}
     #phase{font-size:10px;padding:4px 8px;max-width:calc(50vw - 52px);}
     #best{display:none;}
-    #shieldTag,#shieldTag.show{display:none;}
+    #shieldTag,#shieldTag.show,#dmgTag,#dmgTag.show{display:none;}
     #time{font-size:18px;}
     #tele{margin-top:28px;display:flex;gap:8px;padding:4px 8px;}
     #tele .row{display:grid;grid-template-areas:"lab lab" "val unit";
@@ -248,6 +254,7 @@
   }
   @media (max-height:430px){
     #tele{display:none;}          /* landscape phones: keep the play area clear */
+    #dmgTag{padding:3px 8px;font-size:10px;}
   }
   @media (max-height:500px){
     .card{padding:10px 22px;border-width:5px;}
@@ -293,6 +300,7 @@
   <div id="hudRight">
     <div id="hearts"><span class="h">&#9829;</span><span class="h">&#9829;</span><span class="h">&#9829;</span></div>
     <div id="shieldTag">&#128737; <span data-i18n="hud.shield">SHIELD</span></div>
+    <div id="dmgTag" data-i18n="hud.dmg">&#9888; LOSING CONTROL</div>
     <div id="util">
       <button id="btnPause" type="button" data-i18n-title="util.pause" data-i18n-aria="util.pause" title="pause (P)" aria-label="pause">II</button>
       <button id="btnMute" type="button" data-i18n-title="util.sound" data-i18n-aria="util.sound" title="sound (M)" aria-label="sound">&#9834;</button>

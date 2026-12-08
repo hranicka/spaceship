@@ -55,7 +55,7 @@ export class FlightScene extends Phaser.Scene {
       phase: "launch", t: 0, countdown: 5, time: 0, dist: 0, alt: 0, climb: 0,
       bonus: 0, orbStreak: 0, orbStreakT: 0, mileFlags: {},
       hearts: 3, shield: 0, invuln: 0,
-      onPad: true, godSpent: false, dmgSide: 0,
+      onPad: true, godSpent: false, dmgSide: 0, dmgWarned: false,
       god: null, godTimer: 0, godFired: 0, godStep: 0,
       godBless: false,
       paused: false,
@@ -389,8 +389,14 @@ export class FlightScene extends Phaser.Scene {
     /* derived ground line: the true distance below the ship — background,
        V/S and ALT always agree with it */
     run.groundY = (run.onPad ? H - 196 : R.y) + 26 + 50 * this.sz + run.alt * KM_PX;
-    /* the last heart crushes one side for good: pick it once */
+    /* the last heart crushes one side for good: pick it once and warn */
     if (run.hearts === 1 && !run.dmgSide) run.dmgSide = Math.random() < 0.5 ? -1 : 1;
+    if (run.hearts === 1 && !run.dmgWarned && run.phase === "launch"){
+      run.dmgWarned = true;
+      showToast(t("toast.dmg"), "danger", 3200);
+      SFX.alarm();
+      this.spawnPopup(R.x, R.y - 60 * this.sz, t("pop.dmg"), "#ff4747");
+    }
 
     if (run.countdown > 0){
       const prev = Math.ceil(run.countdown);
@@ -515,7 +521,7 @@ export class FlightScene extends Phaser.Scene {
           this.spawnPopup(e.x, e.y - 10, t("pop.shield"), "#7ec8ff");
         } else if (e.sub === "repair"){
           if (run.hearts < 3) run.hearts++;
-          if (run.hearts >= 2) run.dmgSide = 0;
+          if (run.hearts >= 2){ run.dmgSide = 0; run.dmgWarned = false; }
           run.bonus += 20;
           SFX.powerup(); this.ePoof.explode(12, e.x, e.y);
           this.spawnPopup(e.x, e.y - 10, t("pop.repair"), "#ff85a2");

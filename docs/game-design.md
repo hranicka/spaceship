@@ -54,11 +54,11 @@ last heart — and it goes out with a bang: the ship **explodes like a bomb** �
 a white-hot fireball (a bright core spreading over yellow, orange and red), a
 shockwave ring racing ahead of it, secondary pops keeping the blast alive,
 sparks thrown on an arc and dark smoke billowing up, all under a warm flash
-and a hard shake and the biggest echo'd boom — the hull disappears, and the
+and a hard shake and a layered saturated boom with secondary blast pops — the hull disappears, and the
 GAME OVER card comes up **only after the explosion has played out** (~1.4 s) —
-and the wreck is answered: as the card lands a **laugh** rises, five falling
-"ha"s and one long groan, echoing in the same cathedral the blast rolled
-through; leaving the card cuts it.
+and the wreck is answered: as the card lands a **sad laugh** plays — a
+comical descending `tu-du-du-tu` brassy sting ending in a sagging wobble
+through the same cathedral reverb; leaving the card cuts it.
 
 ## 3. Entities & collisions
 
@@ -160,7 +160,9 @@ always**: the escaping gas acts like a small thruster firing on that side,
 so a constant 50 px/s² pushes the ship **away from the damaged side** — the
 horizontal speed grows that way until you counter it — while that side's
 strafe reacts at 35 % power with a misfire flicker instead of normally —
-and grey leak gas streams from the cracked pod the whole time.
+and grey leak gas streams from the cracked pod the whole time, while a red
+**losing-control warning** (banner, cockpit alarm, floating popup, red-rimmed
+phase chip and `#dmgTag` badge on wider screens) alerts the pilot.
 
 ## 4. The god (event at 100 km, once per run)
 

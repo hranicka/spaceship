@@ -7,7 +7,7 @@ import { resetTouch } from "./controls.js";
 const $ = id => document.getElementById(id);
 const el = {
   phase: $("phase"), time: $("time"), best: $("best"), hearts: $("hearts"),
-  vignette: $("vignette"), shield: $("shieldTag"), start: $("start"), over: $("over"), help: $("help"),
+  vignette: $("vignette"), shield: $("shieldTag"), dmgTag: $("dmgTag"), start: $("start"), over: $("over"), help: $("help"),
   pauseBanner: $("pauseBanner"), toast: $("toast"),
   overTitle: $("overTitle"), overKm: $("overKm"), overScore: $("overScore"),
   overBest: $("overBest"),
@@ -32,9 +32,10 @@ export function showOverlay(which){
 export function toggleHelp(){ el.help.classList.toggle("hidden"); }
 
 let toastTimer = null;
-export function showToast(text, tone = ""){
-  if (toastTimer){ clearTimeout(toastTimer); toastTimer = null; }
+export function showToast(text, tone = "", ms = 2400){
   if (!el.toast) return;
+  if (text && tone !== "danger" && el.toast.classList.contains("danger")) return;
+  if (toastTimer){ clearTimeout(toastTimer); toastTimer = null; }
   if (!text){
     el.toast.className = "";
     el.toast.textContent = "";
@@ -42,7 +43,7 @@ export function showToast(text, tone = ""){
   }
   el.toast.textContent = text;
   el.toast.className = "show" + (tone ? " " + tone : "");
-  toastTimer = setTimeout(() => { el.toast.className = ""; }, 2400);
+  toastTimer = setTimeout(() => { el.toast.className = ""; }, ms);
 }
 
 /* the bottom of the top HUD band inside a horizontal span: the camera keeps
@@ -182,12 +183,18 @@ export function updateHud(run){
     txt.shieldDisp = shielded;
     el.shield.classList.toggle("show", shielded);
   }
+  const damaged = run.phase === "launch" && run.hearts === 1;
+  if (txt.dmgDisp !== damaged){
+    txt.dmgDisp = damaged;
+    el.dmgTag.classList.toggle("show", damaged);
+  }
   el.pauseBanner.classList.toggle("show", !!run.paused);
   put("phase", el.phase, run.paused ? t("phase.paused") : phaseLabel(run));
   /* the chip dresses for the regime: gold while the god holds the stage,
-     navy in deep space, neutral on the pad and while paused */
-  cls("regime", el.phase, run.paused ? "" : run.god ? "god"
-    : run.alt >= GOD_ALT ? "deep" : "");
+     navy in deep space, red rim when losing control, neutral on pad/pause */
+  const base = run.paused ? "" : run.god ? "god" : run.alt >= GOD_ALT ? "deep" : "";
+  const dmgCls = damaged && !run.paused ? "dmg" : "";
+  cls("regime", el.phase, base && dmgCls ? base + " " + dmgCls : base || dmgCls);
   syncButtons(run.paused);
   /* telemetry: speed in km/s on the game scale (1 km = 60 px); G is the
      proper acceleration the sim reports (every force but gravity) */
