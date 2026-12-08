@@ -168,6 +168,7 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
   let active = false;
   let paused = false;
   let blessed = false;
+  let musicMuted = false;
   let timer = null;
   let step = 0;
   let nextT = 0;
@@ -192,7 +193,7 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
     g.gain.setValueAtTime(vol, t0);
     g.gain.exponentialRampToValueAtTime(0.0008, t0 + (gated ? 0.16 : 0.11));
     s.connect(f); f.connect(g); g.connect(musicG);
-    if (gated){
+    if (gated && !musicMuted){
       const sg = ctxA.createGain(); sg.gain.value = 0.4;
       g.connect(sg); sg.connect(revIn);
     }
@@ -454,8 +455,9 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
   }
 
   function syncGains(t){
-    const mVol = mode === "god" ? 0 : mode === "pad" ? 0.42 : 0.58;
-    const gVol = mode === "god" ? 0.95 : 0;
+    const k = musicMuted ? 0 : 1;
+    const mVol = (mode === "god" ? 0 : mode === "pad" ? 0.42 : 0.58) * k;
+    const gVol = (mode === "god" ? 0.95 : 0) * k;
     musicG.gain.cancelScheduledValues(t);
     musicG.gain.setValueAtTime(musicG.gain.value, t);
     musicG.gain.linearRampToValueAtTime(active ? mVol : 0, t + 0.45);
@@ -468,6 +470,11 @@ export function createMusic(ctxA, master, revIn, noiseBuf){
     get active(){ return active && !!timer; },
     get mode(){ return mode; },
     get isGod(){ return active && mode === "god"; },
+    get muted(){ return musicMuted; },
+    setMuted(m){
+      musicMuted = !!m;
+      if (ctxA) syncGains(ctxA.currentTime);
+    },
     start(m = "earth"){
       if (active && mode === m) return;
       if (mode !== m){

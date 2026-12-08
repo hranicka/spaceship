@@ -30,7 +30,7 @@ never a separate phase — the flight never freezes.
 |---|---|
 | `title` | splash card over the launch complex **under a drifting cloud sky**; `Space`/`R` starts the flight with a **real 5-second T-minus countdown** (animated digits + progress bar); liftoff is impossible until T-0 |
 | `launch` | the whole flight: climb, dodge birds/clouds/aliens, cross the atmosphere into space, meet the god, keep climbing into deep space. HUD phase chip shows the live altitude (`ASCENT — 42 KM`, `DEEP SPACE — SURVIVE!`) |
-| `over` | GAME OVER / NEW BEST card with flown distance, score (km + s) and the bests, plus the **leaderboard**: the top 8 flights under names, and once per run a name entry (the fresh entry reads red, the last name prefills) — the field only takes the keyboard while you are typing in it, so `Space`/`R` always fly again and `Esc` lets go of it |
+| `over` | GAME OVER / NEW BEST card with flown distance, score (km + s + ★), earned mission **medals**, a **next-target** cue and the bests, plus the **leaderboard**: the top 8 flights under names, and once per run a name entry (the fresh entry reads red, the last name prefills) — the field only takes the keyboard while you are typing in it, so `Space`/`R` always fly again and `Esc` lets go of it |
 
 ### Liftoff and crash rules
 
@@ -115,8 +115,12 @@ grows from 10 % to 28 %, all inside the 24-alien cap — deep space gets
 gradually harder the longer you survive, and free travel stops being free.
 Above 18 km, comic **energy orbs** (`score` orbs with streak multipliers up
 to ×4, `shield` orbs and rare `repair` orbs in deep space when hurt) offer
-risk-reward flight lines, while skimming close past birds, aliens or active
-bolts without touching earns a **near-miss graze** (+10). Spawn
+risk-reward flight lines (and holding **boost** magnetically pulls nearby
+orbs toward the ship), while skimming close past birds, aliens, active
+bolts or falling meteors without touching earns a **near-miss graze** (+10).
+Deep space also weaves in periodic mini-events: a fast sparkling **Golden
+Comet** (`+50` bonus and `6 s` shield on touch) and warned **Meteor Showers**
+(3–4 parallel rocky fireballs after pressure builds past `0.45`). Spawn
 rate also ramps with altitude, **but spawning pauses while the rocket is
 re-docked after a crash** — the countdown, though, runs under a lived-in
 sky: clouds are on screen before the count begins (the title screen
@@ -160,7 +164,7 @@ always**: the escaping gas acts like a small thruster firing on that side,
 so a constant 50 px/s² pushes the ship **away from the damaged side** — the
 horizontal speed grows that way until you counter it — while that side's
 strafe reacts at 35 % power with a misfire flicker instead of normally —
-and grey leak gas streams from the cracked pod the whole time, while a red
+and grey leak gas (plus intermittent electric sparks) streams from the cracked pod the whole time, while a red
 **losing-control warning** (banner, cockpit alarm, floating popup, red-rimmed
 phase chip and `#dmgTag` badge on wider screens) alerts the pilot.
 
@@ -185,7 +189,7 @@ while the flight continues around him:
 - **The storm always comes — and only once the speech is done**: the moment
   "DODGE MY BOLTS!" is out, the volley starts — six shots at 6.0 / 6.7 / 7.4 /
   8.1 / 8.8 / 9.5 s, each with a 0.7 s warning column pinned at the top of
-  the view, then falling at 800 px/s, aimed with lead on the ship, each with
+  the view (accompanied by a distant thunder rumble), then falling at 800 px/s, aimed with lead on the ship, each with
   a divine zap (a diving sawtooth crack).
 - **Half the visits also carry a blessing**: once the volley is loose the
   "BE BLESSED, SMALL ONE." line pops and an 8 s shield lands with a white
@@ -211,7 +215,8 @@ while the flight continues around him:
 | `Shift` | boost — 1.7× thrust **and ×1.35 speed cap**, so a boosted climb out-runs a plain one even at the old ceiling |
 | `Space` / `Enter` | start / restart (`Space` / `R` on over) |
 | `P` / `Esc` | pause (launch phase; auto-pauses on tab hide) |
-| `M` | mute |
+| `M` | mute all sound |
+| `N` | toggle music (keeps engine & SFX) |
 | `H` | help card |
 | `R` | restart |
 
@@ -231,8 +236,9 @@ translucent target reticle at the held point.
 Tapping the title or game-over card starts / restarts a run
 (the leaderboard block on the over card belongs to the name form, not to
 tap-to-restart),
-and four utility buttons (pause, sound, help, restart) sit under the hearts
-for mouse and touch users. Keyboard and touch states merge into one input
+five utility buttons (pause, sound, music, help, restart) sit under the hearts
+for mouse and touch users, and touch devices trigger subtle vibration haptics on
+liftoff, pickups and hits when `navigator.vibrate` is available. Keyboard and touch states merge into one input
 each frame, so both schemes are always equivalent.
 
 ## 6. HUD
@@ -324,9 +330,9 @@ type accents drawn inside it: hunters wear small white fin spikes along the
 top, angry brows and a lunge telegraph ring when charging, zigs a yellow zigzag stripe across the body, drifters lighter spots (a
 white 35 % overlay) and bigs their white horns — everything scaled with the
 body. Energy orbs draw as pulsing comic spheres with inner star, shield or
-repair symbols. Graphics
+repair symbols. starlight sparkles on orb/comet pickups, Mach shock-cone nose glow at high atmospheric boost speeds, soft multi-layer parallax Earth hills and distant high-altitude clouds, subtle deep-space nebula smudges and a distant ringed planet, bird flock plumage variants (sparrow, gull, eagle) and monster eye-blink / wide lunge expressions. Graphics
 layers are depth-ordered (sky < entities < exhaust glow < ship < particles <
-countdown/bubble text); the puff, fireball, smoke and exhaust-glow textures
+countdown/bubble text); the puff, fireball, smoke, sparkle and exhaust-glow textures
 are generated at runtime. A
 wreck is a **fire bomb**: the fireball is a churn of additive flame sprites —
 a white-hot core with flickering lobes riding its rim — that races out, holds
@@ -344,11 +350,12 @@ airspeed wind, while strafing and retro add a soft cold-gas RCS hiss.
 An 80s/90s synthesized soundtrack adapts to every regime (`pad` groove on the
 launchpad, upbeat cartoon-arcade `earth` melody in the sky, rich Baroque
 `god` cathedral organ, and thematic sci-fi `space` synthwave that builds with
-field pressure). The burn carries an **additive exhaust glow** blooming at the
+field pressure), with quiet wind-and-birdsong launchpad ambience on the title screen and a soft cosmic drone behind the game-over starfield after the `tu-du-du-tu` laugh settles. The burn carries an **additive exhaust glow** blooming at the
 nozzle — a runtime-generated radial texture, white-hot core cooling to
 orange (the Canvas renderer never tints, so the colour lives in the
 texture), drawn under the ship layer — its scale and alpha riding the same
-spooled throttle with a small flicker, and a boost at real speed lays thin
+spooled throttle with a small flicker, while boost ignition gives a brief
+micro-shake + speed-line dash and sustained boost at real speed lays thin
 white/yellow **speed streaks** along the flight path beside the hull, keyed
 to speed and gone when slow. The shield is a blue ring bubble around the hull:
 a thin white shimmer ring breathes counter to the main ring and three white

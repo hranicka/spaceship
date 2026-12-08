@@ -106,6 +106,12 @@
   .card h1{font-size:46px;margin-bottom:6px;}
   .card p{font-size:19px;margin:4px 0;}
   .card .sub{font-size:15px;}
+  #overMedals{display:none;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px;}
+  #overMedals.show{display:flex;}
+  #overMedals .medal{background:#fff;border:2px solid var(--ink);border-radius:99px;
+    padding:2px 9px;font-size:12px;font-weight:bold;white-space:nowrap;}
+  #overTarget{display:none;font-size:13px;font-weight:bold;margin-top:5px;color:#5a3c1b;}
+  #overTarget.show{display:block;}
   /* leaderboard on the game-over card: top flights + name entry */
   #board{margin-top:10px;border-top:3px solid var(--ink);padding-top:8px;}
   #boardList{margin:0 0 8px;padding-left:26px;font-size:16px;font-weight:bold;
@@ -160,9 +166,12 @@
   #util button{pointer-events:auto;width:38px;height:38px;border-radius:var(--rad);
     border:var(--bw) solid var(--ink);
     background:rgba(0,0,0,.5);color:#fff;font-size:17px;font-weight:bold;line-height:1;
-    font-family:var(--comic);cursor:pointer;box-shadow:var(--shadow);}
+    font-family:var(--comic);cursor:pointer;box-shadow:var(--shadow);
+    display:flex;align-items:center;justify-content:center;}
+  #util button svg{width:18px;height:18px;fill:currentColor;pointer-events:none;}
   #util button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(0,0,0,.35);}
   #util button.off{color:#888;text-decoration:line-through;}
+  #util button.off svg{opacity:.45;}
 
   /* ---------- on-screen flight controls (touch devices) ---------- */
   /* one row of round buttons, one consistent gap: space-between anchors the
@@ -198,6 +207,7 @@
     #time{font-size:22px;} #best{font-size:11px;}
     #hearts{font-size:20px;letter-spacing:3px;}
     #util button{width:32px;height:32px;font-size:14px;}
+    #util button svg{width:15px;height:15px;}
     #hint{display:none;}
     #help{font-size:11px;max-width:200px;bottom:10px;right:10px;padding:8px 10px;}
     .card{padding:18px 26px;border-width:6px;}
@@ -230,10 +240,15 @@
     #tele .unit{grid-area:unit;font-size:9px;align-self:end;}
     #tele .bar{display:none;}
     #hearts{font-size:16px;letter-spacing:2px;}
-    #util{flex-direction:row;}
+    #util{flex-direction:row;gap:3px;}
+    #util button{width:26px;height:26px;font-size:12px;}
+    #util button svg{width:14px;height:14px;}
     .card{padding:14px 16px;border-width:5px;max-width:calc(100vw - 44px);transform:rotate(-1.5deg);}
     .card h1{font-size:24px;} .card p{font-size:12px;} .card .sub{font-size:11px;}
-    #boardList{font-size:11px;max-height:140px;overflow-y:auto;pointer-events:auto;touch-action:pan-y;}
+    #overMedals{gap:4px;margin-top:4px;}
+    #overMedals .medal{font-size:10px;padding:1px 7px;}
+    #overTarget{font-size:11px;margin-top:3px;}
+    #boardList{font-size:11px;max-height:110px;overflow-y:auto;pointer-events:auto;touch-action:pan-y;}
     #toast{top:126px;font-size:11px;padding:4px 10px;}
   }
   /* phones: the pad shrinks so five buttons, four gaps and the gutters fit
@@ -249,22 +264,33 @@
   @media (max-width:400px){
     #phase{font-size:9px;padding:3px 6px;max-width:calc(50vw - 44px);}
     #timeBox{padding:3px 8px;}
-    #util{gap:4px;}
+    #util{gap:3px;}
     #util button{width:24px;height:24px;font-size:11px;}
+    #util button svg{width:13px;height:13px;}
+  }
+  @media (max-width:360px){
+    #util #btnMusic{display:none;}
   }
   @media (max-height:430px){
     #tele{display:none;}          /* landscape phones: keep the play area clear */
+    #util{flex-direction:row;gap:5px;}
+    #util button{width:28px;height:28px;font-size:13px;}
+    #util button svg{width:14px;height:14px;}
+    #shieldTag,#shieldTag.show{display:none;}
     #dmgTag{padding:3px 8px;font-size:10px;}
   }
   @media (max-height:500px){
-    .card{padding:10px 22px;border-width:5px;}
-    .card h1{font-size:24px;margin-bottom:2px;}
-    .card p{font-size:12px;margin:2px 0;}
+    .card{padding:8px 18px;border-width:5px;transform:rotate(-1.5deg);}
+    .card h1{font-size:21px;margin-bottom:2px;}
+    .card p{font-size:12px;margin:1px 0;}
     .card .sub{font-size:11px;}
-    #board{margin-top:6px;padding-top:5px;}
-    #boardList{max-height:86px;overflow-y:auto;pointer-events:auto;touch-action:pan-y;
-      font-size:12px;margin-bottom:5px;}
-    .overlay .hint{margin-top:8px;font-size:13px;padding:6px 14px;}
+    #overMedals{gap:4px;margin-top:3px;}
+    #overMedals .medal{font-size:10px;padding:1px 6px;}
+    #overTarget{font-size:11px;margin-top:2px;}
+    #board{margin-top:5px;padding-top:4px;}
+    #boardList{max-height:64px;overflow-y:auto;pointer-events:auto;touch-action:pan-y;
+      font-size:11px;margin-bottom:4px;}
+    .overlay .hint{margin-top:6px;font-size:12px;padding:5px 12px;}
   }
 </style>
 </head>
@@ -293,6 +319,7 @@
       <kbd>Shift</kbd> <span data-i18n="hint.boost">boost</span> &nbsp;
       <kbd>P</kbd> <span data-i18n="hint.pause">pause</span> &nbsp;
       <kbd>M</kbd> <span data-i18n="hint.sound">sound</span> &nbsp;
+      <kbd>N</kbd> <span data-i18n="hint.music">music</span> &nbsp;
       <kbd>H</kbd> <span data-i18n="hint.help">help</span> &nbsp;
       <kbd>R</kbd> <span data-i18n="hint.restart">restart</span></div>
   </div>
@@ -303,7 +330,8 @@
     <div id="dmgTag" data-i18n="hud.dmg">&#9888; LOSING CONTROL</div>
     <div id="util">
       <button id="btnPause" type="button" data-i18n-title="util.pause" data-i18n-aria="util.pause" title="pause (P)" aria-label="pause">II</button>
-      <button id="btnMute" type="button" data-i18n-title="util.sound" data-i18n-aria="util.sound" title="sound (M)" aria-label="sound">&#9834;</button>
+      <button id="btnMute" type="button" data-i18n-title="util.sound" data-i18n-aria="util.sound" title="sound (M)" aria-label="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg></button>
+      <button id="btnMusic" type="button" data-i18n-title="util.music" data-i18n-aria="util.music" title="music (N)" aria-label="music">&#9834;</button>
       <button id="btnHelp" type="button" data-i18n-title="util.help" data-i18n-aria="util.help" title="help (H)" aria-label="help">?</button>
       <button id="btnRestart" type="button" data-i18n-title="util.restart" data-i18n-aria="util.restart" title="restart (R)" aria-label="restart">&#8635;</button>
     </div>
@@ -351,6 +379,8 @@
       <p id="overKm">you flew for T+0.0s</p>
       <p id="overScore">score 0  (km + s)</p>
       <p id="overBest">best: T+0.0s</p>
+      <div id="overMedals"></div>
+      <p id="overTarget"></p>
       <div id="board">
         <ol id="boardList"></ol>
         <form id="boardForm">

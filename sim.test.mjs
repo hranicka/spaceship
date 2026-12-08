@@ -1,6 +1,7 @@
 /* headless suite: the engine-agnostic sim layer plus the UI locale parity */
 import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt, SPOOL_START,
          pressureAt, PRESSURE_T0, PRESSURE_TAU, MON_CAP, ORB_LOW_ALT, ORB_CAP,
+         ORB_MAGNET_R, ORB_MAGNET_ACC,
          viewScale, VIEW_MIN, padGroundY, camZone, padCamY, CAM_LAG } from "./src/config.js";
 import { makeRocket, stepRocket } from "./src/sim/physics.js";
 import { World, shipHits } from "./src/sim/world.js";
@@ -656,6 +657,69 @@ for (let i = 0; i < 45; i++)
 const boltFall = wb.ents.find(e => e.kind === "bolt");
 ok(boltFall && boltFall.warn <= 0 && boltFall.y > -6400,
    "bolt falls once warning expires (" + (boltFall && Math.round(boltFall.y)) + ")");
+let boltStruck = 0;
+const wbs = new World();
+const Rwbs = makeRocket(W, H); Rwbs.y = -6000;
+wbs.spawnBolt(Rwbs.x + 200, -6400, 1);
+for (let i = 0; i < 60; i++)
+  wbs.update(dt, { W, H, R: Rwbs, alt: 110, climbPx: 0, groundY: 1e9,
+                   vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
+                   onBoltStrike: () => boltStruck++, onHurt(){}, onPoof(){} });
+ok(boltStruck === 1, "onBoltStrike fires once when bolt warn expires (" + boltStruck + ")");
+
+/* orb magnet pulls nearby orbs toward the ship only while boosting */
+const wmag = new World();
+const Rmag = makeRocket(W, H); Rmag.y = 400; Rmag.x = 640;
+wmag.ents.push({ kind: "orb", sub: "score", x: Rmag.x + ORB_MAGNET_R * 0.6, y: Rmag.y,
+                 vx: 0, vy: 40, r: 18, ph: 0, par: 0.75 });
+wmag.update(dt, { W, H, R: Rmag, alt: 110, climbPx: 0, groundY: 1e9,
+                  vx0: 0, vx1: W, vy0: 0, vy1: H, spawn: false, boost: false,
+                  onHurt(){}, onPoof(){} });
+const orbNoBoost = wmag.ents[0];
+const vxCold = orbNoBoost.vx, pulledCold = !!orbNoBoost.pulled;
+wmag.update(dt, { W, H, R: Rmag, alt: 110, climbPx: 0, groundY: 1e9,
+                  vx0: 0, vx1: W, vy0: 0, vy1: H, spawn: false, boost: true,
+                  onHurt(){}, onPoof(){} });
+ok(!pulledCold && vxCold === 0 && orbNoBoost.pulled && orbNoBoost.vx < 0 && ORB_MAGNET_ACC > 0,
+   "orb magnet stays dormant when not boosting and pulls orb inward when boosting");
+
+/* Golden Comet & Meteor Shower space events + rescale */
+const wev = new World();
+const Rev = makeRocket(W, H); Rev.y = -6000;
+wev.spawnComet(0, W, -6400, -5600, 1);
+const cometEnt = wev.ents.find(e => e.kind === "comet");
+ok(!!cometEnt && cometEnt.r === 22, "Golden Comet spawns in deep space");
+cometEnt.x = Rev.x; cometEnt.y = Rev.y;
+let gotComet = 0;
+wev.update(dt, { W, H, R: Rev, alt: 115, climbPx: 0, groundY: 1e9,
+                 vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
+                 onComet: () => gotComet++, onHurt(){}, onPoof(){} });
+ok(gotComet === 1, "Golden Comet triggers onComet on touch");
+
+wev.spawnMeteorShower(0, W, -6400, 1);
+const meteors = wev.ents.filter(e => e.kind === "meteor");
+ok(meteors.length >= 3 && meteors.every(m => m.warn > 0),
+   "Meteor Shower spawns 3-4 warned hazard meteors (" + meteors.length + ")");
+wev.update(dt, { W, H, R: Rev, alt: 115, climbPx: 0, groundY: 1e9,
+                 vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
+                 onHurt(){}, onPoof(){} });
+ok(meteors.every(m => m.y === -6430), "warned meteors stay pinned at view top while warning");
+for (let i = 0; i < 95; i++)
+  wev.update(dt, { W, H, R: Rev, alt: 115, climbPx: 0, groundY: 1e9,
+                   vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
+                   onHurt(){}, onPoof(){}, onDie(){} });
+ok(meteors.some(m => m.warn <= 0 && m.y > -6400),
+   "meteors fall once warning expires");
+wev.spawnComet(0, W, -6400, -5600, 1);
+wev.spawnMeteorShower(0, W, -6400, 1);
+wev.rescale(1, VIEW_MIN);
+ok(wev.ents.filter(e => e.kind === "comet" || e.kind === "meteor").every(e => Math.abs(e.r - (e.kind === "comet" ? 22 : 20) * VIEW_MIN) < 1e-9),
+   "rescale updates Golden Comet and Meteor Shower radii");
+
+/* bird flocks carry tint variant (0..2) */
+const wbv = new World();
+wbv.spawnBird(0, W, 0, H, 0, true, false, H, 1, 2);
+ok(wbv.ents[0].variant === 2, "spawnBird stores flock tint variant");
 
 /* the sky's interactions scale with the view too: a phone's smaller sky
    shoves the ship and veers the birds proportionally less — fresh worlds

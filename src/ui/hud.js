@@ -10,12 +10,12 @@ const el = {
   vignette: $("vignette"), shield: $("shieldTag"), dmgTag: $("dmgTag"), start: $("start"), over: $("over"), help: $("help"),
   pauseBanner: $("pauseBanner"), toast: $("toast"),
   overTitle: $("overTitle"), overKm: $("overKm"), overScore: $("overScore"),
-  overBest: $("overBest"),
+  overBest: $("overBest"), overMedals: $("overMedals"), overTarget: $("overTarget"),
   board: $("board"), boardList: $("boardList"), boardForm: $("boardForm"),
   boardName: $("boardName"),
   tAlt: $("tAlt"), tSpd: $("tSpd"), tVs: $("tVs"), tHs: $("tHs"), tG: $("tG"),
   tVsBar: $("tVsBar"), tHsBar: $("tHsBar"),
-  btnPause: $("btnPause"), btnMute: $("btnMute"),
+  btnPause: $("btnPause"), btnMute: $("btnMute"), btnMusic: $("btnMusic"),
 };
 
 export function showOverlay(which){
@@ -82,6 +82,10 @@ export function syncButtons(paused){
     txt.muteOff = SFX.muted;
     el.btnMute.classList.toggle("off", SFX.muted);
   }
+  if (el.btnMusic && txt.musicOff !== SFX.musicMuted){
+    txt.musicOff = SFX.musicMuted;
+    el.btnMusic.classList.toggle("off", SFX.musicMuted);
+  }
 }
 
 /* the finished run's numbers, kept for the name entry on the card */
@@ -106,14 +110,50 @@ function renderBoard(fresh){
   });
 }
 
-export function setOverCard(title, time, dist, score, bonus = 0){
+function renderTarget(score, prevBest){
+  if (!el.overTarget) return;
+  let txtLine = "";
+  const saved = el.board.classList.contains("done");
+  if (meta.board.length){
+    const targetIdx = meta.board.reduce((acc, e, i) => (e.score > score ? i : acc), -1);
+    if (targetIdx >= 0){
+      const e = meta.board[targetIdx];
+      txtLine = t("target.beat", { n: e.score - score + 1, r: targetIdx + 1, name: e.name });
+    } else if (score > meta.board[0].score || (saved && meta.board[0].score === score)){
+      txtLine = t("target.new1");
+    } else {
+      txtLine = t("target.beat", { n: 1, r: 1, name: meta.board[0].name });
+    }
+  } else {
+    txtLine = score > prevBest && prevBest > 0 ? t("target.new1")
+      : score > 0 && prevBest === 0 ? t("target.log1")
+      : t("target.best", { n: Math.max(1, prevBest - score + 1) });
+  }
+  el.overTarget.textContent = txtLine;
+  el.overTarget.classList.toggle("show", !!txtLine);
+}
+
+export function setOverCard(title, time, dist, score, bonus = 0, extras = {}){
   el.overTitle.textContent = title;
   el.overKm.textContent = t("over.km", { km: num(dist || 0), t: fmtTime(time || 0) });
   el.overScore.textContent = t("over.score", { n: score || 0 });
   el.overBest.textContent = t("over.best", { t: fmtTime(meta.best),
                                              km: num(meta.bestDist),
                                              s: meta.bestScore });
-  overRun = { time: time || 0, dist: dist || 0, score: score || 0, bonus: bonus || 0 };
+  const medals = Array.isArray(extras.medals) ? extras.medals : [];
+  if (el.overMedals){
+    el.overMedals.textContent = "";
+    for (const [icon, key] of medals){
+      const span = document.createElement("span");
+      span.className = "medal";
+      span.textContent = icon + " " + t(key);
+      el.overMedals.appendChild(span);
+    }
+    el.overMedals.classList.toggle("show", medals.length > 0);
+  }
+  const prevBest = extras.prevBest ?? 0;
+  overRun = { time: time || 0, dist: dist || 0, score: score || 0, bonus: bonus || 0, prevBest };
+  renderTarget(overRun.score, prevBest);
   el.board.classList.remove("done");
   el.boardName.value = meta.lastName;
   renderBoard();
@@ -128,6 +168,7 @@ el.boardForm.addEventListener("submit", ev => {
   const entry = meta.addBoard(name, overRun.time, overRun.dist, overRun.bonus);
   el.board.classList.add("done");
   renderBoard(entry);
+  renderTarget(overRun.score, overRun.prevBest);
   el.boardName.blur();
 });
 

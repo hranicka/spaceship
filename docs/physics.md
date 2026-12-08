@@ -29,7 +29,8 @@ vacuum — the atmosphere is a shell, not a 100 km column.
 | Birds | below 4 km — real bird altitudes, in the sky band above the launch complex (`SKY_CLEAR`) | never |
 | Clouds | below 12 km — the cloud deck, sky band only | never |
 | Aliens | never | from 100 km, dropping in from above — a hunt that scales with the ship's speed **and with field pressure** (the field converges on a cruiser too), every field speed scaling with the **view scale** so a phone's field crosses and hunts in proportion to its smaller screen, awake quirks when it floats still, side spawns head-on while it moves; drifters sweep lanes, zigs swoop wide, and hunters gain telegraphed lunges once pressure builds; silent while the god holds the stage, waking ~3 s after he departs |
-| Energy orbs | from `ORB_LOW_ALT` (18 km) up to 94 km (score orbs) | in deep space (`score`, `shield`, and `repair` when hurt), capped at `ORB_CAP` (5), giving risk-reward flight lines |
+| Energy orbs | from `ORB_LOW_ALT` (18 km) up to 94 km (score orbs) | in deep space (`score`, `shield`, and `repair` when hurt), capped at `ORB_CAP` (5), pulled magnetically inside `ORB_MAGNET_R` (175 px · `viewScale`) at `ORB_MAGNET_ACC` (460 px/s²) while boosting |
+| Space events | never | periodic **Golden Comet** (`+50` bonus + shield) and warned **Meteor Showers** (`warn >= 0.7 s` then 520–620 px/s rocky hazards once pressure ≥ 0.45) |
 
 Scale: **1 km = 60 px** (`KM_PX`); the god judges at **100 km** (`GOD_ALT`,
 the real Kármán line). The freefall terminal speed is drag-limited

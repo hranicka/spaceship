@@ -39,11 +39,13 @@ const en = {
   "hint.boost": "boost",
   "hint.pause": "pause",
   "hint.sound": "sound",
+  "hint.music": "music",
   "hint.help": "help",
   "hint.restart": "restart",
 
   "util.pause": "pause (P)",
   "util.sound": "sound (M)",
+  "util.music": "music (N)",
   "util.help": "help (H)",
   "util.restart": "restart (R)",
 
@@ -80,7 +82,22 @@ const en = {
   "pop.graze": "CLOSE CALL! +{n}",
   "pop.shield": "SHIELD!",
   "pop.repair": "HULL REPAIRED!",
+  "pop.comet": "COMET! +{n} & SHIELD!",
   "pop.streak": "+{n} ×{x}",
+
+  "event.comet": "GOLDEN COMET!",
+  "event.shower": "METEOR SHOWER!",
+
+  "medal.space": "SPACE",
+  "medal.god": "GOD SURVIVOR",
+  "medal.orbs": "ORB HUNTER",
+  "medal.graze": "ACE DODGER",
+  "medal.comet": "COMET CATCHER",
+
+  "target.new1": "NEW #1 RECORD!",
+  "target.log1": "Log your name to set #1!",
+  "target.beat": "+{n} pts to beat #{r} ({name})",
+  "target.best": "+{n} pts to beat personal best",
 
   "mile.strato": "15 KM — STRATOSPHERE!",
   "mile.edge": "50 KM — EDGE OF SPACE!",
@@ -140,11 +157,13 @@ const cs = {
   "hint.boost": "boost",
   "hint.pause": "pauza",
   "hint.sound": "zvuk",
+  "hint.music": "hudba",
   "hint.help": "nápověda",
   "hint.restart": "restart",
 
   "util.pause": "pauza (P)",
   "util.sound": "zvuk (M)",
+  "util.music": "hudba (N)",
   "util.help": "nápověda (H)",
   "util.restart": "restart (R)",
 
@@ -181,7 +200,22 @@ const cs = {
   "pop.graze": "TĚSNĚ! +{n}",
   "pop.shield": "ŠTÍT!",
   "pop.repair": "TRUP OPRAVEN!",
+  "pop.comet": "KOMETA! +{n} A ŠTÍT!",
   "pop.streak": "+{n} ×{x}",
+
+  "event.comet": "ZLATÁ KOMETA!",
+  "event.shower": "METEORICKÝ ROJ!",
+
+  "medal.space": "VESMÍR",
+  "medal.god": "PŘEŽIL BOHA",
+  "medal.orbs": "LOVEC ORBŮ",
+  "medal.graze": "MISTR ÚHYBŮ",
+  "medal.comet": "LOVEC KOMET",
+
+  "target.new1": "NOVÉ 1. MÍSTO!",
+  "target.log1": "Zapiš jméno a nastav #1!",
+  "target.beat": "chybí {n} b. na #{r} ({name})",
+  "target.best": "chybí {n} b. na rekord",
 
   "mile.strato": "15 KM — STRATOSFÉRA!",
   "mile.edge": "50 KM — HRANICE VESMÍRU!",

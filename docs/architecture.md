@@ -35,7 +35,7 @@ src/
     TitleScene.js     splash over the pad
     FlightScene.js    the whole flight: run state, camera, god, rendering
     OverScene.js      game-over card
-  render/art.js       all vector drawing (stars, ground + launch complex, ship, entities, god)
+  render/art.js       all vector drawing (hills, space backdrop, stars, ground + launch complex, ship + Mach glow, entities, comets, meteors, god)
   render/sky.js       cached screen-fixed sky-gradient texture
   audio/
     music.js          80s/90s Web Audio music engine (pad, earth, god organ, space synthwave)
@@ -43,7 +43,7 @@ src/
   ui/
     hud.js            run state -> DOM HUD bridge, overlays, and the top-band
                       measure the camera frames against (hudTopBottom)
-    actions.js        one action bus (start/pause/mute/help/restart)
+    actions.js        one action bus (start/pause/mute/music/help/restart)
     controls.js       on-screen pad + hold-the-sky touch state
     i18n.js           language tables (en / cs), t() lookups, locale numbers,
                       the boot-time browser-locale pick
@@ -107,7 +107,8 @@ past the ship's ceiling, density, cap, flanking);
 impact deaths; the ship-silhouette collision (nose tip, cone, both fins);
 the view scale (the scaled silhouette, the scaled cloud puffs, the alien
 radii and the sink/drift speed bounds, the resize rescale of the whole
-field);
+field); orb magnet pull under boost, bird tint variants, Golden Comet and
+Meteor Shower spawns/rescaling, bolt `onBoltStrike`;
 the hull-damage leak). When
 touching physics, extend the suite in
 the same change. World spawns also pause on a re-docked ship (`env.spawn`),
@@ -131,8 +132,8 @@ ignition (also on liftoff), the collision blast, **ambient birdsong** (a few
 randomized chirps while a flock is on screen), **monster chatter** (a dry
 80s-console square pulse whose rate follows each creature's movement, nearest
 and fastest loudest), bird squawk and monster squeal (impact deaths), cloud
-poof, the god's diving bolt zap, the ship's death boom, blessing chime,
-shield-break shimmer, caution alarm, structure thud (launch-site solids).
+poof, distant thunder rumble paired with the god's diving bolt zap on drop, the ship's death boom, blessing chime,
+shield-break shimmer, boost dash whoosh, caution alarm, structure thud (launch-site solids), plus gentle title-screen wind/birdsong and game-over cosmic drone ambience.
 **The 80s/90s soundtrack** (`src/audio/music.js`) drives four thematic modes
 through a look-ahead scheduler: `pad` (launchpad bass & hi-hat groove), `earth`
 (upbeat 8-bar C-major cartoon-arcade lead, octave bass, stabs and drums with
@@ -144,7 +145,7 @@ arpeggios), ducking briefly under heavy blasts.
 **The wreck is answered by a comical sad-laugh (`tu-du-du-tu`)**: four
 descending muted-brass saw/sub notes shaped by a vocal wah filter and ending
 in a sagging wobble on its own bus through the same cathedral reverb, raised as
-the game-over card lands and cut when the card is left. Mute toggle (`M`); AudioContext created on the first user gesture
+the game-over card lands and cut when the card is left. Sound mute (`M`) and independent music toggle (`N`); AudioContext created on the first user gesture
 (key or pointer), and resumed if the browser suspended it. Pausing suspends
 the graph and freezes the music/chorale schedulers without losing phase. The
 moment the ship is destroyed the loop mix fades under its boom and stays

@@ -67,6 +67,73 @@ export function drawStars(g, stars, W, H, alpha, t, sc, scy){
     g.fillRect(sc + s.x * (W + 640) - 320, s.y * (H + 640) - 320 + scy, s.s, s.s);
   }
 }
+const wrapPar = (v, span) => ((v % span) + span) % span;
+const NEBULAE = [
+  { u: 0.22, v: 0.26, w: 340, h: 170, c: 0x3a247a, a: 0.11 },
+  { u: 0.76, v: 0.42, w: 300, h: 150, c: 0x6d2c7a, a: 0.09 },
+  { u: 0.48, v: 0.74, w: 380, h: 160, c: 0x165a6e, a: 0.08 },
+];
+export function drawSpaceBackdrop(g, W, H, alpha, sc, scy, alt){
+  if (alpha <= 0) return;
+  const spanX = W + 420, spanY = H + 320;
+  for (const n of NEBULAE){
+    const x = sc + wrapPar(n.u * spanX - sc * 0.05, spanX) - 210;
+    const y = scy + wrapPar(n.v * spanY + alt * 1.2, spanY) - 160;
+    g.fillStyle(n.c, n.a * alpha);
+    g.fillEllipse(x, y, n.w, n.h);
+    g.fillStyle(n.c, n.a * 0.65 * alpha);
+    g.fillEllipse(x + n.w * 0.14, y - n.h * 0.1, n.w * 0.62, n.h * 0.58);
+  }
+  const px = sc + wrapPar(W * 0.78 - sc * 0.06, W + 240) - 120;
+  const py = scy + wrapPar(H * 0.28 + alt * 0.45, H + 200) - 100;
+  const pr = 26;
+  const ring = poolTake(21);
+  const ca = Math.cos(-0.32), sa = Math.sin(-0.32);
+  for (let i = 0; i <= 20; i++){
+    const an = i / 20 * Math.PI * 2;
+    const rx = Math.cos(an) * pr * 1.95, ry = Math.sin(an) * pr * 0.48;
+    ring[i].x = px + rx * ca - ry * sa;
+    ring[i].y = py + rx * sa + ry * ca;
+  }
+  g.lineStyle(5, 0xf5d6a7, 0.42 * alpha);
+  g.strokePoints(ring, true);
+  g.fillStyle(0xe8a87c, 0.55 * alpha); g.fillCircle(px, py, pr);
+  g.fillStyle(0xb97450, 0.42 * alpha); g.fillCircle(px + pr * 0.24, py + pr * 0.18, pr * 0.78);
+  g.lineStyle(2.5, INK, 0.45 * alpha); g.strokeCircle(px, py, pr);
+}
+export function drawHills(g, W, H, y, sc, scy, alt){
+  const sy = y - scy;
+  const al = clamp((H + 220 - sy) / 240, 0, 1);
+  if (al <= 0) return;
+  const x0 = sc - 400, x1 = sc + W + 400;
+  if (alt < 20){
+    const cal = al * clamp(1 - alt / 20, 0, 1) * 0.32;
+    const cw = 320;
+    const cOff = sc * 0.15;
+    const ci0 = Math.floor((x0 - cOff) / cw) - 1;
+    const ci1 = Math.ceil((x1 - cOff) / cw) + 1;
+    g.fillStyle(0xdff1ff, cal);
+    for (let i = ci0; i <= ci1; i++){
+      const cx = i * cw + cOff + 90;
+      const cy = y - 140 - Math.abs(Math.sin(i * 1.9)) * 75;
+      g.fillEllipse(cx, cy, 130, 34);
+      g.fillEllipse(cx + 38, cy - 8, 86, 28);
+    }
+  }
+  const drawLayer = (par, span, color, hScale, baseOff) => {
+    const off = sc * par;
+    const i0 = Math.floor((x0 - off) / span) - 1;
+    const i1 = Math.ceil((x1 - off) / span) + 1;
+    g.fillStyle(color, al);
+    for (let i = i0; i <= i1; i++){
+      const hx = i * span + off + span * 0.5;
+      const h = (82 + Math.abs(Math.sin(i * 1.7 + baseOff)) * 54) * hScale;
+      g.fillEllipse(hx, y + 6, span * 1.35, h * 2);
+    }
+  };
+  drawLayer(0.2, 340, 0x6aa888, 1.0, 0.3);
+  drawLayer(0.45, 250, 0x6ab462, 0.68, 1.7);
+}
 export function drawGround(g, W, H, y, sc, scy, t = 0){
   /* the ground recedes with the climb: fade it out over the last stretch
      instead of popping the launch complex out of existence. y is a world
@@ -263,7 +330,25 @@ export function drawShip(g, thrust, t, dmg){
     g.lineStyle(2, INK, 1); g.strokePoints(pod, true);
     g.lineBetween(s * 26, 6, s * 28, 9);
     g.lineBetween(s * 28, 9, s * 26, 12);
+    if (Math.sin(t * 23) > 0.65){
+      const spx = s * 32, spy = 8;
+      g.lineStyle(2.5, YELLOW, 1);
+      g.lineBetween(spx, spy, spx + s * 6, spy - 5);
+      g.lineBetween(spx + s * 6, spy - 5, spx + s * 3, spy - 10);
+      g.lineStyle(1.5, WHITE, 1);
+      g.lineBetween(spx, spy, spx + s * 5, spy + 4);
+    }
   }
+}
+export function drawMach(g, mach, t){
+  if (mach <= 0.05) return;
+  const f = 1 + Math.sin(t * 36) * 0.08;
+  const outer = poolTake(9);
+  qInto(outer, -32 * f, -14, 0, -90 - 8 * mach, 32 * f, -14, 8);
+  g.lineStyle(7, 0xffb347, 0.52 * mach); g.strokePoints(outer, false);
+  const inner = poolTake(9);
+  qInto(inner, -26 * f, -18, 0, -80 - 6 * mach, 26 * f, -18, 8);
+  g.lineStyle(3, 0xfff3c4, 0.85 * mach); g.strokePoints(inner, false);
 }
 export function drawShield(g, t){
   const w = Math.sin(t * 6);
@@ -284,11 +369,17 @@ export function drawShield(g, t){
 /* ---------------- entities ---------------- */
 /* the bird draws at its collision radius' scale, so a small screen's smaller
    bird still reads as a bird and not as a speck */
+const BIRD_COLORS = [
+  [0x8d6e63, 0xa1887f], // sparrow brown
+  [0xe8edf2, 0xbec8d2], // seagull grey-white
+  [0x5d4037, 0x795548], // eagle dark brown
+];
 export function drawBird(g, e){
   const k = e.sz || 1;
   const dir = Math.sign(e.vx) || 1;
   const w = Math.sin(e.flap) * 0.9;
-  fill(g, 0x8d6e63); g.fillEllipse(e.x, e.y, 28 * k, 18 * k);
+  const [bodyC, wingC] = BIRD_COLORS[e.variant || 0] || BIRD_COLORS[0];
+  fill(g, bodyC); g.fillEllipse(e.x, e.y, 28 * k, 18 * k);
   ink(g, 4 * k); g.strokeEllipse(e.x, e.y, 28 * k, 18 * k);
   /* wing: two flapping beziers joined end to end in one pooled buffer */
   const wing = poolTake(14);
@@ -298,7 +389,7 @@ export function drawBird(g, e){
   qInto(wing, e.x - 22 * dir * k, e.y - 6 * k - w * 12 * k,
         e.x - 12 * dir * k, e.y + 2 * k,
         e.x - 2 * dir * k, e.y + 2 * k, 6, 7);
-  fill(g, 0xa1887f); g.fillPoints(wing, true);
+  fill(g, wingC); g.fillPoints(wing, true);
   ink(g, 4 * k); g.strokePoints(wing, true);
   const beak = poolTake(3);
   beak[0].x = e.x + 13 * dir * k; beak[0].y = e.y - 2 * k;
@@ -326,6 +417,10 @@ export function drawOrb(g, e, t){
   const pulse = 1 + 0.1 * Math.sin(t * 5 + e.ph);
   const core = e.sub === "shield" ? 0x7ec8ff : e.sub === "repair" ? 0xff6b8b : YELLOW;
   const aura = e.sub === "shield" ? 0xc5e8ff : e.sub === "repair" ? 0xffb3c4 : 0xffe994;
+  if (e.pulled){
+    g.lineStyle(2.5 * k, WHITE, 0.55 + 0.35 * Math.sin(t * 22));
+    g.strokeCircle(e.x, e.y, e.r * 1.62);
+  }
   g.fillStyle(aura, 0.32); g.fillCircle(e.x, e.y, e.r * 1.38 * pulse);
   fill(g, core); g.fillCircle(e.x, e.y, e.r);
   ink(g, 4 * k); g.strokeCircle(e.x, e.y, e.r);
@@ -406,12 +501,23 @@ export function drawMonster(g, e, rx, ry, t){
       ink(g, Math.max(2, 4 * k)); g.strokePoints(horn, true);
     }
   }
-  /* eye looking at the rocket */
+  /* eye looking at the rocket: widens on hunter lunge telegraph, blinks periodically */
   const dx = rx - e.x, dy = ry - e.y, d = Math.hypot(dx, dy) || 1;
-  fill(g, WHITE); g.fillCircle(e.x, e.y - e.r * 0.15, e.r * 0.45);
-  ink(g, Math.max(2, 4 * k)); g.strokeCircle(e.x, e.y - e.r * 0.15, e.r * 0.45);
-  fill(g, INK);
-  g.fillCircle(e.x + dx / d * e.r * 0.18, e.y - e.r * 0.15 + dy / d * e.r * 0.18, e.r * 0.18);
+  const ey = e.y - e.r * 0.15;
+  const wide = e.type === "hunter" && e.lunge > 0.45;
+  const blink = !wide && ((t + e.seed * 1.7) % 4.6) > 4.46;
+  if (blink){
+    g.lineStyle(Math.max(2.5, 4 * k), INK, 1);
+    g.lineBetween(e.x - e.r * 0.42, ey, e.x + e.r * 0.42, ey);
+  } else {
+    const er = e.r * (wide ? 0.54 : 0.45);
+    fill(g, WHITE); g.fillCircle(e.x, ey, er);
+    ink(g, Math.max(2, 4 * k)); g.strokeCircle(e.x, ey, er);
+    const pr = e.r * (wide ? 0.14 : 0.18);
+    const px = e.x + dx / d * e.r * 0.18, py = ey + dy / d * e.r * 0.18;
+    fill(g, INK); g.fillCircle(px, py, pr);
+    if (wide){ fill(g, WHITE); g.fillCircle(px - pr * 0.45, py - pr * 0.45, Math.max(1.5, pr * 0.4)); }
+  }
   if (e.type === "hunter"){
     g.lineStyle(Math.max(2, 3.2 * k), INK, 1);
     g.lineBetween(e.x - e.r * 0.42, e.y - e.r * 0.54, e.x - e.r * 0.04, e.y - e.r * 0.39);
@@ -424,6 +530,57 @@ export function drawMonster(g, e, rx, ry, t){
     grin[i].y = e.y + e.r * (i % 2 ? 0.4 : 0.55);
   }
   g.lineStyle(Math.max(2, 3 * k), INK, 1); g.strokePoints(grin, false);
+}
+export function drawComet(g, e, t){
+  const k = e.r / 22;
+  const sp = Math.hypot(e.vx, e.vy) || 1, ux = e.vx / sp, uy = e.vy / sp;
+  const ox = -uy, oy = ux;
+  const pulse = 1 + 0.1 * Math.sin(t * 14 + e.ph);
+  const tail = poolTake(3);
+  tail[0].x = e.x + ox * 14 * k; tail[0].y = e.y + oy * 14 * k;
+  tail[1].x = e.x - ux * 110 * k; tail[1].y = e.y - uy * 110 * k;
+  tail[2].x = e.x - ox * 14 * k; tail[2].y = e.y - oy * 14 * k;
+  g.fillStyle(0xffd23f, 0.45); g.fillPoints(tail, true);
+  g.lineStyle(5 * k, 0xfff3b0, 0.85);
+  g.lineBetween(e.x, e.y, e.x - ux * 74 * k, e.y - uy * 74 * k);
+  g.fillStyle(0xffe994, 0.35); g.fillCircle(e.x, e.y, e.r * 1.45 * pulse);
+  fill(g, YELLOW); g.fillCircle(e.x, e.y, e.r * 0.85);
+  ink(g, 4 * k); g.strokeCircle(e.x, e.y, e.r * 0.85);
+  const pts = poolTake(8);
+  for (let i = 0; i < 8; i++){
+    const a = t * 2 + i * Math.PI / 4, rad = (i % 2 === 0 ? 0.62 : 0.24) * e.r;
+    pts[i].x = e.x + Math.cos(a) * rad;
+    pts[i].y = e.y + Math.sin(a) * rad;
+  }
+  fill(g, WHITE); g.fillPoints(pts, true);
+}
+export function drawHazardMeteor(g, e, t, H){
+  const k = e.r / 20;
+  const sp = Math.hypot(e.vx, e.vy) || 1, ux = e.vx / sp, uy = e.vy / sp;
+  if (e.warn > 0){
+    const al = 0.25 + 0.2 * Math.sin(t * 22 + e.seed);
+    const ex = e.x + ux / (uy || 1) * (H + 80);
+    g.lineStyle(18 * k, 0xff6a1a, al * 0.55);
+    g.lineBetween(e.x, e.y, ex, e.y + H + 80);
+    g.lineStyle(3 * k, 0xffd23f, al * 1.4);
+    g.lineBetween(e.x, e.y, ex, e.y + H + 80);
+    return;
+  }
+  g.lineStyle(18 * k, 0xff6a1a, 0.42);
+  g.lineBetween(e.x, e.y, e.x - ux * 68 * k, e.y - uy * 68 * k);
+  g.lineStyle(8 * k, YELLOW, 0.78);
+  g.lineBetween(e.x, e.y, e.x - ux * 42 * k, e.y - uy * 42 * k);
+  const rock = poolTake(7);
+  const rads = [1.0, 0.8, 1.08, 0.78, 0.96, 0.82, 1.04];
+  for (let i = 0; i < 7; i++){
+    const a = (e.rot || 0) + i * Math.PI * 2 / 7;
+    rock[i].x = e.x + Math.cos(a) * e.r * rads[i];
+    rock[i].y = e.y + Math.sin(a) * e.r * rads[i];
+  }
+  fill(g, 0x8d7b68); g.fillPoints(rock, true);
+  ink(g, Math.max(2.5, 4 * k)); g.strokePoints(rock, true);
+  g.fillStyle(0x5c4f42, 0.8);
+  g.fillCircle(e.x + Math.cos(e.rot || 0) * e.r * 0.32, e.y + Math.sin(e.rot || 0) * e.r * 0.32, e.r * 0.24);
 }
 export function drawBolt(g, e, t, H){
   /* the column and the crack scale with the bolt's own width, so on a small

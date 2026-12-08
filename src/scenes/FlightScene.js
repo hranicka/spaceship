@@ -1,12 +1,13 @@
 import Phaser from "phaser";
 import { KM_PX, camZone, CAM_LAG, GOD_ALT, FONT, SKY_CLEAR, rnd, clamp, INK, WHITE,
          YELLOW, padCamY, padGroundY, viewScale, SHIP_EXT, pressureAt, SPOOL_START,
-         SPOOL_TAU, FLY_ZONE } from "../config.js";
+         SPOOL_TAU, FLY_ZONE, densityAt } from "../config.js";
 import { makeRocket, stepRocket } from "../sim/physics.js";
 import { World } from "../sim/world.js";
 import {
-  beginFrame, drawStars, drawGround, drawShip, drawShield, drawBird,
-  drawCrewArm, drawCloud, drawMonster, drawBolt, drawOrb, drawGod,
+  beginFrame, drawStars, drawSpaceBackdrop, drawHills, drawGround, drawShip,
+  drawMach, drawShield, drawBird, drawCrewArm, drawCloud, drawMonster, drawBolt,
+  drawOrb, drawComet, drawHazardMeteor, drawGod,
 } from "../render/art.js";
 import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
@@ -14,7 +15,7 @@ import { meta } from "../state.js";
 import { showOverlay, setOverCard, updateHud, toggleHelp, hudTopBottom, hitFlash, showToast } from "../ui/hud.js";
 import { t } from "../ui/i18n.js";
 import { onAction } from "../ui/actions.js";
-import { touch } from "../ui/controls.js";
+import { touch, haptic } from "../ui/controls.js";
 
 /* the whole flight: countdown, altitude-driven physics, world streaming,
    the god encounter — one continuous flight through a real, free sky */
@@ -52,8 +53,9 @@ export class FlightScene extends Phaser.Scene {
       this.hudObs.disconnect();
     });
     this.run = {
-      phase: "launch", t: 0, countdown: 5, time: 0, dist: 0, alt: 0, climb: 0,
-      bonus: 0, orbStreak: 0, orbStreakT: 0, mileFlags: {},
+      phase: "launch", t: 0, countdown: 5, time: 0, dist: 0, alt: 0, maxAlt: 0, climb: 0,
+      bonus: 0, orbs: 0, grazes: 0, comets: 0, survivedGod: false,
+      orbStreak: 0, orbStreakT: 0, mileFlags: {},
       hearts: 3, shield: 0, invuln: 0,
       onPad: true, godSpent: false, dmgSide: 0, dmgWarned: false,
       god: null, godTimer: 0, godFired: 0, godStep: 0,
@@ -61,6 +63,7 @@ export class FlightScene extends Phaser.Scene {
       paused: false,
       groundY: padGroundY(H, this.sz), R: makeRocket(W, H),
     };
+    this.dashCd = 0; this.dashFlash = 0; this.prevBoost = false;
     this.world = new World();
     this.camOff = { x: 0, y: padCamY(W, H) };   // the shared pad framing
     /* the opening sky: clouds already on screen — the count runs under a
@@ -147,6 +150,25 @@ export class FlightScene extends Phaser.Scene {
     }
     this.glow = this.add.image(0, 0, "glow")
       .setDepth(2).setBlendMode("ADD").setVisible(false);
+    if (!this.textures.exists("sparkle")){
+      const tex = this.textures.createCanvas("sparkle", 24, 24);
+      const c = tex.getContext();
+      c.translate(12, 12);
+      c.fillStyle = "#fff8d6";
+      c.beginPath();
+      for (let i = 0; i < 8; i++){
+        const a = i * Math.PI / 4, r = i % 2 === 0 ? 10 : 3;
+        if (i === 0) c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      c.closePath(); c.fill();
+      tex.refresh();
+    }
+    this.eSparkle = this.add.particles(0, 0, "sparkle", {
+      speed: { min: 50, max: 190 }, lifespan: { min: 320, max: 560 },
+      scale: { start: 0.9, end: 0 }, alpha: { start: 1, end: 0 },
+      rotate: { min: 0, max: 180 }, blendMode: "ADD", emitting: false,
+    }).setDepth(5);
     this.ePuff = this.add.particles(0, 0, "puff", {
       speed: { min: 60, max: 170 }, lifespan: 380,
       scale: { start: 0.5, end: 0 }, alpha: { start: 0.85, end: 0 },
@@ -223,6 +245,7 @@ export class FlightScene extends Phaser.Scene {
       if (e.repeat) return;             // holding M/P/R must not spam toggles
       SFX.ensure();
       if (e.code === "KeyM") this.onAction("mute");
+      else if (e.code === "KeyN") this.onAction("music");
       else if (e.code === "KeyH") this.onAction("help");
       else if (e.code === "KeyP" || e.code === "Escape") this.onAction("pause");
       else if (e.code === "KeyR") this.onAction("restart");
@@ -297,7 +320,8 @@ export class FlightScene extends Phaser.Scene {
     this.run.paused = on;
     this.time.paused = on;
     for (const em of [this.ePuff, this.ePoof, this.eFire, this.eSpark,
-                      this.eSmoke, this.eLeak, this.eFeather, this.eGoo]){
+                      this.eSmoke, this.eLeak, this.eFeather, this.eGoo,
+                      this.eSparkle]){
       if (em) on ? em.pause() : em.resume();
     }
     if (on) SFX.update(0, 0, 0, false);
@@ -308,6 +332,7 @@ export class FlightScene extends Phaser.Scene {
   onAction(a){
     if (a === "pause") this.setPaused(!this.run.paused);
     else if (a === "mute") SFX.toggleMute();
+    else if (a === "music") SFX.toggleMusic();
     else if (a === "help") toggleHelp();
     else if (a === "restart") this.scene.restart();
   }
@@ -327,6 +352,8 @@ export class FlightScene extends Phaser.Scene {
       } else {
         run.invuln = Math.max(0, run.invuln - dt);
         run.shield = Math.max(0, run.shield - dt);
+        this.dashCd = Math.max(0, this.dashCd - dt);
+        this.dashFlash = Math.max(0, this.dashFlash - dt);
         run.t += dt;
         /* the score is flown time and flown distance: not on the pad, not
            during the countdown */
@@ -446,10 +473,18 @@ export class FlightScene extends Phaser.Scene {
       const lift = input.burn ? C.ACC * (input.boost ? 1.7 : 1) * R.m * Math.cos(R.ang) : 0;
       if (lift > C.G * 1.02){
         run.onPad = false; SFX.ignition(); SFX.startMusic("earth");
+        haptic(25);
         this.dropArm(); this.padSteam();
         this.time.delayedCall(150, () => this.padSteam());
       }
     } else {
+      const boosting = input.boost && input.burn;
+      if (boosting && !this.prevBoost && this.dashCd <= 0){
+        this.dashCd = 0.8; this.dashFlash = 0.25;
+        this.cameras.main.shake(90, 0.0045);
+        SFX.boostDash();
+      }
+      this.prevBoost = boosting;
       R.x += R.vx * dt;
       R.y += R.vy * dt;
       /* the scroll IS the ship's vertical motion: climbing streams the world
@@ -465,6 +500,7 @@ export class FlightScene extends Phaser.Scene {
 
     this.stepSky(dt, W, H, !run.onPad, 0);
     run.alt += run.climb * dt / KM_PX;
+    run.maxAlt = Math.max(run.maxAlt, run.alt);
     /* the ground is real: sink onto it with speed and the run ends as a
        crash landing — a heart, and the ship goes back on the pad */
     if (run.alt < 0){
@@ -508,27 +544,46 @@ export class FlightScene extends Phaser.Scene {
       hearts: run.hearts,
       hasShield: run.shield > 0,
       godActive: !!run.god,
+      boost: !run.onPad && this.lastInput.boost && this.lastInput.burn,
       pressure: pressureAt(run.time),
       onHurt: kind => this.hurt(kind),
+      onBoltStrike: () => SFX.bolt(),
       onPoof: (x, y) => { SFX.poof(); this.ePoof.explode(8, x, y); },
+      onEvent: kind => {
+        if (kind === "comet"){ showToast(t("event.comet"), "gold"); SFX.milestone(); }
+        else if (kind === "shower"){ showToast(t("event.shower"), "danger", 2600); SFX.alarm(); }
+      },
+      onComet: e => {
+        run.bonus += 50;
+        run.shield = Math.max(run.shield, 6);
+        run.comets++;
+        SFX.powerup();
+        this.ePoof.explode(14, e.x, e.y); this.eSparkle.explode(26, e.x, e.y);
+        haptic(24);
+        this.spawnPopup(e.x, e.y - 12, t("pop.comet", { n: 50 }), "#ffd23f");
+      },
       onOrb: e => {
+        run.orbs++;
         run.orbStreak = Math.min(4, run.orbStreak + 1);
         run.orbStreakT = 6;
         if (e.sub === "shield"){
           run.shield = Math.max(run.shield, 6);
           run.bonus += 15;
-          SFX.powerup(); this.ePoof.explode(10, e.x, e.y);
+          SFX.powerup(); this.ePoof.explode(10, e.x, e.y); this.eSparkle.explode(14, e.x, e.y);
+          haptic(20);
           this.spawnPopup(e.x, e.y - 10, t("pop.shield"), "#7ec8ff");
         } else if (e.sub === "repair"){
           if (run.hearts < 3) run.hearts++;
           if (run.hearts >= 2){ run.dmgSide = 0; run.dmgWarned = false; }
           run.bonus += 20;
-          SFX.powerup(); this.ePoof.explode(12, e.x, e.y);
+          SFX.powerup(); this.ePoof.explode(12, e.x, e.y); this.eSparkle.explode(16, e.x, e.y);
+          haptic(20);
           this.spawnPopup(e.x, e.y - 10, t("pop.repair"), "#ff85a2");
         } else {
           const pts = 15 + (run.orbStreak - 1) * 10;
           run.bonus += pts;
-          SFX.pickup(run.orbStreak - 1); this.ePoof.explode(8, e.x, e.y);
+          SFX.pickup(run.orbStreak - 1); this.ePoof.explode(8, e.x, e.y); this.eSparkle.explode(14, e.x, e.y);
+          haptic(14);
           this.spawnPopup(e.x, e.y - 10,
             run.orbStreak > 1 ? t("pop.streak", { n: pts, x: run.orbStreak }) : "+" + pts,
             "#ffd23f");
@@ -536,14 +591,16 @@ export class FlightScene extends Phaser.Scene {
       },
       onGraze: () => {
         if (run.invuln > 0) return;
+        run.grazes++;
         run.bonus += 10;
         SFX.graze();
         this.spawnPopup(R.x, R.y - 54 * this.sz, t("pop.graze", { n: 10 }), "#ffffff");
       },
       onLunge: () => SFX.lunge(),
-      /* a struck bird or monster dies: its cry and a burst in its place */
+      /* a struck bird, monster or meteor dies: its cry and a burst in its place */
       onDie: e => {
         if (e.kind === "bird"){ SFX.cheep(); this.eFeather.explode(16, e.x, e.y); }
+        else if (e.kind === "meteor"){ this.eFire.explode(16, e.x, e.y); this.eSpark.explode(20, e.x, e.y); }
         else { SFX.squeal(); this.eGoo.explode(e.big ? 26 : 16, e.x, e.y); }
       },
       /* the monster voice: a console pulse per movement beat, nearest
@@ -651,6 +708,7 @@ export class FlightScene extends Phaser.Scene {
       this.eLeak.ops.angle.end = deg + 18;
       this.eLeak.emitParticleAt(wx, wy, 1);
     }
+    if (Math.random() < 0.05) this.eSpark.emitParticleAt(wx, wy, 1);
   }
 
   /* liftoff steam: the release floods the flame trench and the billow rolls
@@ -816,7 +874,7 @@ export class FlightScene extends Phaser.Scene {
       while (run.godFired < shots.length && run.godTimer >= shots[run.godFired]){
         this.world.spawnBolt(R.x + R.vx * 0.35 + rnd(-40, 40),
                              this.cameras.main.scrollY, this.sz);
-        SFX.bolt();
+        SFX.thunder();
         run.godFired++;
       }
       if (run.godBless && run.godTimer >= blessAt && run.godStep === 0){
@@ -834,7 +892,7 @@ export class FlightScene extends Phaser.Scene {
         this.churchOn = false;
         SFX.stopChurch();
       }
-      if (g.alpha <= 0) run.god = null;
+      if (g.alpha <= 0){ run.god = null; run.survivedGod = true; }
       this.bubble.setVisible(false);
       this.gBub.clear();
     }
@@ -859,12 +917,14 @@ export class FlightScene extends Phaser.Scene {
     if (run.shield > 0){
       run.shield = 0; run.invuln = 1.2;
       SFX.shieldBreak(); this.cameras.main.flash(180, 255, 255, 255);
+      haptic(30);
       return;
     }
     run.hearts--; run.invuln = 2;
     SFX.hit();
     this.cameras.main.shake(200, 0.012);
     hitFlash();
+    haptic([35, 30, 35]);
     if (run.hearts <= 0) this.die();
   }
 
@@ -901,6 +961,7 @@ export class FlightScene extends Phaser.Scene {
     run.dieT = 1.4; run.dieMsg = msg;
     SFX.stopMusic();
     SFX.boom();
+    haptic([60, 40, 80]);
     SFX.update(0, 0, 0, false);    // engine and wind fade under the boom
     this.boomAt(run.R.x, run.R.y, 1);
     /* a quick warm flash — a punch, not a wash, so the fireball itself
@@ -919,12 +980,14 @@ export class FlightScene extends Phaser.Scene {
     if (run.shield > 0){
       run.shield = 0; run.invuln = 1.2; R.vy = -260;
       SFX.shieldBreak(); this.cameras.main.flash(180, 255, 255, 255);
+      haptic(30);
       return;
     }
     run.hearts--; run.invuln = 2;
     SFX.hit();
     this.cameras.main.shake(300, 0.02);
     hitFlash();
+    haptic([35, 30, 35]);
     if (run.hearts <= 0){ this.die("title.crash"); return; }
     const W = this.scale.width, H = this.scale.height;
     run.onPad = true;
@@ -1014,7 +1077,14 @@ export class FlightScene extends Phaser.Scene {
     this.gBub.clear();
     /* failure goes fully silent: loops and one-shots alike stop dead */
     SFX.kill();
+    const prevBest = meta.bestScore;
     const newBest = meta.submit(run.time, run.dist, run.bonus);
+    const medals = [];
+    if (run.maxAlt >= GOD_ALT) medals.push(["🚀", "medal.space"]);
+    if (run.survivedGod) medals.push(["⚡", "medal.god"]);
+    if (run.orbs >= 8) medals.push(["★", "medal.orbs"]);
+    if (run.grazes >= 4) medals.push(["✨", "medal.graze"]);
+    if (run.comets >= 1) medals.push(["☄", "medal.comet"]);
     updateHud(run);
     this.scene.start("Over", {
       title: msg || (newBest ? "title.newBest" : "title.over"),
@@ -1022,6 +1092,8 @@ export class FlightScene extends Phaser.Scene {
       dist: run.dist,
       score: meta.score(run.time, run.dist, run.bonus),
       bonus: run.bonus,
+      medals,
+      prevBest,
     });
   }
 
@@ -1032,9 +1104,11 @@ export class FlightScene extends Phaser.Scene {
     const sc = this.cameras.main.scrollX, scy = this.cameras.main.scrollY;
     this.sky.update(W, H, run.alt, sc, scy);
     this.gSky.clear();
-    drawStars(this.gSky, this.world.stars, W, H,
-              clamp((run.alt - 45) / 40, 0, 1), run.t, sc, scy);
+    const starAlpha = clamp((run.alt - 45) / 40, 0, 1);
+    drawSpaceBackdrop(this.gSky, W, H, starAlpha, sc, scy, run.alt);
+    drawStars(this.gSky, this.world.stars, W, H, starAlpha, run.t, sc, scy);
     this.drawMeteor(this.gSky, sc, scy);
+    drawHills(this.gSky, W, H, run.groundY, sc, scy, run.alt);
     drawGround(this.gSky, W, H, run.groundY, sc, scy, run.t);
 
     this.gEnt.clear();
@@ -1043,6 +1117,8 @@ export class FlightScene extends Phaser.Scene {
       else if (e.kind === "cloud") drawCloud(this.gEnt, e);
       else if (e.kind === "mon") drawMonster(this.gEnt, e, R.x, R.y, run.t);
       else if (e.kind === "orb") drawOrb(this.gEnt, e, run.t);
+      else if (e.kind === "comet") drawComet(this.gEnt, e, run.t);
+      else if (e.kind === "meteor") drawHazardMeteor(this.gEnt, e, run.t, H);
       else if (e.kind === "bolt") drawBolt(this.gEnt, e, run.t, H);
     }
     if (run.god) drawGod(this.gEnt, run.god, run.t, this.sz);
@@ -1065,6 +1141,10 @@ export class FlightScene extends Phaser.Scene {
     /* the hull is drawn from the live run, every frame — even through the
        countdown, when no physics step runs, a restart shows a pristine ship */
     drawShip(this.gShip, thrust, run.t, this.dmgView(run));
+    const spd = Math.hypot(R.vx, R.vy);
+    const mach = !wreck && !run.onPad && run.alt >= 4 && run.alt <= 50 && spd > 320
+      ? clamp((spd - 320) / 360, 0, 1) * clamp(densityAt(run.alt) * 2.4, 0, 1) : 0;
+    if (mach > 0.05) drawMach(this.gShip, mach, run.t);
     if (run.shield > 0) drawShield(this.gShip, run.t);
     this.shipLabel.setPosition(sx - Math.sin(R.ang) * 24 * this.sz,
                                sy + Math.cos(R.ang) * 24 * this.sz)
@@ -1091,10 +1171,11 @@ export class FlightScene extends Phaser.Scene {
     }
     /* boost streaks: thin speed lines streaming past the hull while boosting
        and burning at real speed — keyed to speed, none when slow */
-    const inp = this.lastInput, spd = Math.hypot(R.vx, R.vy);
-    if (!run.paused && inp.boost && inp.burn && !wreck && spd > 150){
-      const k = clamp((spd - 150) / 380, 0, 1);
-      const dx = R.vx / spd, dy = R.vy / spd, ox = -dy, oy = dx;
+    const inp = this.lastInput;
+    if (!run.paused && !wreck && (this.dashFlash > 0 || (inp.boost && inp.burn && spd > 150))){
+      const k = Math.max(this.dashFlash > 0 ? this.dashFlash * 2.8 : 0, clamp((spd - 150) / 380, 0, 1));
+      const sp = spd > 10 ? spd : 1;
+      const dx = spd > 10 ? R.vx / sp : 0, dy = spd > 10 ? R.vy / sp : -1, ox = -dy, oy = dx;
       const len = (24 + 62 * k) * this.sz;
       for (let i = 0; i < 6; i++){
         const side = i < 3 ? -1 : 1, j = i % 3;

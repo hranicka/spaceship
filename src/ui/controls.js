@@ -14,9 +14,16 @@ export const touch = { left: false, right: false, burn: false, reverse: false, b
 
 const FLIGHT = [["ctlLeft", "left"], ["ctlRight", "right"], ["ctlBurn", "burn"],
                 ["ctlRev", "reverse"], ["ctlBoost", "boost"]];
-const UTILS = [["btnPause", "pause"], ["btnMute", "mute"], ["btnHelp", "help"],
-               ["btnRestart", "restart"]];
+const UTILS = [["btnPause", "pause"], ["btnMute", "mute"], ["btnMusic", "music"],
+               ["btnHelp", "help"], ["btnRestart", "restart"]];
 let flyId = null;
+
+export function haptic(pattern){
+  if (typeof navigator !== "undefined" && navigator.vibrate &&
+      document.body.classList.contains("touch")){
+    try { navigator.vibrate(pattern); } catch (e){}
+  }
+}
 
 export function resetTouch(){
   flyId = null;

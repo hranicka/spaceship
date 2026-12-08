@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { drawGround, drawShip, drawCrewArm, drawCloud } from "../render/art.js";
+import { drawGround, drawHills, drawShip, drawCrewArm, drawCloud } from "../render/art.js";
 import { Sky } from "../render/sky.js";
 import { World } from "../sim/world.js";
 import { padCamY, padGroundY, viewScale, FONT, SKY_CLEAR } from "../config.js";
@@ -33,22 +33,29 @@ export class TitleScene extends Phaser.Scene {
                           padGroundY(this.scale.height, this.sz) - SKY_CLEAR,
                           this.sz);
     updateHud(this.run);
+    this.ambOn = false;
     this.input.keyboard.on("keydown", e => {
       if (e.repeat) return;
       SFX.ensure();
       if (e.code === "KeyH") toggleHelp();
       else if (e.code === "KeyM") SFX.toggleMute();
+      else if (e.code === "KeyN") SFX.toggleMusic();
       else if (e.code === "Space" || e.code === "Enter" || e.code === "KeyR") this.scene.start("Flight");
     });
     /* tap / click on the title card, or the utility buttons */
     this.offAction = onAction(a => {
       if (a === "start" || a === "restart") this.scene.start("Flight");
       else if (a === "mute") SFX.toggleMute();
+      else if (a === "music") SFX.toggleMusic();
       else if (a === "help") toggleHelp();
     });
-    this.events.once("shutdown", () => this.offAction());
+    this.events.once("shutdown", () => { this.offAction(); SFX.stopAmbience(); });
   }
   update(_, delta){
+    if (!this.ambOn && SFX.state === "running"){
+      this.ambOn = true;
+      SFX.startAmbience("title");
+    }
     const dt = Math.min(0.033, delta / 1000);
     this.t += dt;
     updateHud(this.run);
@@ -67,6 +74,7 @@ export class TitleScene extends Phaser.Scene {
     this.sky.update(W, H, 0, 0, scy);
     this.gSky.clear();
     const gy = padGroundY(H, this.sz);
+    drawHills(this.gSky, W, H, gy, 0, scy, 0);
     drawGround(this.gSky, W, H, gy, 0, scy, this.t);
     const armLen = 62 - 24 * this.sz;
     drawCrewArm(this.gSky, W / 2 + 28 + 12 * this.sz, gy - 26 - 74 * this.sz, 0, 1, armLen);

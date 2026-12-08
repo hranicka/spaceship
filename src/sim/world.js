@@ -1,4 +1,4 @@
-import { rnd, clamp, MON_HUES, MON_CAP, ORB_LOW_ALT, ORB_CAP, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_CLEAR, viewScale, WHITE, STAR_WARM, STAR_COOL } from "../config.js";
+import { rnd, clamp, MON_HUES, MON_CAP, ORB_LOW_ALT, ORB_CAP, ORB_MAGNET_R, ORB_MAGNET_ACC, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_CLEAR, viewScale, WHITE, STAR_WARM, STAR_COOL } from "../config.js";
 
 /* squared distance — compare against squared radii */
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
@@ -36,6 +36,7 @@ export class World {
     }
     this.ents = [];
     this.tBird = 1; this.tCloud = 2; this.tMon = 0; this.tOrb = 1.8;
+    this.tComet = rnd(26, 38); this.tShower = rnd(30, 44);
     this.cloudSlow = 0;
     this.t = 0;
   }
@@ -46,12 +47,12 @@ export class World {
      floor of their sky, so no bird ever appears over the ground and a view
      with no sky left simply gets no spawns. Hovering birds enter inside the
      view; a climb lets them stream in from above it, floor still applied */
-  spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover, skyBot, s = 1){
+  spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover, skyBot, s = 1, variant = 0){
     const dir = fromLeft ? 1 : -1;
     const lo = hover ? vy0 + 20 : vy0 - 240, hi = Math.min(vy1 - 20, skyBot);
     if (hi <= lo) return;              // the ground fills the view — no sky to enter
     const y = clamp(rnd(lo, hi) + i * rnd(10, 20), lo, hi);
-    this.ents.push({ kind: "bird",
+    this.ents.push({ kind: "bird", variant,
       x: (fromLeft ? vx0 - 40 : vx1 + 40) - dir * i * rnd(34, 50),
       y,
       vx: dir * rnd(120, 220), vy: 0, r: 15 * s, sz: s,
@@ -127,6 +128,28 @@ export class World {
     this.ents.push({ kind: "bolt", x, y: vy0 - 40, vy: 800, r: 12 * s, w: 30 * s,
       warn: 0.7, seed: Math.random() * 10, ph: 0, par: 1 });
   }
+  spawnComet(vx0, vx1, vy0, vy1, s = 1){
+    const fromLeft = Math.random() < 0.5;
+    this.ents.push({ kind: "comet",
+      x: fromLeft ? vx0 - 40 : vx1 + 40,
+      y: rnd(vy0 + 30, vy0 + (vy1 - vy0) * 0.45),
+      vx: (fromLeft ? 1 : -1) * rnd(240, 320) * s,
+      vy: rnd(70, 120) * s,
+      r: 22 * s, ph: Math.random() * 6.28, par: 0.7 });
+  }
+  spawnMeteorShower(vx0, vx1, vy0, s = 1){
+    const count = 3 + (Math.random() < 0.45 ? 1 : 0);
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const vx = dir * rnd(70, 130) * s;
+    for (let i = 0; i < count; i++){
+      this.ents.push({ kind: "meteor",
+        x: clamp(rnd(vx0 + 80, vx1 - 80), vx0 + 60, vx1 - 60),
+        y: vy0 - 30,
+        vx, vy: rnd(520, 620) * s,
+        r: 20 * s, warn: 0.7 + i * 0.28, rot: Math.random() * 6.28,
+        seed: Math.random() * 10, ph: 0, par: 0.9 });
+    }
+  }
 
   /* a viewport change re-scales the field in flight: every entity carries its
      sizes and speeds at the view scale it spawned at, so a rotation moves the
@@ -143,6 +166,7 @@ export class World {
       else if (e.kind === "mon"){ e.r *= k; e.sink *= k; e.dvx *= k; }
       else if (e.kind === "bolt"){ e.r *= k; e.w *= k; }
       else if (e.kind === "orb"){ e.r *= k; e.vx *= k; e.vy *= k; }
+      else if (e.kind === "comet" || e.kind === "meteor"){ e.r *= k; e.vx *= k; e.vy *= k; }
     }
   }
 
@@ -302,14 +326,53 @@ export class World {
           }
         }
       } else if (e.kind === "orb"){
+        if (env.boost){
+          const dx = R.x - e.x, dy = R.y - e.y, d = Math.hypot(dx, dy) || 1;
+          if (d < ORB_MAGNET_R * s){
+            e.pulled = true;
+            e.vx += (dx / d) * ORB_MAGNET_ACC * s * dt;
+            e.vy += (dy / d) * ORB_MAGNET_ACC * s * dt;
+            const sp = Math.hypot(e.vx, e.vy), maxSp = 360 * s;
+            if (sp > maxSp){ e.vx = e.vx / sp * maxSp; e.vy = e.vy / sp * maxSp; }
+          } else e.pulled = false;
+        } else e.pulled = false;
         e.y += e.vy * dt;
         e.x += Math.sin(e.ph * 0.9) * 26 * s * dt;
         if (!e.dead && shipHits(e, R, s)){
           e.dead = true;
           env.onOrb && env.onOrb(e);
         }
+      } else if (e.kind === "comet"){
+        e.y += e.vy * dt;
+        if (!e.dead && shipHits(e, R, s)){
+          e.dead = true;
+          env.onComet && env.onComet(e);
+        }
+      } else if (e.kind === "meteor"){
+        if (e.warn > 0){
+          e.warn -= dt; e.y = vy0 - 30;
+          e.x -= (e.vx || 0) * dt;
+        } else {
+          e.y += e.vy * dt;
+          e.rot = (e.rot || 0) + 3.2 * dt;
+          const d = Math.hypot(R.x - e.x, R.y - e.y);
+          if (!e.dead && shipHits(e, R, s)){
+            e.dead = true;
+            env.onDie && env.onDie(e);
+            env.onHurt("meteor");
+          } else if (!e.dead && !e.grazed){
+            if (d < e.r + 58 * s) e.near = true;
+            else if (e.near && d > e.r + 74 * s){
+              e.grazed = true; e.near = false;
+              env.onGraze && env.onGraze(e);
+            }
+          }
+        }
       } else if (e.kind === "bolt"){
-        if (e.warn > 0){ e.warn -= dt; e.y = vy0 - 40; }
+        if (e.warn > 0){
+          e.warn -= dt; e.y = vy0 - 40;
+          if (e.warn <= 0) env.onBoltStrike && env.onBoltStrike(e);
+        }
         else {
           e.y += e.vy * dt;
           const k = (e.w || 30) / 30;   // the column and its reach share the view scale
@@ -358,8 +421,10 @@ export class World {
         this.tBird = rnd(0.35, 0.8);
         const fromLeft = Math.random() < 0.5;
         const flock = 2 + (Math.random() * 3 | 0);
+        const r = Math.random();
+        const variant = r < 0.55 ? 0 : r < 0.8 ? 1 : 2;
         for (let i = 0; i < flock && nb + i < 12; i++)
-          this.spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover, skyBot, s);
+          this.spawnBird(vx0, vx1, vy0, vy1, i, fromLeft, hover, skyBot, s, variant);
       }
     }
     if (spawnOn && this.tCloud <= 0 && alt < CLOUD_ALT){
@@ -389,6 +454,22 @@ export class World {
       this.tOrb = alt >= GOD_ALT ? rnd(2.8, 4.6) : rnd(1.8, 3.0);
       if (no < ORB_CAP)
         this.spawnOrb(vx0, vx1, vy0, vy1, alt, env.hearts ?? 3, !!env.hasShield, pressure, s);
+    }
+    if (spawnOn && cd <= 0 && !env.godActive && alt >= GOD_ALT){
+      this.tComet -= dt;
+      if (this.tComet <= 0){
+        this.tComet = rnd(36, 52);
+        this.spawnComet(vx0, vx1, vy0, vy1, s);
+        env.onEvent && env.onEvent("comet");
+      }
+      if (pressure >= 0.45){
+        this.tShower -= dt;
+        if (this.tShower <= 0){
+          this.tShower = rnd(38, 54);
+          this.spawnMeteorShower(vx0, vx1, vy0, s);
+          env.onEvent && env.onEvent("shower");
+        }
+      }
     }
     if (alt >= 45)
       for (let i = this.ents.length - 1; i >= 0; i--)

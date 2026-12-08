@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { drawStars } from "../render/art.js";
+import { drawStars, drawSpaceBackdrop } from "../render/art.js";
 import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
 import { WHITE, STAR_WARM, STAR_COOL } from "../config.js";
@@ -15,7 +15,8 @@ export class OverScene extends Phaser.Scene {
   create(){
     showOverlay("over");          // before the card fills: the name input
     setOverCard(t(this.cardData.title || "title.over"), this.cardData.time || 0,
-                 this.cardData.dist || 0, this.cardData.score || 0, this.cardData.bonus || 0);
+                 this.cardData.dist || 0, this.cardData.score || 0, this.cardData.bonus || 0,
+                 { medals: this.cardData.medals, prevBest: this.cardData.prevBest });
     this.sky = new Sky(this);
     this.gSky = this.add.graphics().setDepth(1);
     this.stars = [];
@@ -30,10 +31,12 @@ export class OverScene extends Phaser.Scene {
     /* the wreck is answered: the laugh rises as the card lands */
     SFX.ensure();
     SFX.laugh();
+    SFX.startAmbience("over");
     this.input.keyboard.on("keydown", e => {
       if (e.repeat) return;
       SFX.ensure();
       if (e.code === "KeyM") SFX.toggleMute();
+      else if (e.code === "KeyN") SFX.toggleMusic();
       else if (e.code === "KeyH") toggleHelp();
       else if (e.code === "Space" || e.code === "KeyR") this.startFlight();
     });
@@ -41,9 +44,10 @@ export class OverScene extends Phaser.Scene {
     this.offAction = onAction(a => {
       if (a === "start" || a === "restart") this.startFlight();
       else if (a === "mute") SFX.toggleMute();
+      else if (a === "music") SFX.toggleMusic();
       else if (a === "help") toggleHelp();
     });
-    this.events.once("shutdown", () => { this.offAction(); SFX.stopLaugh(); });
+    this.events.once("shutdown", () => { this.offAction(); SFX.stopLaugh(); SFX.stopAmbience(); });
   }
 
   startFlight(){ this.scene.start("Flight"); }
@@ -60,6 +64,7 @@ export class OverScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     this.sky.update(W, H, 400, 0, 0);
     this.gSky.clear();
+    drawSpaceBackdrop(this.gSky, W, H, 0.75, 0, 0, this.t * 2);
     drawStars(this.gSky, this.stars, W, H, 1, this.t, 0, 0);
   }
 }

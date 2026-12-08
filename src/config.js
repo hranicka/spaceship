@@ -132,6 +132,8 @@ export const PRESSURE_TAU = 70;   // s per pressure unit
 export const MON_CAP = 24;        // population cap: density stays bounded
 export const ORB_LOW_ALT = 18;    // stratosphere altitude where orbs begin
 export const ORB_CAP = 5;         // max concurrent energy orbs in view
+export const ORB_MAGNET_R = 175;  // px (at full scale): orbs curve toward boosting ship
+export const ORB_MAGNET_ACC = 460; // px/s^2 pull acceleration while boosting
 export const pressureAt = t => Math.max(0, (t - PRESSURE_T0) / PRESSURE_TAU);
 
 export const rnd = (a, b) => a + Math.random() * (b - a);

@@ -8,7 +8,8 @@ import { createMusic } from "./music.js";
 let ctxA = null, master, rumbleG, rumbleF, subG, subO, crackleG, crackleF, windG, rcsG, noiseBuf, brownBuf;
 let revIn, music = null, driveCurve = null;
 let laughG = null, laughGen = 0;
-let muted = false;
+let ambG = null, ambMode = null, ambNodes = [], ambTimer = null, ambDelay = null;
+let muted = false, musicMuted = false;
 
 function makeDriveCurve(amount = 24){
   const n = 256, c = new Float32Array(n);
@@ -80,11 +81,15 @@ function ensure(){
   const revOut = ctxA.createGain(); revOut.gain.value = 0.55;
   revIn.connect(conv); conv.connect(revOut); revOut.connect(master);
   music = createMusic(ctxA, master, revIn, noiseBuf);
+  music.setMuted(musicMuted);
   /* the laugh bus: the falling growl that answers the wreck, echoed into
      the same cathedral and cuttable as one */
   laughG = ctxA.createGain(); laughG.gain.value = 0;
   const laughWet = ctxA.createGain(); laughWet.gain.value = 0.45;
   laughG.connect(master); laughG.connect(laughWet); laughWet.connect(revIn);
+  ambG = ctxA.createGain(); ambG.gain.value = 0;
+  const ambWet = ctxA.createGain(); ambWet.gain.value = 0.35;
+  ambG.connect(master); ambG.connect(ambWet); ambWet.connect(revIn);
   return true;
 }
 function blip(freq, dur, type, vol){
@@ -230,6 +235,7 @@ function sadNote(t0, f0, f1, dur, vol, wobble){
 export const SFX = {
   ensure,
   get muted(){ return muted; },
+  get musicMuted(){ return musicMuted; },
   get state(){ return ctxA ? ctxA.state : "none"; },
   get church(){ return !!(music && music.isGod); },
   get music(){ return !!(music && music.active); },
@@ -238,6 +244,15 @@ export const SFX = {
     muted = !muted;
     if (ctxA) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctxA.currentTime, 0.05);
     return muted;
+  },
+  toggleMusic(){
+    musicMuted = !musicMuted;
+    if (music) music.setMuted(musicMuted);
+    if (ctxA && ambG){
+      const target = !musicMuted && ambMode ? (ambMode === "over" ? 0.09 : 0.055) : 0;
+      ambG.gain.setTargetAtTime(target, ctxA.currentTime, 0.15);
+    }
+    return musicMuted;
   },
   beep(hi){
     if (hi === 2) blip(1320, 0.16, "square", 0.22);
@@ -300,7 +315,13 @@ export const SFX = {
     boomBody(brownBuf, 0.36, 0.45, 950, 95, 1, 0.44);   // secondary pop 3
     sweep(0.42, 1.6, 1400, 140, 1);             // debris rattle tail
   },
-  /* the god's bolt: a bright crack over a diving sawtooth zap */
+  /* the god's bolt warning: distant thunder rumble rolling through the sky */
+  thunder(){
+    if (!ctxA) return;
+    boomBody(brownBuf, 0.28, 0.72, 240, 55, 1);
+    drop(68, 40, 0.65, "sine", 0.22, 1);
+  },
+  /* the god's bolt strike: a bright crack over a diving sawtooth zap */
   bolt(){
     if (!ctxA) return;
     const o = ctxA.createOscillator(), g = ctxA.createGain();
@@ -312,6 +333,11 @@ export const SFX = {
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
     o.start(t); o.stop(t + 0.45);
     burst(0.3, 0.3, 2500);
+  },
+  boostDash(){
+    if (!ctxA) return;
+    drop(150, 320, 0.14, "triangle", 0.18, 0);
+    burst(0.16, 0.16, 1200, 0);
   },
   bless(){
     blip(880, 0.15, "sine", 0.2); blip(1320, 0.3, "sine", 0.16);
@@ -371,6 +397,56 @@ export const SFX = {
     laughG.gain.setValueAtTime(laughG.gain.value, t);
     laughG.gain.linearRampToValueAtTime(0, t + 0.08);
   },
+  startAmbience(mode = "title"){
+    if (!ctxA || !ambG || ambMode === mode) return;
+    this.stopAmbience();
+    ambMode = mode;
+    const t = ctxA.currentTime;
+    if (mode === "title"){
+      const s = ctxA.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+      const f = ctxA.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 420; f.Q.value = 0.6;
+      s.connect(f); f.connect(ambG); s.start(t);
+      ambNodes.push(s);
+      ambG.gain.cancelScheduledValues(t);
+      ambG.gain.setValueAtTime(0.0001, t);
+      ambG.gain.linearRampToValueAtTime(musicMuted ? 0 : 0.055, t + 0.8);
+      const nextChirp = () => {
+        if (ambMode !== "title") return;
+        if (ctxA.state === "running" && !musicMuted) this.chirp(0.032);
+        ambTimer = setTimeout(nextChirp, 2600 + Math.random() * 2400);
+      };
+      ambTimer = setTimeout(nextChirp, 1400);
+    } else if (mode === "over"){
+      ambDelay = setTimeout(() => {
+        if (ambMode !== "over" || !ctxA) return;
+        const t0 = ctxA.currentTime;
+        const f = ctxA.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 420;
+        f.connect(ambG);
+        for (const [hz, type, amp] of [[110, "triangle", 0.35], [164.81, "sine", 0.3], [261.63, "sine", 0.22]]){
+          const o = ctxA.createOscillator(), og = ctxA.createGain();
+          o.type = type; o.frequency.value = hz; og.gain.value = amp;
+          o.connect(og); og.connect(f); o.start(t0);
+          ambNodes.push(o);
+        }
+        ambG.gain.cancelScheduledValues(t0);
+        ambG.gain.setValueAtTime(0.0001, t0);
+        ambG.gain.linearRampToValueAtTime(musicMuted ? 0 : 0.09, t0 + 1.4);
+      }, 2000);
+    }
+  },
+  stopAmbience(){
+    ambMode = null;
+    if (ambTimer){ clearTimeout(ambTimer); ambTimer = null; }
+    if (ambDelay){ clearTimeout(ambDelay); ambDelay = null; }
+    for (const n of ambNodes){ try { n.stop(); n.disconnect(); } catch (e){} }
+    ambNodes = [];
+    if (ctxA && ambG){
+      const t = ctxA.currentTime;
+      ambG.gain.cancelScheduledValues(t);
+      ambG.gain.setValueAtTime(ambG.gain.value, t);
+      ambG.gain.linearRampToValueAtTime(0, t + 0.12);
+    }
+  },
   startMusic(mode = "earth"){ if (music) music.start(mode); },
   setMusicMode(mode, param = 0){ if (music) music.setMode(mode, param); },
   stopMusic(){ if (music) music.stop(); },
@@ -388,10 +464,11 @@ export const SFX = {
      resumes it, so a fresh run starts from silence. */
   kill(){
     laughGen++;
+    this.stopAmbience();
     if (music) music.kill();
     if (ctxA){
       const t = ctxA.currentTime;
-      for (const g of [rumbleG, subG, crackleG, windG, rcsG, laughG]){
+      for (const g of [rumbleG, subG, crackleG, windG, rcsG, laughG, ambG]){
         if (!g) continue;
         g.gain.cancelScheduledValues(t);
         g.gain.setValueAtTime(0, t);
