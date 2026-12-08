@@ -202,7 +202,7 @@ export class FlightScene extends Phaser.Scene {
       this.boomFx.push(this.add.image(0, 0, "flame")
         .setDepth(6).setBlendMode("ADD").setVisible(false));
     this.boomFx[0].setTexture("ember");
-    this.shipLabel = this.add.text(0, 0, "NAŠE", {
+    this.shipLabel = this.add.text(0, 0, "NAŠA", {
       fontFamily: FONT, fontSize: "9px", fontStyle: "bold",
       color: "#ffffff",
     }).setOrigin(0.5).setDepth(7);

@@ -130,7 +130,7 @@ export function drawCrewArm(g, cx, cy, ang, alpha){
 
 /* ---------------- the ship (drawn in local space) ---------------- */
 /* meatball-style insignia: blue sphere, stars, red chevron wing, white
-   orbit; the lettering (a Text object in the scene) reads NAŠE */
+   orbit; the lettering (a Text object in the scene) reads NAŠA */
 /* chevron and orbit are the same points for a given spot and radius — the
    insignia draws at one fixed size in the ship — so they are cached per
    (x, y, r) instead of rebuilt every frame */

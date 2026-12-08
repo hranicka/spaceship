@@ -4,7 +4,7 @@
    dictionaries to key parity. */
 
 const en = {
-  "doc.title": "NAŠE — HOOMAN-1: Survive & Fly",
+  "doc.title": "NAŠA — HOOMAN-1: Survive & Fly",
 
   "phase.hold": "SYSTEMS HOLD — PRESS SPACE",
   "phase.god": "THE GOD SPEAKS",
@@ -83,7 +83,7 @@ const en = {
 };
 
 const cs = {
-  "doc.title": "NAŠE — HOOMAN-1: přežij a let",
+  "doc.title": "NAŠA — HOOMAN-1: přežij a let",
 
   "phase.hold": "POHOTOVOST — STISKNI SPACE",
   "phase.god": "BŮH MLUVÍ",

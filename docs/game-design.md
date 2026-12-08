@@ -5,7 +5,7 @@ How HOOMAN-1 plays, looks and feels. For the numbers behind the feel see
 
 ## 1. Premise
 
-Fly a cartoon NAŠE rocket from the launch pad to deep space and survive —
+Fly a cartoon NAŠA rocket from the launch pad to deep space and survive —
 the mission is **not to collide with the monsters**, and the score weighs
 both the flown distance and the flown time (score = km + s). Birds and
 clouds guard the lower sky — **in the sky only, never over the ground**;
@@ -300,10 +300,10 @@ deep-space sky while the stars are out — and the ground with its
 lattice **service tower** (decks, crew arm, top-deck beacon) — **fades out**
 over the last stretch as it recedes. Rocket: white plating body, capped by a
 red **ogive nose cone** rising from a full-width joint to **one sharp tip**,
-red fins, porthole, and the **meatball insignia lettered NAŠE**
+red fins, porthole, and the **meatball insignia lettered NAŠA**
 (`drawMeatball`): blue sphere (a planet), white stars (space), red chevron
 wing (aeronautics, tip past the rim), white orbital ellipse (space travel)
-and white NAŠE lettering. The mission chip carries the same meatball as
+and white NAŠA lettering. The mission chip carries the same meatball as
 inline SVG, lettered the same way. Aliens are one body ellipse with their
 type accents drawn inside it: hunters wear small white fin spikes along the
 top, zigs a yellow zigzag stripe across the body, drifters lighter spots (a

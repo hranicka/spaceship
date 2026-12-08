@@ -1,6 +1,6 @@
 # HOOMAN-1 — cartoon spaceship survival game
 
-A comic-style Phaser 3 arcade flight: launch a cartoon NAŠE rocket from
+A comic-style Phaser 3 arcade flight: launch a cartoon NAŠA rocket from
 the pad, climb through birds and clouds, meet a god on a cloud at 100 km,
 and survive an alien field in deep space that drifts like debris while you
 fly and wakes up when you float still — and **pursues a little at every

@@ -14,7 +14,7 @@ export class TitleScene extends Phaser.Scene {
     this.sky = new Sky(this);
     this.gSky = this.add.graphics().setDepth(1);
     this.gShip = this.add.graphics().setDepth(2);
-    this.shipLabel = this.add.text(0, 0, "NAŠE", {
+    this.shipLabel = this.add.text(0, 0, "NAŠA", {
       fontFamily: FONT, fontSize: "9px", fontStyle: "bold",
       color: "#ffffff",
     }).setOrigin(0.5).setDepth(3);
