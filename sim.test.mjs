@@ -709,10 +709,12 @@ ok(detectLang(["cs-CZ", "en-US"]) === "cs" && detectLang(["en-US"]) === "en" &&
    "only Czech browser tags pick cs, the rest of the world en");
 setLang("cs");
 ok(fmtTime(12.25) === "T+12,3 s" && num(7.25) === "7,3" &&
-   tr("phase.over") === "KONEC HRY" && tr("phase.ascent", { n: 12 }) === "STOUPÁNÍ — 12 KM",
-   "cs writes the decimal comma and fills {n} placeholders");
+   tr("phase.over") === "KONEC HRY" && tr("phase.ascent", { n: 12 }) === "STOUPÁNÍ — 12 KM" &&
+   tr("god.3") === "UHNI MÝM BLESKŮM!" && tr("board.default") === "ESO",
+   "cs writes the decimal comma, fills {n} placeholders and uses natural Czech");
 setLang("en");
-ok(fmtTime(12.25) === "T+12.3s" && num(7.25) === "7.3" && tr("phase.over") === "GAME OVER",
+ok(fmtTime(12.25) === "T+12.3s" && num(7.25) === "7.3" && tr("phase.over") === "GAME OVER" &&
+   tr("board.default") === "ACE",
    "en keeps dots and the original strings");
 ok(tr("no.such.key") === "no.such.key", "an unknown key renders as itself");
 

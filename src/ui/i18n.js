@@ -7,12 +7,17 @@ const en = {
   "doc.title": "NAŠA — HOOMAN-1: Survive & Fly",
 
   "phase.hold": "SYSTEMS HOLD — PRESS SPACE",
+  "phase.holdTouch": "SYSTEMS HOLD — TAP TO FLY",
+  "phase.ignite": "IGNITION — HOLD ↑/W",
+  "phase.igniteTouch": "IGNITION — HOLD ▲",
   "phase.god": "THE GOD SPEAKS",
   "phase.over": "GAME OVER",
   "phase.countdown": "LAUNCH IN T-{n}",
   "phase.deep": "DEEP SPACE — SURVIVE!",
   "phase.ascent": "ASCENT — {n} KM",
   "phase.paused": "PAUSED",
+  "pause.banner": "PAUSED — press P to resume",
+  "pause.bannerTouch": "PAUSED — tap to resume",
 
   "hud.score": "SCORE",
   "hud.best0": "BEST 0",
@@ -39,8 +44,8 @@ const en = {
   "util.help": "help (H)",
   "util.restart": "restart (R)",
 
-  "ctl.left": "rotate left",
-  "ctl.right": "rotate right",
+  "ctl.left": "strafe left",
+  "ctl.right": "strafe right",
   "ctl.boost": "boost",
   "ctl.rev": "reverse thrust",
   "ctl.burn": "main engine",
@@ -54,10 +59,10 @@ const en = {
   "help.gravity1": "Earth has gravity & air drag —",
   "help.gravity2": "space has neither. Survive for time!",
   "help.touch": "touch: hold the sky — the ship flies toward it · " +
-                "◀▶ rotate · ▲ thrust · ▼ reverse · BST boost",
+                "◀▶ strafe · ▲ thrust · ▼ reverse · BST boost",
 
   "start.tag": "launch · survive · race for time",
-  "start.sub": "rotate & thrust · birds below · a god above · monsters in space",
+  "start.sub": "strafe & thrust · birds below · a god above · monsters in space",
   "start.hint": "press SPACE to launch",
   "start.hintTouch": "tap anywhere to launch",
 
@@ -72,6 +77,7 @@ const en = {
   "board.empty": "no flights logged yet",
   "board.ph": "your name",
   "board.save": "log name",
+  "board.default": "ACE",
   "over.hint": "press SPACE or R to fly again",
   "over.hintTouch": "tap to fly again",
 
@@ -83,15 +89,20 @@ const en = {
 };
 
 const cs = {
-  "doc.title": "NAŠA — HOOMAN-1: přežij a let",
+  "doc.title": "NAŠA — HOOMAN-1: Přežij a leť",
 
   "phase.hold": "POHOTOVOST — STISKNI SPACE",
+  "phase.holdTouch": "POHOTOVOST — KLEPNI",
+  "phase.ignite": "ZÁŽEH — DRŽ ↑/W",
+  "phase.igniteTouch": "ZÁŽEH — DRŽ ▲",
   "phase.god": "BŮH MLUVÍ",
   "phase.over": "KONEC HRY",
   "phase.countdown": "START ZA T-{n}",
   "phase.deep": "HLUBOKÝ VESMÍR — PŘEŽIJ!",
   "phase.ascent": "STOUPÁNÍ — {n} KM",
   "phase.paused": "PAUZA",
+  "pause.banner": "PAUZA — pokračuj klávesou P",
+  "pause.bannerTouch": "PAUZA — klepni pro pokračování",
 
   "hud.score": "SKÓRE",
   "hud.best0": "REKORD 0",
@@ -105,9 +116,9 @@ const cs = {
   "tele.g": "G",
 
   "hint.strafe": "do stran",
-  "hint.thrust": "tlak",
+  "hint.thrust": "tah",
   "hint.retro": "retro",
-  "hint.boost": "zrychli",
+  "hint.boost": "boost",
   "hint.pause": "pauza",
   "hint.sound": "zvuk",
   "hint.help": "nápověda",
@@ -118,25 +129,25 @@ const cs = {
   "util.help": "nápověda (H)",
   "util.restart": "restart (R)",
 
-  "ctl.left": "otočit doleva",
-  "ctl.right": "otočit doprava",
-  "ctl.boost": "zrychlit",
+  "ctl.left": "úhyb doleva",
+  "ctl.right": "úhyb doprava",
+  "ctl.boost": "boost",
   "ctl.rev": "zpětný tah",
   "ctl.burn": "hlavní motor",
 
   "help.title": "Jak létat",
-  "help.strafe": "boční smyk (trup se do něj naklání)",
+  "help.strafe": "úhyb do stran (trup se naklání)",
   "help.thrust": "hlavní motor (ve směru nosu)",
-  "help.retro": "retro brzda (zniží drift i ve vakuu)",
-  "help.boost": "zrychlení (vyšší strop rychlosti)",
+  "help.retro": "retro brzda (brzdí drift i ve vakuu)",
+  "help.boost": "boost (vyšší strop rychlosti)",
   "help.start": "start / restart",
   "help.gravity1": "Země má gravitaci i odpor vzduchu —",
-  "help.gravity2": "vesmír nic z toho — přežij, co nejdéle!",
+  "help.gravity2": "vesmír nic z toho. Přežij co nejdéle!",
   "help.touch": "dotyk: drž prst na obloze — loď letí k němu · " +
-                "◀▶ otáčení · ▲ tlak · ▼ retro · BST zrychli",
+                "◀▶ do stran · ▲ tah · ▼ retro · BST boost",
 
-  "start.tag": "vzlét · přežij · závod s časem",
-  "start.sub": "otáčení a tlak · ptáci dole · bůh nahoře · monstra ve vesmíru",
+  "start.tag": "vzlétni · přežij · závoď s časem",
+  "start.sub": "úhyb a tah · ptáci dole · bůh nahoře · monstra ve vesmíru",
   "start.hint": "stiskni SPACE a vzlétni",
   "start.hintTouch": "klepni kdekoli ke startu",
 
@@ -151,14 +162,15 @@ const cs = {
   "board.empty": "zatím žádné lety v žebříčku",
   "board.ph": "tvé jméno",
   "board.save": "zapsat jméno",
+  "board.default": "ESO",
   "over.hint": "stiskni SPACE nebo R pro nový let",
   "over.hintTouch": "klepni pro nový let",
 
   "god.0": "SMRTELNÉ DÍTĚ…",
   "god.1": "TATO OBLOHA JE MOJE.",
   "god.2": "HLE:",
-  "god.3": "VYHÝBEJ MÉ BLESKY!",
-  "god.4": "BUĎ POŽEHNÁN, MALÝ.",
+  "god.3": "UHNI MÝM BLESKŮM!",
+  "god.4": "BUĎ POŽEHNÁNO, DÍTĚ.",
 };
 
 export const LOCALES = { en, cs };

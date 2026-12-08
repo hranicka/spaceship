@@ -102,7 +102,7 @@ export function setOverCard(title, time, dist, score){
 el.boardForm.addEventListener("submit", ev => {
   ev.preventDefault();
   if (!overRun || el.board.classList.contains("done")) return;
-  const name = el.boardName.value.trim().slice(0, 10) || "ACE";
+  const name = el.boardName.value.trim().slice(0, 10) || t("board.default");
   const entry = meta.addBoard(name, overRun.time, overRun.dist);
   el.board.classList.add("done");
   renderBoard(entry);
