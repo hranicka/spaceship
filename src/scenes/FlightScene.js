@@ -411,10 +411,11 @@ export class FlightScene extends Phaser.Scene {
         input.boost = this.keys.SHIFT.isDown || touch.boost;
         input.fire = this.keys.SPACE.isDown || touch.fire;
         /* gyro tilt flies analog: roll turns the hull, pitch throttles —
-           the keys still override the tilt while held */
+           the keys still override the tilt while held, and every non-gyro
+           burn source (keys, pad, sky-finger) flies full throttle */
         const kbTurn = (input.right ? 1 : 0) - (input.left ? 1 : 0);
         input.axisTurn = gyro.enabled ? (kbTurn !== 0 ? kbTurn : gyro.turn) : 0;
-        input.throttle = kbBurn ? 1 : gyro.burn;
+        input.throttle = kbBurn || !gyro.enabled ? 1 : gyro.burn;
         /* touch-to-fly: holding the sky steers the ship 360° toward the finger
            and fires the main engine once roughly pointed toward it */
         if (touch.fly && !gyro.enabled){
@@ -647,7 +648,8 @@ export class FlightScene extends Phaser.Scene {
           upgradeShip(run.c);
           run.bonus += 75;
           this.shipLabel.setText("NAŠA‑X");
-          showToast(t("toast.upgrade"), "gold", 3200);
+          showToast(t(document.body.classList.contains("touch")
+            ? "toast.upgradeTouch" : "toast.upgrade"), "gold", 3200);
           SFX.transform();
           this.cameras.main.flash(260, 255, 240, 190);
           this.eSparkle.explode(34, e.x, e.y); this.ePoof.explode(16, e.x, e.y);

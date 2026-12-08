@@ -301,7 +301,8 @@ translucent target reticle at the held point.
 Tapping the title or game-over card starts / restarts a run
 (the leaderboard block on the over card belongs to the name form, not to
 tap-to-restart),
-six utility buttons (pause, sound, music, gyro, help, restart) sit under the
+six utility buttons (pause, sound, music, help, restart — plus gyro on
+touch devices) sit under the
 hearts for mouse and touch users, and touch devices trigger subtle vibration
 haptics on liftoff, pickups and hits when `navigator.vibrate` is available.
 Keyboard and touch states merge into one input
@@ -309,7 +310,8 @@ each frame, so both schemes are always equivalent.
 
 ### Gyro steering (touch devices)
 
-The **GYR** utility button switches the whole flight to the device's
+The **GYR** utility button (shown on touch devices only) switches the whole
+flight to the device's
 gyroscope (`src/ui/gyro.js`): **inclining the phone left/right rotates the
 hull** that way — analog, deeper tilt turns faster, level damps the spin —
 **tilting forward throttles the main engine** proportionally and **tilting
