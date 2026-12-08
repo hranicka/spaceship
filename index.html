@@ -213,7 +213,7 @@
     #tele .bar{display:none;}
     #hearts{font-size:16px;letter-spacing:2px;}
     #util{flex-direction:row;}
-    .card{padding:14px 20px;border-width:5px;max-width:calc(100vw - 32px);}
+    .card{padding:14px 16px;border-width:5px;max-width:calc(100vw - 44px);transform:rotate(-1.5deg);}
     .card h1{font-size:24px;} .card p{font-size:12px;} .card .sub{font-size:11px;}
     #boardList{font-size:11px;max-height:140px;overflow-y:auto;pointer-events:auto;touch-action:pan-y;}
   }
@@ -228,6 +228,7 @@
   }
   /* the narrowest phones: the utility row stays clear of the score box */
   @media (max-width:400px){
+    #phase{font-size:9px;padding:3px 6px;max-width:calc(50vw - 44px);}
     #timeBox{padding:3px 8px;}
     #util{gap:4px;}
     #util button{width:24px;height:24px;font-size:11px;}

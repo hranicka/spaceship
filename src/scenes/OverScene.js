@@ -3,7 +3,7 @@ import { drawStars } from "../render/art.js";
 import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
 import { WHITE, STAR_WARM, STAR_COOL } from "../config.js";
-import { showOverlay, toggleHelp } from "../ui/hud.js";
+import { showOverlay, setOverCard, syncButtons, toggleHelp } from "../ui/hud.js";
 import { t } from "../ui/i18n.js";
 import { onAction } from "../ui/actions.js";
 
