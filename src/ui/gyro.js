@@ -17,20 +17,25 @@ export const gyro = { enabled: false, turn: 0, burn: 0, reverse: 0,
   dbg: { gx: 0, gy: 0, steer: 0, pitch: 0, baseSteer: 0, basePitch: 0,
          calibrating: true, lastAt: 0 } };
 
-const DZ_STEER = 8;     // wheel degrees hugging the calibrated neutral
-const STEER_RANGE = 45; // wheel degrees past the dead zone for a full turn
+const DZ_STEER = 0.08;  // sideways needle lean hugging the neutral
+const STEER_RANGE = 0.55; // sideways lean for a full turn
+const LEAN_FLOOR = 0.6; // needle length where the lean normalization caps —
+                        // heavy throttle softens steering instead of adding noise
 const DZ_PITCH = 0.10;  // needle drop from the calibrated length, g
 const PITCH_RANGE = 0.35;
+const SMOOTH = 0.3;     // per-sample output chase, absorbing hand tremor
 const CAL_SKIP = 120;   // ms after enabling that let the tapping hand settle
 const CAL_SPAN = 500;   // ms when the averaged calibration commits
 const STALE = 600;      // ms of sensor silence that relaxes the axes
 
-/* steering from the wheel angle past the dead zone; throttle from the
-   needle shortening — tipping flatter burns, pulling more upright than
-   the calibrated hold fires the retro */
-export function mapTilt(dw, dp){
-  const turn = Math.abs(dw) <= DZ_STEER ? 0
-    : clamp((dw - Math.sign(dw) * DZ_STEER) / STEER_RANGE, -1, 1);
+/* steering from the needle's sideways lean past the dead zone; throttle
+   from the needle shortening — tipping flatter burns, pulling more
+   upright than the calibrated hold fires the retro. The lean is a
+   bounded component of gravity, not an angle: a short needle (heavy
+   throttle) can no longer swing the steering hair-trigger */
+export function mapTilt(ds, dp){
+  const turn = Math.abs(ds) <= DZ_STEER ? 0
+    : clamp((ds - Math.sign(ds) * DZ_STEER) / STEER_RANGE, -1, 1);
   const burn = dp < -DZ_PITCH ? clamp((-dp - DZ_PITCH) / PITCH_RANGE, 0, 1) : 0;
   const reverse = dp > DZ_PITCH ? clamp((dp - DZ_PITCH) / PITCH_RANGE, 0, 1) : 0;
   return { turn, burn, reverse };
@@ -82,16 +87,28 @@ function onOrient(e){
       cal.sx += g.gx; cal.sy += g.gy; cal.sp += needle; cal.n++;
     }
     if (t >= CAL_SPAN && cal.n >= 3){
-      base = { steer: Math.atan2(cal.sx, -cal.sy), pitch: cal.sp / cal.n };
+      const ax = cal.sx / cal.n, ay = cal.sy / cal.n;
+      const ang = Math.atan2(ax, -ay);
+      base = { ang,
+               ds0: (ax * Math.cos(ang) + ay * Math.sin(ang))
+                    / Math.max(Math.hypot(ax, ay), LEAN_FLOOR),
+               pitch: cal.sp / cal.n };
       cal = null;
-      d.baseSteer = base.steer; d.basePitch = base.pitch; d.calibrating = false;
+      d.baseSteer = base.ang; d.basePitch = base.pitch; d.calibrating = false;
     }
   }
   if (base){
-    const dw = wrap(Math.atan2(g.gx, -g.gy) - base.steer) * DEG;
-    const m = mapTilt(dw, needle - base.pitch);
-    gyro.turn = m.turn; gyro.burn = m.burn; gyro.reverse = m.reverse;
-    d.steer = dw;
+    /* the lean of the needle across the calibrated direction, normalized
+       by its length — the same steering feel at every incline, a bounded
+       component immune to the short-needle angle noise, and a softer
+       wheel while blasting flat */
+    const lean = g.gx * Math.cos(base.ang) + g.gy * Math.sin(base.ang);
+    const ds = lean / Math.max(needle, LEAN_FLOOR) - base.ds0;
+    const m = mapTilt(ds, needle - base.pitch);
+    gyro.turn += (m.turn - gyro.turn) * SMOOTH;
+    gyro.burn += (m.burn - gyro.burn) * SMOOTH;
+    gyro.reverse += (m.reverse - gyro.reverse) * SMOOTH;
+    d.steer = wrap(Math.atan2(g.gx, -g.gy) - base.ang) * DEG;
   } else d.steer = 0;
 }
 

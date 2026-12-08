@@ -1165,13 +1165,13 @@ const Rt0 = makeRocket(W, H); Rt0.m = 1; Rt0.vy = -100;
 stepRocket(Rt0, { burn: true, reverse: false, left: false, right: false, boost: false, throttle: 0 }, 120, dt);
 ok(Rt0.vy === -100, "zero throttle coasts even with burn held");
 
-/* gyro tilt map: the wheel angle (deg) steers, the gravity-needle drop
+/* gyro tilt map: the needle's sideways lean (g) steers, the needle drop
    (g) throttles and retros — dead zones hug the calibrated neutral */
-const m0 = mapTilt(0, 0), mDz = mapTilt(-6, 0.05);
+const m0 = mapTilt(0, 0), mDz = mapTilt(-0.05, 0.05);
 ok(m0.turn === 0 && m0.burn === 0 && m0.reverse === 0 &&
    mDz.turn === 0 && mDz.burn === 0 && mDz.reverse === 0,
    "the neutral pose and the dead zone fly straight");
-ok(mapTilt(53, 0).turn === 1 && Math.abs(mapTilt(-30.5, 0).turn + 0.5) < 1e-9,
+ok(mapTilt(0.63, 0).turn === 1 && Math.abs(mapTilt(-0.355, 0).turn + 0.5) < 1e-9,
    "the wheel steers proportionally, both ways");
 ok(mapTilt(0, -0.45).burn === 1 && mapTilt(0, -0.45).reverse === 0 &&
    Math.abs(mapTilt(0, -0.275).burn - 0.5) < 1e-9,
