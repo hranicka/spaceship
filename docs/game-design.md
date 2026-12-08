@@ -72,10 +72,11 @@ swallow the screen and a touch hurts like it looks.
 alien squeal) and a burst in its place (a spray of feathers for birds, a
 splatter of green blood for aliens) — and the hurt still lands. 3 hearts; hit →
 2 s invulnerability pulse + shake; shield absorbs one hit. Cloud contact gives
-a **one-time shove impulse** (160/60 px/s away from the puff centre) plus a
-capped climb penalty (≤ 180 px/s of scroll lost) while inside — never a
-continuous pin. Birds flap faster in the ship's airflow (climb rate) and
-**veer off** when the ship closes inside ~150 px — but **birds belong to the
+a **one-time shove impulse** (160/60 px/s · viewScale away from the puff
+centre) plus a capped climb penalty (≤ 180 px/s of scroll lost) while
+inside — never a continuous pin. Birds flap faster in the ship's airflow
+(climb rate) and **veer off** when the ship closes inside ~150 px · viewScale
+— but **birds belong to the
 sky only**: their whole world is the **sky band** between the view top and
 `SKY_CLEAR` (400 px) above the ground line, which clears the launch complex —
 near the floor a bird panics upward and one that slips past is removed, so no
@@ -88,9 +89,10 @@ the ship scales with the ship's own (from rest to a 456 px/s cruise:
 hunters 120 → 325 px/s, zigs 60 → 174, drifters 40 → 108, bigs 25 → 71 at
 full scale), so the field converges on whoever flies through it — a
 straight-line dash is never a free pass, only active dodging keeps hearts
-safe. Every field rate — sink, drift, bob, sway and hunt alike — scales
-with the **view scale**, so a phone's field crosses and hunts in
-proportion to its smaller screen and shrunken ship. They **chatter**:
+safe. Every interaction rate — the field's sink, drift, bob, sway and hunt,
+the birds' evade veer and panic flap and the clouds' shove and climb penalty
+alike — scales with the **view scale**, so a phone's sky crosses, veers,
+shoves and hunts in proportion to its smaller screen and shrunken ship. They **chatter**:
 dry 80s-console pulses whose rate follows the movement, so a diving hunter
 barks fast and a heavy drifter moans slow, and the field sounds like what it
 is doing. **A floating

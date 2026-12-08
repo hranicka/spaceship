@@ -43,9 +43,10 @@ the ship at all: up there, coasting is free.
 **View scale** (`viewScale` in `config.js`: `min(W, H) / 780`, floored at
 0.62): small viewports draw **and collide** the ship and the sky entities
 smaller, so a phone's sky reads like a desktop's instead of swallowing the
-screen. The collision silhouette scales with the same factor, so a touch
-hurts like it looks, and the launch table meets the ship's tail at every
-scale (`padGroundY`).
+screen. The collision silhouette — and the interaction rates with it: the
+birds' evade veer and the clouds' shove and climb penalty — scale with the
+same factor, so a touch hurts like it looks, and the launch table meets the
+ship's tail at every scale (`padGroundY`).
 
 **Field pressure** is the deep-space progression: a scalar that grows with
 flown time, `pressure = max(0, (t − 40 s) / 70 s)` (`PRESSURE_T0`,

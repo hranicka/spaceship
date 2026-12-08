@@ -168,19 +168,20 @@ export class World {
       if (e.kind === "bird"){
         /* airflow: flapping quickens with the ship's climb rate */
         e.flap += dt * (10 + Math.min(26, Math.abs(climbPx) * 0.05));
-        /* evade: a ship closing inside ~150 px makes the bird veer off */
+        /* evade: a ship closing inside 150 px at full scale (· s) makes
+           the bird veer off */
         const dx = e.x - R.x, dy = e.y - R.y, d = Math.hypot(dx, dy) || 1;
-        if (d < 150){
-          e.bvx += dx / d * 260 * dt;
-          e.bvy += dy / d * 260 * dt;
+        if (d < 150 * s){
+          e.bvx += dx / d * 260 * s * dt;
+          e.bvy += dy / d * 260 * s * dt;
           e.flap += dt * 14;               // panic flap
         }
         e.bvx *= Math.exp(-1.6 * dt); e.bvy *= Math.exp(-1.6 * dt);
         e.x += e.bvx * dt; e.y += e.bvy * dt;
         /* the ground is a floor they never cross: near the sky floor a
            bird panics upward, and one that still slips past is removed */
-        if (e.y > skyBot - 90){ e.bvy -= 420 * dt; e.flap += dt * 10; }
-        if (e.y > skyBot + 30) e.gone = true;
+        if (e.y > skyBot - 90 * s){ e.bvy -= 420 * s * dt; e.flap += dt * 10; }
+        if (e.y > skyBot + 30 * s) e.gone = true;
         /* a bird the ship touches dies on impact */
         if (!e.dead && shipHits(e, R, s)){
           e.dead = true;
@@ -198,9 +199,9 @@ export class World {
             e.poofed = true;
             env.onPoof && env.onPoof(e.x, e.y);
             const dx = R.x - e.x, dy = R.y - e.y, d = Math.hypot(dx, dy) || 1;
-            R.vx += dx / d * 160; R.vy += dy / d * 60;
+            R.vx += dx / d * 160 * s; R.vy += dy / d * 60 * s;
           }
-          this.cloudSlow = Math.min(180, this.cloudSlow + 600 * dt);
+          this.cloudSlow = Math.min(180, this.cloudSlow + 600 * s * dt);
         }
       } else if (e.kind === "mon"){
         /* space fauna: debris-like sink, bob and sway — and a hunt that

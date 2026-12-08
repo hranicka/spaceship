@@ -563,6 +563,40 @@ ok(wCloud.length === 2 &&
    wBolt.r === 12 * VIEW_MIN && wBolt.w === 30 * VIEW_MIN,
    "rescale moves the whole field to the new view scale");
 
+/* the sky's interactions scale with the view too: a phone's smaller sky
+   shoves the ship and veers the birds proportionally less — fresh worlds
+   per case, a cloud poofs after its first shove */
+const cloudShove = (w, h) => {
+  const Rc = makeRocket(w, h); Rc.y = 300;
+  const wc = new World();
+  wc.ents.push({ kind: "cloud", x: Rc.x - 50, y: Rc.y, vx: 0, vy: 0, r: 60,
+                 puffs: [], ph: 0, par: 0.4 });
+  wc.update(dt, { W: w, H: h, R: Rc, alt: 2, climbPx: 0, groundY: h,
+                  vx0: 0, vx1: w, vy0: 0, vy1: h, spawn: false,
+                  onHurt(){}, onPoof(){} });
+  return Rc.vx;
+};
+const shoveBig = cloudShove(W, H), shoveSmall = cloudShove(390, 844);
+ok(shoveSmall > 0 && shoveSmall < shoveBig &&
+   Math.abs(shoveSmall - shoveBig * viewScale(390, 844)) < shoveBig * 0.02,
+   "the cloud shove scales with the view (" + shoveBig.toFixed(0) +
+   " px/s full, " + shoveSmall.toFixed(0) + " px/s phone)");
+const birdVeer = (w, h) => {
+  const Rb = makeRocket(w, h); Rb.y = 300;
+  const wb = new World();
+  wb.ents.push({ kind: "bird", x: Rb.x - 60, y: Rb.y, vx: 0, vy: 0, r: 15,
+                 bvx: 0, bvy: 0, flap: 0, ph: 0, par: 0.55 });
+  wb.update(dt, { W: w, H: h, R: Rb, alt: 2, climbPx: 0, groundY: 1e9,
+                  vx0: 0, vx1: w, vy0: 0, vy1: h, spawn: false,
+                  onHurt(){}, onPoof(){}, onDie(){} });
+  return Math.abs(wb.ents.find(e => e.kind === "bird").bvx);
+};
+const veerBig = birdVeer(W, H), veerSmall = birdVeer(390, 844);
+ok(veerSmall > 0 && veerSmall < veerBig &&
+   Math.abs(veerSmall - veerBig * viewScale(390, 844)) < veerBig * 0.02,
+   "the bird evade veer scales with the view (" + veerBig.toFixed(2) +
+   " px/s full, " + veerSmall.toFixed(2) + " px/s phone)");
+
 /* boost lifts the ceiling: a boosted climb out-runs the plain cap */
 const Rb = makeRocket(W, H), Rn = makeRocket(W, H);
 for (let i = 0; i < 60 * 3; i++){
