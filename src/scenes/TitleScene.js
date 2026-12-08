@@ -67,13 +67,14 @@ export class TitleScene extends Phaser.Scene {
     this.sky.update(W, H, 0, 0, scy);
     this.gSky.clear();
     const gy = padGroundY(H, this.sz);
-    drawGround(this.gSky, W, H, gy, 0, scy);
-    drawCrewArm(this.gSky, W / 2 + 38, gy - 100, 0, 1);
+    drawGround(this.gSky, W, H, gy, 0, scy, this.t);
+    const armLen = 62 - 24 * this.sz;
+    drawCrewArm(this.gSky, W / 2 + 28 + 12 * this.sz, gy - 26 - 74 * this.sz, 0, 1, armLen);
     for (const e of this.world.ents) drawCloud(this.gSky, e);
     this.gShip.clear();
     this.gShip.setPosition(W / 2, gy - 26 - 50 * this.sz).setRotation(0).setScale(this.sz);
     drawShip(this.gShip, 0, this.t);
-    this.shipLabel.setPosition(W / 2, gy - 26 - 50 * this.sz + 29.4 * this.sz)
+    this.shipLabel.setPosition(W / 2, gy - 26 - 50 * this.sz + 24 * this.sz)
       .setScale(this.sz);
   }
 }

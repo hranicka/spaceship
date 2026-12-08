@@ -67,7 +67,7 @@ export function drawStars(g, stars, W, H, alpha, t, sc, scy){
     g.fillRect(sc + s.x * (W + 640) - 320, s.y * (H + 640) - 320 + scy, s.s, s.s);
   }
 }
-export function drawGround(g, W, H, y, sc, scy){
+export function drawGround(g, W, H, y, sc, scy, t = 0){
   /* the ground recedes with the climb: fade it out over the last stretch
      instead of popping the launch complex out of existence. y is a world
      coordinate (the camera shifts it); the fade keys off the screen y */
@@ -114,16 +114,18 @@ export function drawGround(g, W, H, y, sc, scy){
   F(0xe67e22);
   for (const k of [2, 4]) g.fillRect(tx - 4, tb - k * 66 - 4, tw + 8, 8);
   g.fillRect(tx - 4, tb - th - 8, tw + 8, 8);
+  const bp = 0.55 + 0.45 * Math.sin(t * 4);
+  g.fillStyle(0xe63329, 0.3 * bp * al); g.fillCircle(tx + tw / 2, tb - th - 14, 9 + 2 * bp);
   F(0xc0392b); g.fillCircle(tx + tw / 2, tb - th - 14, 5);
 }
 
 /* crew access arm: the orange holder bridging tower and hull, drawn by the
    scene so the first liftoff can drop it */
-export function drawCrewArm(g, cx, cy, ang, alpha){
+export function drawCrewArm(g, cx, cy, ang, alpha, len = 48){
   g.translateCanvas(cx, cy);
   g.rotateCanvas(ang);
-  g.fillStyle(0xe67e22, alpha); g.fillRect(-24, -4, 48, 8);
-  g.lineStyle(3, INK, alpha); g.strokeRect(-24, -4, 48, 8);
+  g.fillStyle(0xe67e22, alpha); g.fillRect(-len / 2, -4, len, 8);
+  g.lineStyle(3, INK, alpha); g.strokeRect(-len / 2, -4, len, 8);
   g.rotateCanvas(-ang);
   g.translateCanvas(-cx, -cy);
 }
@@ -170,6 +172,7 @@ export function drawMeatball(g, x, y, r){
    crushed-side shapes carry a left/right variant each, cached under it */
 const SHIP_BODY = [{ x: 24, y: -26 }, { x: 24, y: 44 }, { x: -24, y: 44 },
                    { x: -24, y: -26 }];
+const SHIP_NOZZLE = [{ x: -9, y: 44 }, { x: 9, y: 44 }, { x: 12, y: 50 }, { x: -12, y: 50 }];
 const SHIP_NOSE = [...q(0, -60, 10, -44, 24, -26, 8), { x: -24, y: -26 },
                    ...q(-24, -26, -10, -44, 0, -60, 8)];
 const SHIP_PARTS = new Map();
@@ -194,6 +197,9 @@ export function drawShip(g, thrust, t, dmg){
     qInto(inner, -7, 46, 0, 46 + len * 0.55, 7, 46, 8);
     fill(g, YELLOW); g.fillPoints(inner, true);
   }
+  /* nozzle bell under the body */
+  fill(g, 0x565b63); g.fillPoints(SHIP_NOZZLE, true);
+  ink(g, 4); g.strokePoints(SHIP_NOZZLE, true);
   /* body: straight plating up to the cone joint at y=-26 — the nose cone
      caps the full width, so the silhouette is one line with a single tip */
   fill(g, 0xf4f4f4); g.fillPoints(SHIP_BODY, true);
@@ -215,8 +221,9 @@ export function drawShip(g, thrust, t, dmg){
       g.lineBetween(s * 31, 33, s * 28, 38);
     }
   }
-  /* porthole + insignia */
+  /* porthole + specular glint + insignia */
   fill(g, 0x7ec8ff); g.fillCircle(0, -6, 7);
+  g.fillStyle(WHITE, 0.85); g.fillCircle(-2.2, -8.2, 2);
   ink(g, 4); g.strokeCircle(0, -6, 7);
   drawMeatball(g, 0, 24, 15);
   /* hull damage: scratches — bold ink nicks and soot smudges — from two
@@ -302,13 +309,16 @@ export function drawBird(g, e){
   fill(g, INK); g.fillCircle(e.x + 7 * dir * k, e.y - 3 * k, 2 * k);
 }
 export function drawCloud(g, e){
+  /* two-pass silhouette: outer ink outline first, then white puffs + flat
+     underside shade so overlapping puffs read as one comic cloud */
+  fill(g, INK);
+  for (const p of e.puffs)
+    g.fillCircle(e.x + p.dx, e.y + p.dy, p.r + 4);
   for (const p of e.puffs){
     const x = e.x + p.dx, y = e.y + p.dy, r = p.r;
     fill(g, WHITE); g.fillCircle(x, y, r);
-    /* flat underside shade inside the puff's lower half, under the ink */
     g.fillStyle(0xdbe6ef, 1);
     g.fillEllipse(x, y + r * 0.28, r * 1.5, r * 1.24);
-    ink(g, 5); g.strokeCircle(x, y, r);
   }
 }
 export function drawMonster(g, e, rx, ry, t){
@@ -432,8 +442,11 @@ export function drawGod(g, god, t, s = 1){
   const gy = god.y + Math.sin(t * 2) * 3;
   g.translateCanvas(god.x, gy);
   g.scaleCanvas(s, s);
-  /* halo */
-  F(0xffe14d, 0.35); g.fillCircle(0, -52, 38 + Math.sin(t * 3) * 3);
+  /* halo: layered glow + bright rim so it stays luminous over dark space */
+  const hr = 36 + Math.sin(t * 3) * 3;
+  F(0xffe14d, 0.22); g.fillCircle(0, -52, hr + 10);
+  F(0xffdf40, 0.48); g.fillCircle(0, -52, hr);
+  S(0xfff5b0, 3, 0.85); g.strokeCircle(0, -52, hr - 1);
   /* cloud throne */
   F(WHITE); g.fillCircle(-34, 30, 26); S(INK, 5); g.strokeCircle(-34, 30, 26);
   F(WHITE); g.fillCircle(0, 38, 30); S(INK, 5); g.strokeCircle(0, 38, 30);

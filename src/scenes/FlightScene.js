@@ -69,7 +69,7 @@ export class FlightScene extends Phaser.Scene {
                           padGroundY(H, this.sz) - SKY_CLEAR, this.sz);
     /* the crew access arm: held against the hull until the first liftoff
        drops it (then it tumbles onto the table and fades for good) */
-    this.arm = { held: true, y: 0, vy: 0, ang: 0, rv: 0, a: 1, landed: false };
+    this.arm = { held: true, cx: 0, y: 0, len: 48, vy: 0, ang: 0, rv: 0, a: 1, landed: false };
     this.sky = new Sky(this);
     this.gSky = this.add.graphics().setDepth(1);   // stars + ground over the sky
     this.gEnt = this.add.graphics().setDepth(2);
@@ -205,7 +205,7 @@ export class FlightScene extends Phaser.Scene {
     this.shipLabel = this.add.text(0, 0, "NAŠA", {
       fontFamily: FONT, fontSize: "9px", fontStyle: "bold",
       color: "#ffffff",
-    }).setOrigin(0.5).setDepth(7);
+    }).setOrigin(0.5).setDepth(3.5);
     this.countText = this.add.text(0, 0, "", {
       fontFamily: FONT, fontSize: "110px", fontStyle: "bold",
       color: "#ffffff", stroke: "#2b1d0e", strokeThickness: 10,
@@ -511,14 +511,16 @@ export class FlightScene extends Phaser.Scene {
     g.fillCircle(hx, hy, 2.5);
   }
 
-  /* strafe gas: cone from the nozzle opposite the strafe, sprayed away from
-     it (ops.angle is the EmitterOp; emitter.angle is not) */
+  /* strafe gas: cone from the nozzle opposite the push, scaled with view */
   strafePuff(side){
     if (Math.random() < 0.7){
-      const deg = side > 0 ? 0 : 180;
+      const R = this.run.R, a = R.ang, lx = side * 26 * this.sz, ly = 4 * this.sz;
+      const wx = R.x + lx * Math.cos(a) - ly * Math.sin(a);
+      const wy = R.y + lx * Math.sin(a) + ly * Math.cos(a);
+      const deg = (side > 0 ? 0 : 180) + a * 180 / Math.PI;
       this.ePuff.ops.angle.start = deg - 24;
       this.ePuff.ops.angle.end = deg + 24;
-      this.ePuff.emitParticleAt(this.run.R.x + side * 26, this.run.R.y + 4, 1);
+      this.ePuff.emitParticleAt(wx, wy, 1);
     }
   }
 
@@ -530,7 +532,7 @@ export class FlightScene extends Phaser.Scene {
       const deg = Math.atan2(ny, nx) * 180 / Math.PI;
       this.ePuff.ops.angle.start = deg - 20;
       this.ePuff.ops.angle.end = deg + 20;
-      this.ePuff.emitParticleAt(R.x + nx * 30, R.y + ny * 30, 1);
+      this.ePuff.emitParticleAt(R.x + nx * 30 * this.sz, R.y + ny * 30 * this.sz, 1);
     }
   }
 
@@ -538,7 +540,7 @@ export class FlightScene extends Phaser.Scene {
      last heart holds */
   leakPuff(){
     const R = this.run.R, s = this.run.dmgSide, a = R.ang;
-    const lx = s * 32, ly = 9;
+    const lx = s * 32 * this.sz, ly = 9 * this.sz;
     const wx = R.x + lx * Math.cos(a) - ly * Math.sin(a);
     const wy = R.y + lx * Math.sin(a) + ly * Math.cos(a);
     if (Math.random() < 0.55){
@@ -665,7 +667,7 @@ export class FlightScene extends Phaser.Scene {
          him keeps the ship at a clear distance — eased down, a soft press,
          never a slam, and the flight stays fully controllable */
       const throne = this.cameras.main.scrollY +
-        Math.max(H * 0.16, this.hudTop + 90 * this.sz + 16);
+        Math.max(H * 0.16, this.hudTop + 100 * this.sz + 14);
       g.y += (throne - g.y) * Math.min(1, dt * 1.6);
       const ceil = g.y + 300 * this.sz;
       if (R.y < ceil){
@@ -676,23 +678,31 @@ export class FlightScene extends Phaser.Scene {
          blessing line once the volley is loose */
       const line = t("god." + (run.godBless && run.godTimer >= blessAt ? 4
         : Math.min(3, Math.floor(run.godTimer / 1.5))));
-      /* bubble under the cloud throne, tail pointing up at the god;
-         hidden until he has descended into view (screen space) */
+      /* bubble under the cloud throne, clamped inside viewport edges with
+         an ink-outlined upward tail pointing toward the god */
       const vis = g.y - this.cameras.main.scrollY > 40;
+      const bScale = Math.max(0.78, this.sz);
       if (run.godLine !== line){          // new line: pop the bubble in
         run.godLine = line;
-        this.bubble.setScale(0.82);
+        this.bubble.setScale(0.82 * bScale);
       }
-      this.bubble.setScale(this.bubble.scaleX + (1 - this.bubble.scaleX) * Math.min(1, 10 * dt));
-      this.bubble.setVisible(vis).setPosition(g.x, g.y + 72 * this.sz).setText(line);
-      /* classic bubble look: ink border + upward tail */
+      const bs = this.bubble.scaleX + (bScale - this.bubble.scaleX) * Math.min(1, 10 * dt);
+      this.bubble.setScale(bs).setVisible(vis).setText(line);
+      const bw = this.bubble.displayWidth, bh = this.bubble.displayHeight;
+      const sc = this.cameras.main.scrollX;
+      const bx = clamp(g.x, sc + bw / 2 + 12, sc + this.scale.width - bw / 2 - 12);
+      const by = g.y + 72 * this.sz;
+      this.bubble.setPosition(bx, by);
       this.gBub.clear();
       if (vis){
-        const b = this.bubble;
+        const tx = clamp(g.x, bx - bw / 2 + 16, bx + bw / 2 - 16);
         this.gBub.lineStyle(5, INK, 1);
-        this.gBub.strokeRect(b.x - b.width / 2, b.y, b.width, b.height);
+        this.gBub.strokeRect(bx - bw / 2, by, bw, bh);
         this.gBub.fillStyle(WHITE, 1);
-        this.gBub.fillTriangle(b.x - 9, b.y + 3, b.x + 9, b.y + 3, b.x, b.y - 15);
+        this.gBub.fillTriangle(tx - 9, by + 3, tx + 9, by + 3, tx, by - 14);
+        this.gBub.lineStyle(4, INK, 1);
+        this.gBub.lineBetween(tx - 9, by, tx, by - 14);
+        this.gBub.lineBetween(tx + 9, by, tx, by - 14);
       }
       /* the storm always comes — and only once the speech is done: six
          warned shots with lead on the ship, each with a divine zap */
@@ -829,7 +839,10 @@ export class FlightScene extends Phaser.Scene {
      table, settles flat and fades out — gone for the rest of the run */
   dropArm(){
     const a = this.arm;
-    a.held = false; a.y = this.run.groundY - 100;
+    a.held = false;
+    a.cx = this.scale.width / 2 + 28 + 12 * this.sz;
+    a.y = this.run.groundY - 26 - 74 * this.sz;
+    a.len = 62 - 24 * this.sz;
     a.vy = -30; a.landed = false;
     a.rv = rnd(2.2, 3.6) * (Math.random() < 0.5 ? -1 : 1);
   }
@@ -914,7 +927,7 @@ export class FlightScene extends Phaser.Scene {
     drawStars(this.gSky, this.world.stars, W, H,
               clamp((run.alt - 45) / 40, 0, 1), run.t, sc, scy);
     this.drawMeteor(this.gSky, sc, scy);
-    drawGround(this.gSky, W, H, run.groundY, sc, scy);
+    drawGround(this.gSky, W, H, run.groundY, sc, scy, run.t);
 
     this.gEnt.clear();
     for (const e of this.world.ents){
@@ -927,8 +940,8 @@ export class FlightScene extends Phaser.Scene {
     /* the crew arm rides the entity layer: held against the hull while
        docked, tumbling once the first liftoff drops it */
     const arm = this.arm;
-    if (arm.held) drawCrewArm(this.gEnt, W / 2 + 38, run.groundY - 100, 0, 1);
-    else if (arm.a > 0) drawCrewArm(this.gEnt, W / 2 + 38, arm.y, arm.ang, arm.a);
+    if (arm.held) drawCrewArm(this.gEnt, W / 2 + 28 + 12 * this.sz, run.groundY - 26 - 74 * this.sz, 0, 1, 62 - 24 * this.sz);
+    else if (arm.a > 0) drawCrewArm(this.gEnt, arm.cx, arm.y, arm.ang, arm.a, arm.len);
 
     const sx = R.x, sy = R.y;
     const thrust = this.thrustSm;
@@ -944,9 +957,9 @@ export class FlightScene extends Phaser.Scene {
        countdown, when no physics step runs, a restart shows a pristine ship */
     drawShip(this.gShip, thrust, run.t, this.dmgView(run));
     if (run.shield > 0) drawShield(this.gShip, run.t);
-    this.shipLabel.setPosition(sx - Math.sin(R.ang) * 29.4 * this.sz,
-                               sy + Math.cos(R.ang) * 29.4 * this.sz)
-      .setRotation(R.ang).setScale(this.sz);
+    this.shipLabel.setPosition(sx - Math.sin(R.ang) * 24 * this.sz,
+                               sy + Math.cos(R.ang) * 24 * this.sz)
+      .setRotation(R.ang).setScale(this.sz).setAlpha(this.gShip.alpha);
     /* the exhaust glow rides the spooled throttle at the nozzle, under the
        ship layer — hidden cold and when the hull is gone */
     if (thrust > 0.02 && !wreck){
@@ -959,6 +972,14 @@ export class FlightScene extends Phaser.Scene {
     } else this.glow.setVisible(false);
 
     this.gFx.clear();
+    /* touch-to-fly reticle: subtle target ring under the held sky finger */
+    if (touch.fly && !run.paused && run.phase === "launch"){
+      const fx = sc + touch.fly.x, fy = scy + touch.fly.y;
+      this.gFx.lineStyle(2, WHITE, 0.45);
+      this.gFx.strokeCircle(fx, fy, FLY_ZONE);
+      this.gFx.fillStyle(WHITE, 0.45);
+      this.gFx.fillCircle(fx, fy, 3.5);
+    }
     /* boost streaks: thin speed lines streaming past the hull while boosting
        and burning at real speed — keyed to speed, none when slow */
     const inp = this.lastInput, spd = Math.hypot(R.vx, R.vy);
