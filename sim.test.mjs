@@ -980,6 +980,18 @@ wbz.update(dt, { W, H, R: Rbz, alt: 50, climbPx: 0, groundY: 1e9,
                 vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
                 onHurt(){}, onPoof(){} });
 ok(Math.abs(lz.y - (-6100 - LASER_SPEED * dt)) < 1e-9, "the bolt advances one speed-step");
+/* the bolt flies the nose line exactly: it rides no world stream and
+   inherits no ship speed — a fast climb or fall never bends the shot */
+const wln = new World();
+const Rln = makeRocket(W, H); Rln.y = -6000; Rln.vy = -500;   // fast climb
+wln.spawnLaser(640, -6050, 0.5, 1);
+const ln = wln.ents[0];
+const expX = ln.x + ln.vx * dt, expY = ln.y + ln.vy * dt;
+wln.update(dt, { W, H, R: Rln, alt: 50, climbPx: 500, groundY: 1e9,
+                 vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
+                 onHurt(){}, onPoof(){} });
+ok(Math.abs(ln.x - expX) < 1e-9 && Math.abs(ln.y - expY) < 1e-9,
+   "the bolt flies the nose line exactly — the climb stream never bends it");
 wbz.spawnLaser(640, -6100, Math.PI / 2, 1);
 const lzSide = wbz.ents.find(e => e.kind === "laser" && e !== lz);
 ok(Math.abs(lzSide.vx - LASER_SPEED) < 1e-9 && Math.abs(lzSide.vy) < 1e-9,

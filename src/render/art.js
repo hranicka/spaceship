@@ -378,23 +378,8 @@ export function drawShip(g, thrust, t, dmg, boost = false){
       g.lineBetween(s * 31, 33, s * 28, 38);
     }
   }
-  /* brass-bezeled porthole with cheerful smiling HOOMAN pilot inside */
+  /* brass-bezeled porthole: plain blue glass with a soft glint */
   fill(g, 0x3b78b8); g.fillCircle(0, -7, 10.5);
-  fill(g, WHITE); g.fillCircle(0, -5, 8.2);
-  fill(g, 0xfcd7b0); g.fillCircle(0, -5, 6.2);
-  fill(g, 0xff8a80); g.fillCircle(-3.6, -3.4, 1.5); g.fillCircle(3.6, -3.4, 1.5);
-  fill(g, INK); g.fillCircle(-2.2, -6.4, 1.3); g.fillCircle(2.2, -6.4, 1.3);
-  g.fillStyle(WHITE, 0.9); g.fillCircle(-2.6, -6.9, 0.55); g.fillCircle(1.8, -6.9, 0.55);
-  if (dmg && dmg.level >= 2){
-    fill(g, INK); g.fillCircle(0, -2.5, 1.7);
-  } else if (boost || thrust > 1.25){
-    fill(g, 0xd84315); g.fillEllipse(0, -2.8, 5, 3.6);
-  } else {
-    g.lineStyle(1.7, INK, 1);
-    const sm = poolTake(5);
-    qInto(sm, -2.8, -3.2, 0, -0.8, 2.8, -3.2, 4);
-    g.strokePoints(sm, false);
-  }
   g.fillStyle(WHITE, 0.45); g.fillCircle(-4.5, -11.5, 2.5);
   g.lineStyle(3.2, YELLOW, 1); g.strokeCircle(0, -7, 11);
   ink(g, 3); g.strokeCircle(0, -7, 12);
@@ -405,7 +390,7 @@ export function drawShip(g, thrust, t, dmg, boost = false){
 /* the battleship hull: armored steel plating over the same silhouette as
    the rocket (nose, fins and tail reach the same extents, so collisions,
    camera margins and the pad rest all stay valid), twin nose cannons,
-   twin engine bells and a red ram nose — the HOOMAN still flies it */
+   twin engine bells and a red ram nose */
 const BS_BODY = [
   { x: -18, y: -30 }, { x: -26, y: -12 }, { x: -24, y: 30 }, { x: -16, y: 44 },
   { x: 16, y: 44 }, { x: 24, y: 30 }, { x: 26, y: -12 }, { x: 18, y: -30 },
@@ -488,26 +473,8 @@ export function drawBattleship(g, thrust, t, dmg, boost = false){
     fill(g, 0x8a95a1); g.fillRect(s * 12 - 4, -30, 8, 7);
     ink(g, 2.2); g.strokeRect(s * 12 - 4, -30, 8, 7);
   }
-  /* armored cockpit: steel bezel, the same HOOMAN face — brow set for war */
+  /* armored cockpit: steel bezel over the same plain blue glass */
   fill(g, 0x3b78b8); g.fillCircle(0, -7, 10.5);
-  fill(g, WHITE); g.fillCircle(0, -5, 8.2);
-  fill(g, 0xfcd7b0); g.fillCircle(0, -5, 6.2);
-  fill(g, 0xff8a80); g.fillCircle(-3.6, -3.4, 1.5); g.fillCircle(3.6, -3.4, 1.5);
-  fill(g, INK); g.fillCircle(-2.2, -6.4, 1.3); g.fillCircle(2.2, -6.4, 1.3);
-  g.fillStyle(WHITE, 0.9); g.fillCircle(-2.6, -6.9, 0.55); g.fillCircle(1.8, -6.9, 0.55);
-  g.lineStyle(1.6, INK, 1);
-  g.lineBetween(-3.8, -9.2, -1, -8.2);
-  g.lineBetween(3.8, -9.2, 1, -8.2);
-  if (dmg && dmg.level >= 2){
-    fill(g, INK); g.fillCircle(0, -2.5, 1.7);
-  } else if (boost || thrust > 1.25){
-    fill(g, 0xd84315); g.fillEllipse(0, -2.8, 5, 3.6);
-  } else {
-    g.lineStyle(1.7, INK, 1);
-    const sm = poolTake(5);
-    qInto(sm, -2.6, -2.6, 0, -1.4, 2.6, -2.6, 4);
-    g.strokePoints(sm, false);
-  }
   g.fillStyle(WHITE, 0.45); g.fillCircle(-4.5, -11.5, 2.5);
   g.lineStyle(3.2, 0x8a95a1, 1); g.strokeCircle(0, -7, 11);
   ink(g, 3); g.strokeCircle(0, -7, 12);

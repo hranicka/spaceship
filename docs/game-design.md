@@ -211,8 +211,10 @@ power pool** (`POWER_MAX` = 100):
 - **Lasers, hold to fire.** Holding `Space` (or the touch `FIRE` button)
   fires green bolts along the ship's nose every `FIRE_CD` (0.22 s) at
   `LASER_COST` (3) power a shot — a bright synthesized pew per bolt, a
-  muzzle spark, a light haptic. Bolts fly at `LASER_SPEED` (900 px/s ·
-  viewScale) for `LASER_LIFE` (0.9 s), hit **monsters only** (never the
+  muzzle spark, a light haptic. Bolts fly straight along the nose at
+  `LASER_SPEED` (900 px/s ·
+  viewScale) for `LASER_LIFE` (0.9 s) — no gravity, no world stream, no
+  ship-speed inheritance — and hit **monsters only** (never the
   ship, orbs or anything else) and die with their target: normal monsters
   die in one hit, bigs soak two (the first flashes them white). A kill
   pays `KILL_BONUS` (+20) with a popup and counts toward the hunter medal.
@@ -416,14 +418,13 @@ and ~10 % cool tinted, with an occasional meteor streaking across the
 deep-space sky while the stars are out — and the ground with its
 **launch complex** — Czech pad flag, launch table with a flame trench and the
 lattice **service tower** (decks, view-scaled crew arm, pulsing top-deck beacon) — **fades out**
-over the last stretch as it recedes. The **rocket** is a joyful curved retro-cartoon capsule: cream-white hull with cool-sky highlight and warm shading, cherry-red **ogive nose cone** with glossy highlight and sunny-yellow collar + antenna orb, curved dark-grey **nozzle bell** with 3-layer flame, swept curved red fins, a brass-bezeled cockpit **porthole** framing a smiling **HOOMAN** astronaut (excited grin when boosting, wide-eyed `"O"` when last-heart damaged), and the **meatball insignia lettered NAŠA** (`drawMeatball`): blue sphere, white stars, red chevron wing, white orbital ellipse, and white NAŠA lettering. The mission chip carries the same meatball as
+over the last stretch as it recedes. The **rocket** is a joyful curved retro-cartoon capsule: cream-white hull with cool-sky highlight and warm shading, cherry-red **ogive nose cone** with glossy highlight and sunny-yellow collar + antenna orb, curved dark-grey **nozzle bell** with 3-layer flame, swept curved red fins, a brass-bezeled cockpit **porthole** of plain blue glass with a soft glint, and the **meatball insignia lettered NAŠA** (`drawMeatball`): blue sphere, white stars, red chevron wing, white orbital ellipse, and white NAŠA lettering. The mission chip carries the same meatball as
 inline SVG, lettered the same way. The **battleship** keeps the same
 silhouette extents (so collisions, camera margins and the pad rest stay
 valid) but wears armored steel plating with plate lines and rivets, an
 angular red ram nose under a yellow collar, **twin laser cannons** flanking
 the nose, angular steel fins with red stripes, twin nozzle bells with twin
-3-layer flames, and a steel-bezeled cockpit where the same HOOMAN flies
-with a set brow — the hull label re-letters to `NAŠA‑X`. Its **raised
+3-layer flames, and a steel-bezeled porthole of the same plain blue glass — the hull label re-letters to `NAŠA‑X`. Its **raised
 shield levels** draw as one breathing blue ring per remaining level with a
 white node orbiting for each, the pips reading the same as the HUD's
 (switched down, the rings vanish and the pips dim). **Laser

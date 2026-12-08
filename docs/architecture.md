@@ -38,7 +38,7 @@ src/
     TitleScene.js     splash over the pad
     FlightScene.js    the whole flight: run state, camera, god, rendering
     OverScene.js      game-over card
-  render/art.js       all vector drawing (hills, soft nebulae & subtle space backdrop, stars, ground + launch complex, joyful HOOMAN ship + battleship hull + Mach glow, shield bubbles & level rings, laser bolts, visitors, satellites, debris, comets, meteors, god)
+  render/art.js       all vector drawing (hills, soft nebulae & subtle space backdrop, stars, ground + launch complex, joyful cartoon rocket + battleship hull + Mach glow, shield bubbles & level rings, laser bolts, visitors, satellites, debris, comets, meteors, god)
   render/sky.js       cached screen-fixed sky-gradient texture
   audio/
     music.js          80s/90s Web Audio music engine (pad, earth, god organ, space synthwave)

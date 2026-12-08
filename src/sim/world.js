@@ -158,11 +158,13 @@ export class World {
       r: 26 * s, ph: Math.random() * 6.28, par: 0.75 });
   }
   /* a player laser bolt: straight flight along the ship's nose direction,
-     short-lived, deadly to monsters only */
+     short-lived, deadly to monsters only — screen-anchored (par 0: it rides
+     no world stream and inherits no ship speed), so it always flies exactly
+     where the nose points */
   spawnLaser(x, y, ang, s = 1){
     this.ents.push({ kind: "laser", x, y, ang,
       vx: Math.sin(ang) * LASER_SPEED * s, vy: -Math.cos(ang) * LASER_SPEED * s,
-      r: 6 * s, life: LASER_LIFE, ph: 0, par: 1 });
+      r: 6 * s, life: LASER_LIFE, ph: 0, par: 0 });
   }
   spawnBalloon(vx0, vx1, vy0, vy1, s = 1, hover = false){
     const fromLeft = Math.random() < 0.5;
@@ -282,7 +284,7 @@ export class World {
        ground strip */
     const skyBot = groundY - SKY_CLEAR;
     for (const e of this.ents){
-      e.y += climbPx * dt * (e.par || 1);
+      e.y += climbPx * dt * (e.par ?? 1);
       e.x += (e.vx || 0) * dt;
       e.ph += dt * 3;
       if (e.kind === "bird"){
@@ -414,7 +416,7 @@ export class World {
           /* the token waits on screen: it cancels the world stream, bobs
              gently and stays inside the view until the ship takes it —
              the upgrade is never missed to the scroll */
-          e.y -= climbPx * dt * (e.par || 1);
+          e.y -= climbPx * dt * (e.par ?? 1);
           if (!e.pulled){ e.vx = 0; e.vy = 0; }
           e.y += (e.vy || 0) * dt + Math.sin(e.ph * 0.8) * 16 * s * dt;
           e.x = clamp(e.x, vx0 + 60 * s, vx1 - 60 * s);

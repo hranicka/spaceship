@@ -88,6 +88,11 @@ laser bolts hit monsters only:
 | `POWER_REFILL` | 40 | power per power drop (also +1 shield level, capped) |
 | `KILL_BONUS` | 20 | score per laser kill |
 
+Bolts fly a plain straight line: `LASER_SPEED` along the ship's nose at
+the spawn instant, no gravity, no ship-speed inheritance — a bolt is
+screen-anchored (`par: 0`, it rides no world stream), so a fast climb or
+fall never bends the shot off the nose line.
+
 At 0 power the remaining shield levels collapse and gunfire stops; there
 is no passive regen — only power drops refill the pool. Switched-down
 shields neither drain nor absorb. Docked on the pad the systems idle (no
