@@ -1,26 +1,52 @@
 /* gyroscope flight: tilt steers and throttles the ship, a shake toggles
-   the battleship shields. The pure tilt map and shake detector are exported
-   for the headless suite; the listeners only attach on enable. Enabling
-   calibrates the neutral pose from the first sample, so the player holds
-   the device comfortably and then switches gyro on. */
+   the battleship shields. The control reads the world gravity direction
+   projected into screen coordinates — the signal racing games use: the
+   device held like a steering wheel and the projected gravity acting as
+   a self-centering joystick. Rolling the device swings the needle
+   sideways (steering), tipping it flatter shortens the needle (throttle).
+   The raw Tait-Bryan angles are never used directly — near the upright
+   hold their gimbal zone swings gamma wildly and the ship would spin.
+   The pure helpers are exported for the headless suite; the listeners
+   attach only on enable, and the neutral pose calibrates from an averaged
+   window shortly after, so the enabling tap's jolt never calibrates. */
 import { clamp } from "../config.js";
 import { emitAction } from "./actions.js";
 import { haptic } from "./controls.js";
 
-export const gyro = { enabled: false, turn: 0, burn: 0, reverse: 0 };
+export const gyro = { enabled: false, turn: 0, burn: 0, reverse: 0,
+  dbg: { gx: 0, gy: 0, steer: 0, pitch: 0, baseSteer: 0, basePitch: 0,
+         calibrating: true, lastAt: 0 } };
 
-const DZ = 6;           // dead zone, degrees of tilt from the neutral pose
-const TURN_RANGE = 22;  // tilt beyond the dead zone for full turn authority
-const PITCH_RANGE = 18; // tilt beyond the dead zone for full throttle / retro
+const DZ_STEER = 8;     // wheel degrees hugging the calibrated neutral
+const STEER_RANGE = 45; // wheel degrees past the dead zone for a full turn
+const DZ_PITCH = 0.10;  // needle drop from the calibrated length, g
+const PITCH_RANGE = 0.35;
+const CAL_SKIP = 120;   // ms after enabling that let the tapping hand settle
+const CAL_SPAN = 500;   // ms when the averaged calibration commits
+const STALE = 600;      // ms of sensor silence that relaxes the axes
 
-/* pitch (db) and roll (dg) relative to the calibrated neutral: tilting away
-   throttles up, tilting back fires the retro, rolling turns the hull */
-export function mapTilt(db, dg){
-  const turn = Math.abs(dg) <= DZ ? 0
-    : clamp((dg - Math.sign(dg) * DZ) / TURN_RANGE, -1, 1);
-  const burn = db < -DZ ? clamp((-db - DZ) / PITCH_RANGE, 0, 1) : 0;
-  const reverse = db > DZ ? clamp((db - DZ) / PITCH_RANGE, 0, 1) : 0;
+/* steering from the wheel angle past the dead zone; throttle from the
+   needle shortening — tipping flatter burns, pulling more upright than
+   the calibrated hold fires the retro */
+export function mapTilt(dw, dp){
+  const turn = Math.abs(dw) <= DZ_STEER ? 0
+    : clamp((dw - Math.sign(dw) * DZ_STEER) / STEER_RANGE, -1, 1);
+  const burn = dp < -DZ_PITCH ? clamp((-dp - DZ_PITCH) / PITCH_RANGE, 0, 1) : 0;
+  const reverse = dp > DZ_PITCH ? clamp((dp - DZ_PITCH) / PITCH_RANGE, 0, 1) : 0;
   return { turn, burn, reverse };
+}
+
+/* world gravity in screen coordinates from the W3C orientation angles:
+   gx along the screen right, gy up the screen, gz out of it (in g). The
+   content frame is the device frame rotated by the screen angle, so the
+   readout follows what the pilot sees in every hold */
+export function gravityScreen(alpha, beta, gamma, angle){
+  const b = beta * Math.PI / 180, g = gamma * Math.PI / 180;
+  const gdx = Math.sin(g) * Math.cos(b);   // world gravity in device coords
+  const gdy = -Math.sin(b);
+  const a = angle * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return { gx: gdx * c - gdy * s, gy: gdx * s + gdy * c,
+           gz: -Math.cos(g) * Math.cos(b) };
 }
 
 /* a shake is a sharp jolt: a big magnitude jump well above gravity, with a
@@ -32,30 +58,41 @@ export function shakeStep(s, mag, now){
   return false;
 }
 
-let base = null;
-let seen = false;         // a real orientation sample has landed
-const shakeState = { last: 9.8, at: -1200 };
-const SAMPLE_WAIT = 1200; // grace window for the first sample, ms
+const DEG = 180 / Math.PI;
+const wrap = a => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2));
 
-/* device axes follow the screen rotation: landscape holds swap pitch/roll.
-   The sign convention here is the portrait one rotated with the screen;
-   real-device feel (which way is "forward") is the calibration's job */
-function screenAxes(beta, gamma){
-  const a = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0;
-  if (a === 90) return { pitch: -gamma, roll: beta };
-  if (a === -90 || a === 270) return { pitch: gamma, roll: -beta };
-  if (a === 180) return { pitch: -beta, roll: -gamma };
-  return { pitch: beta, roll: gamma };
-}
+let seen = false;
+let base = null;   // { steer: rad, pitch: g } once the calibration commits
+let cal = null;    // calibration accumulator
+let lastAt = -1e9;
+const shakeState = { last: 9.8, at: -1200 };
 
 function onOrient(e){
   if (e.beta == null || e.gamma == null) return;
   seen = true;
-  const { pitch, roll } = screenAxes(e.beta, e.gamma);
-  if (!base){ base = { pitch, roll }; return; }
-  const dp = ((pitch - base.pitch + 540) % 360) - 180;
-  const m = mapTilt(dp, roll - base.roll);
-  gyro.turn = m.turn; gyro.burn = m.burn; gyro.reverse = m.reverse;
+  lastAt = performance.now();
+  const ang = (screen.orientation && screen.orientation.angle) || 0;
+  const g = gravityScreen(e.alpha ?? 0, e.beta, e.gamma, ang);
+  const needle = Math.hypot(g.gx, g.gy);
+  const d = gyro.dbg;
+  d.gx = g.gx; d.gy = g.gy; d.pitch = needle; d.lastAt = lastAt;
+  if (cal){
+    const t = lastAt - cal.t0;
+    if (t >= CAL_SKIP && t < CAL_SPAN){
+      cal.sx += g.gx; cal.sy += g.gy; cal.sp += needle; cal.n++;
+    }
+    if (t >= CAL_SPAN && cal.n >= 3){
+      base = { steer: Math.atan2(cal.sx, -cal.sy), pitch: cal.sp / cal.n };
+      cal = null;
+      d.baseSteer = base.steer; d.basePitch = base.pitch; d.calibrating = false;
+    }
+  }
+  if (base){
+    const dw = wrap(Math.atan2(g.gx, -g.gy) - base.steer) * DEG;
+    const m = mapTilt(dw, needle - base.pitch);
+    gyro.turn = m.turn; gyro.burn = m.burn; gyro.reverse = m.reverse;
+    d.steer = dw;
+  } else d.steer = 0;
 }
 
 function onMotion(e){
@@ -80,6 +117,14 @@ function waitSample(ms){
   });
 }
 
+/* recalibrate the neutral pose to how the device is held right now */
+export function recalibrateGyro(){
+  base = null;
+  cal = { t0: performance.now(), sx: 0, sy: 0, sp: 0, n: 0 };
+  gyro.turn = gyro.burn = gyro.reverse = 0;
+  gyro.dbg.calibrating = true;
+}
+
 let pendingEnable = null;
 
 /* iOS gates the sensors behind a per-gesture permission prompt; Android
@@ -98,11 +143,12 @@ export async function enableGyro(){
           typeof DeviceMotionEvent.requestPermission === "function" &&
           await DeviceMotionEvent.requestPermission() !== "granted") return false;
     } catch (e){ return false; }
-    base = null; seen = false;
+    seen = false;
     shakeState.last = 9.8; shakeState.at = -1200;
+    recalibrateGyro();
     window.addEventListener("deviceorientation", onOrient);
     window.addEventListener("devicemotion", onMotion);
-    if (!await waitSample(SAMPLE_WAIT)){
+    if (!await waitSample(1200)){
       disableGyro();
       return false;
     }
@@ -120,5 +166,14 @@ export function disableGyro(){
   window.removeEventListener("devicemotion", onMotion);
   gyro.enabled = false;
   gyro.turn = gyro.burn = gyro.reverse = 0;
+  base = null; cal = null;
+  gyro.dbg.calibrating = true;
   document.body.classList.remove("gyro");
+}
+
+/* sensor silence safety: the axes relax to neutral so a stalled sensor
+   never leaves a stuck turn or throttle behind */
+export function gyroTick(){
+  if (gyro.enabled && performance.now() - lastAt > STALE)
+    gyro.turn = gyro.burn = gyro.reverse = 0;
 }

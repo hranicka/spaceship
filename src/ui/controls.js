@@ -1,7 +1,7 @@
 import { SFX } from "../audio/sfx.js";
 import { emitAction } from "./actions.js";
 import { t } from "./i18n.js";
-import { gyro, enableGyro, disableGyro } from "./gyro.js";
+import { gyro, enableGyro, disableGyro, recalibrateGyro } from "./gyro.js";
 
 /* on-screen flight controls + utility buttons. Keyboard stays the primary
    scheme; these DOM buttons carry touch devices and give mouse users
@@ -99,10 +99,10 @@ export function initControls(){
      at the tap. An explicit GYR tap wins for the session, and hybrids
      with a mouse are left to the pad + touch-to-fly. Reports itself once. */
   const autoGyro = async () => {
-    if (gyroTouched || gyro.enabled ||
-        !document.body.classList.contains("touch") ||
+    if (gyroTouched || !document.body.classList.contains("touch") ||
         !matchMedia("(pointer: coarse)").matches ||
         matchMedia("(any-pointer: fine)").matches) return;
+    if (gyro.enabled){ recalibrateGyro(); return; }   // re-hold → re-neutral
     const on = await enableGyro();
     if (btnGyro) btnGyro.classList.toggle("on", on);
     if (!gyroToasted){ gyroToasted = true; emitAction(on ? "gyroOn" : "gyroNo"); }

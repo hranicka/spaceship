@@ -9,6 +9,7 @@ import { OverScene } from "./scenes/OverScene.js";
 import { initControls } from "./ui/controls.js";
 import { initLang, applyLang } from "./ui/i18n.js";
 import { SFX } from "./audio/sfx.js";
+import { gyro } from "./ui/gyro.js";
 
 /* the browser's locale picks the UI language before anything draws text */
 initLang();
@@ -33,6 +34,7 @@ const game = new Phaser.Game({
 initControls();
 window.__game = game;   // debug hook
 window.__sfx = SFX;     // debug hook
+window.__gyro = gyro;   // debug hook
 /* surface uncaught errors (they would otherwise kill the rAF loop silently) */
 window.__err = [];
 window.addEventListener("error", e => window.__err.push(e.message + " @line " + e.lineno));

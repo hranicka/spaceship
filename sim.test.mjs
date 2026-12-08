@@ -8,7 +8,7 @@ import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt, SPOOL_START,
 import { makeRocket, stepRocket } from "./src/sim/physics.js";
 import { World, shipHits } from "./src/sim/world.js";
 import { makeCombat, upgradeShip, stepCombat, absorbHit, refillPower, toggleShield } from "./src/sim/combat.js";
-import { mapTilt, shakeStep } from "./src/ui/gyro.js";
+import { mapTilt, shakeStep, gravityScreen } from "./src/ui/gyro.js";
 import { LOCALES, t as tr, setLang, detectLang, num, fmtTime } from "./src/ui/i18n.js";
 
 const W = 1280, H = 800;
@@ -1165,18 +1165,39 @@ const Rt0 = makeRocket(W, H); Rt0.m = 1; Rt0.vy = -100;
 stepRocket(Rt0, { burn: true, reverse: false, left: false, right: false, boost: false, throttle: 0 }, 120, dt);
 ok(Rt0.vy === -100, "zero throttle coasts even with burn held");
 
-/* gyro tilt map: dead zone, proportional turn, pitch throttles and retros */
-const m0 = mapTilt(0, 0), mDz = mapTilt(-5, 5);
+/* gyro tilt map: the wheel angle (deg) steers, the gravity-needle drop
+   (g) throttles and retros — dead zones hug the calibrated neutral */
+const m0 = mapTilt(0, 0), mDz = mapTilt(-6, 0.05);
 ok(m0.turn === 0 && m0.burn === 0 && m0.reverse === 0 &&
    mDz.turn === 0 && mDz.burn === 0 && mDz.reverse === 0,
    "the neutral pose and the dead zone fly straight");
-ok(mapTilt(0, 28).turn === 1 && Math.abs(mapTilt(0, -17).turn + 0.5) < 1e-9,
-   "roll tilts turn proportionally, both ways");
-ok(mapTilt(-24, 0).burn === 1 && mapTilt(-24, 0).reverse === 0 &&
-   Math.abs(mapTilt(-15, 0).burn - 0.5) < 1e-9,
-   "tilting away throttles up proportionally");
-ok(mapTilt(24, 0).reverse === 1 && mapTilt(24, 0).burn === 0,
-   "tilting back fires the retro");
+ok(mapTilt(53, 0).turn === 1 && Math.abs(mapTilt(-30.5, 0).turn + 0.5) < 1e-9,
+   "the wheel steers proportionally, both ways");
+ok(mapTilt(0, -0.45).burn === 1 && mapTilt(0, -0.45).reverse === 0 &&
+   Math.abs(mapTilt(0, -0.275).burn - 0.5) < 1e-9,
+   "tipping flatter throttles up proportionally");
+ok(mapTilt(0, 0.45).reverse === 1 && mapTilt(0, 0.45).burn === 0,
+   "pulling more upright fires the retro");
+
+/* gravity-in-screen model: the upright hold — the Tait-Bryan gimbal zone
+   that spun the ship with raw beta/gamma — reads as a steady needle, and
+   the wheel sign pins the steering direction */
+const gFlat = gravityScreen(30, 0, 0, 0);
+ok(Math.abs(gFlat.gx) < 1e-9 && Math.abs(gFlat.gy) < 1e-9 &&
+   Math.abs(gFlat.gz + 1) < 1e-9,
+   "flat on the table: gravity straight out of the screen, no needle");
+const gUp = gravityScreen(20, 90, 0, 0);
+ok(Math.abs(gUp.gx) < 1e-9 && Math.abs(gUp.gy + 1) < 1e-9,
+   "held upright: the needle points down the screen, steady");
+const gWheel = gravityScreen(-90, 0, 90, 0);
+ok(Math.abs(gWheel.gx - 1) < 1e-9 && Math.abs(gWheel.gy) < 1e-9,
+   "a quarter wheel turn swings the needle sideways — no gimbal spin");
+ok(Math.abs(Math.hypot(gWheel.gx, gWheel.gy) -
+            Math.hypot(gUp.gx, gUp.gy)) < 1e-9,
+   "the wheel never changes the needle's length — steering and pitch are free");
+const gLand = gravityScreen(90, 0, -90, 90);
+ok(Math.abs(gLand.gx) < 1e-9 && Math.abs(gLand.gy + 1) < 1e-9,
+   "upright in landscape: the screen angle remaps to the same steady needle");
 
 /* shake detector: one sharp jolt toggles once, the cooldown holds */
 const sh = { last: 9.8, at: -1200 };

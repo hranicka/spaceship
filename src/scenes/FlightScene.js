@@ -18,7 +18,7 @@ import { showOverlay, setOverCard, updateHud, toggleHelp, hudTopBottom, hitFlash
 import { t } from "../ui/i18n.js";
 import { onAction } from "../ui/actions.js";
 import { touch, haptic } from "../ui/controls.js";
-import { gyro } from "../ui/gyro.js";
+import { gyro, gyroTick } from "../ui/gyro.js";
 
 /* the whole flight: countdown, altitude-driven physics, world streaming,
    the god encounter — one continuous flight through a real, free sky */
@@ -410,9 +410,10 @@ export class FlightScene extends Phaser.Scene {
         input.reverse = this.keys.DOWN.isDown || this.keys.S.isDown || touch.reverse || gyro.reverse > 0.05;
         input.boost = this.keys.SHIFT.isDown || touch.boost;
         input.fire = this.keys.SPACE.isDown || touch.fire;
-        /* gyro tilt flies analog: roll turns the hull, pitch throttles —
+        /* gyro tilt flies analog: the gravity needle steers and throttles —
            the keys still override the tilt while held, and every non-gyro
            burn source (keys, pad, sky-finger) flies full throttle */
+        gyroTick();
         const kbTurn = (input.right ? 1 : 0) - (input.left ? 1 : 0);
         input.axisTurn = gyro.enabled ? (kbTurn !== 0 ? kbTurn : gyro.turn) : 0;
         input.throttle = kbBurn || !gyro.enabled ? 1 : gyro.burn;

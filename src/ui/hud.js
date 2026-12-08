@@ -1,15 +1,16 @@
-import { GOD_ALT, POWER_MAX } from "../config.js";
+import { GOD_ALT, POWER_MAX, FONT } from "../config.js";
 import { meta } from "../state.js";
 import { SFX } from "../audio/sfx.js";
 import { t, num, fmtTime } from "./i18n.js";
 import { resetTouch } from "./controls.js";
+import { gyro } from "./gyro.js";
 
 const $ = id => document.getElementById(id);
 const el = {
   phase: $("phase"), time: $("time"), best: $("best"), hearts: $("hearts"),
   vignette: $("vignette"), shield: $("shieldTag"), dmgTag: $("dmgTag"), start: $("start"), over: $("over"), help: $("help"),
   powerTag: $("powerTag"), pwFill: $("pwFill"), pwPips: $("pwPips"),
-  pauseBanner: $("pauseBanner"), toast: $("toast"),
+  pauseBanner: $("pauseBanner"), toast: $("toast"), gyroCv: $("gyroCv"),
   overTitle: $("overTitle"), overKm: $("overKm"), overScore: $("overScore"),
   overBest: $("overBest"), overMedals: $("overMedals"), overTarget: $("overTarget"),
   board: $("board"), boardList: $("boardList"), boardForm: $("boardForm"),
@@ -209,6 +210,69 @@ function bar(key, i, v, max){
   }
 }
 
+/* the gyro dial, bottom-center while tilt flies the ship: a polar readout
+   of the gravity needle — the direction from the calibrated neutral
+   steers, the length is the pitch — plus the turn and thrust bars the
+   flight input actually uses. Diagnostic by design: it shows exactly
+   what the sensors report, so a bad hold is visible at a glance */
+let gctx = null;
+function rrect(g, x, y, w, h, r){
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function drawGyro(){
+  const cv = el.gyroCv;
+  if (!cv) return;
+  if (!gctx) gctx = cv.getContext("2d");
+  const g = gctx, d = gyro.dbg;
+  g.clearRect(0, 0, 280, 112);
+  g.lineWidth = 3; g.strokeStyle = "#1a1a1a";
+  g.fillStyle = "rgba(18,22,36,.62)";
+  rrect(g, 1.5, 1.5, 277, 109, 16); g.fill(); g.stroke();
+  const stale = gyro.enabled && performance.now() - d.lastAt > 600;
+  /* the polar dial: needle direction = steering, length = pitch */
+  const cx = 56, cy = 60, R = 42;
+  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2);
+  g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 2; g.stroke();
+  g.beginPath(); g.moveTo(cx, cy - R + 4); g.lineTo(cx, cy - R + 16);
+  g.strokeStyle = "rgba(255,255,255,.4)"; g.stroke();   // the neutral tick
+  if (stale || d.calibrating){
+    g.fillStyle = "#fff"; g.font = "bold 15px " + FONT;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(d.calibrating ? t("gyro.cal") : t("gyro.stale"), cx, cy);
+  } else {
+    const a = (d.steer - 90) * Math.PI / 180, L = Math.min(1, d.pitch) * (R - 8);
+    g.beginPath(); g.moveTo(cx, cy);
+    g.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L);
+    g.strokeStyle = "#ffd200"; g.lineWidth = 4; g.stroke();
+    g.beginPath(); g.arc(cx + Math.cos(a) * L, cy + Math.sin(a) * L, 6, 0, Math.PI * 2);
+    g.fillStyle = "#ffd200"; g.fill();
+  }
+  /* the bars the flight input reads: turn, burn, retro */
+  const barRow = (y, label, v, color) => {
+    g.font = "bold 17px " + FONT; g.textAlign = "left"; g.textBaseline = "middle";
+    g.fillStyle = "#fff"; g.fillText(label, 116, y + 8);
+    g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 2;
+    g.strokeRect(142, y, 126, 16);
+    g.fillStyle = color;
+    if (label === "\u2194"){                      // signed, center-origin
+      const w = Math.abs(v) * 61, x0 = v >= 0 ? 203 : 203 - w;
+      if (w > 0) g.fillRect(x0, y + 2, w, 12);
+    } else if (v > 0) g.fillRect(144, y + 2, Math.min(1, v) * 122, 12);
+  };
+  barRow(20, "\u2194", gyro.turn, "#ffd200");
+  barRow(50, "\u25b2", gyro.burn, "#58e08a");
+  barRow(80, "\u25bc", gyro.reverse, "#e63329");
+  g.fillStyle = "rgba(255,255,255,.85)"; g.font = "bold 14px " + FONT;
+  g.textAlign = "center";
+  g.fillText(Math.round(d.steer) + "\u00b0", cx, 106);
+}
+
 export function updateHud(run){
   /* the big number is the score this run is flying right now: km + s + bonus */
   put("time", el.time, String(meta.score(run.time, run.dist, run.bonus || 0)));
@@ -276,6 +340,7 @@ export function updateHud(run){
   put("tG", el.tG, num(run.R.g));
   bar("vs", el.tVsBar, vs, 12);
   bar("hs", el.tHsBar, hsV, 6);
+  if (document.body.classList.contains("gyro")) drawGyro();
 }
 
 function phaseLabel(run){

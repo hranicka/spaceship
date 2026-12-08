@@ -48,8 +48,9 @@ src/
                       measure the camera frames against (hudTopBottom)
     actions.js        one action bus (start/pause/mute/music/help/restart/shield/gyro)
     controls.js       on-screen pad + hold-the-sky touch state
-    gyro.js           tilt steering + shake detection (pure map/shake helpers,
-                      sensor listeners attach on enable, iOS permission flow)
+    gyro.js           gravity-needle tilt steering + shake detection (pure
+                      gravity/map/shake helpers, averaged calibration, sensor
+                      listeners attach on enable, iOS permission flow)
     i18n.js           language tables (en / cs), t() lookups, locale numbers,
                       the boot-time browser-locale pick
 sim.test.mjs          headless suite: sim layer + locale parity (npm test)
@@ -206,15 +207,22 @@ toggles the shields); both
 schemes are always equivalent, and the
 flight scene turns the held point into burn and strafe toward the finger.
 The **GYR** utility button switches to gyro steering (`src/ui/gyro.js`):
-calibrated tilt drives the analog turn/throttle axes, a shake emits the
+the flight input reads the **world gravity projected into screen
+coordinates** — the calibrated needle steers the analog turn axis and its
+shortening throttles — a shake emits the
 shield action, `body.gyro` yields the pad's steer/thrust buttons (FIRE and
 BST stay), and the sky-finger rests while tilt flies. On pure-touch devices
 (no fine pointer) the first run start self-serves the enable from the tap
-gesture; an explicit GYR tap wins for the session. Enabling counts as real
+gesture and the neutral recalibrates on every later auto-enabled start; an
+explicit GYR tap wins for the session. Enabling counts as real
 only after a live sensor sample arrives within a grace window — a sensorless
-or insecure-origin device keeps the pad, toasted once. The sensor listeners
-attach only on enable (iOS permission prompted on the tap); the pure tilt
-map and shake detector are exported for the headless suite.
+or insecure-origin device keeps the pad, toasted once; sensor silence
+relaxes the axes to neutral. A **canvas dial at the bottom of the screen**
+(`#gyroHud`, drawn by `hud.js`) mirrors the sensors live — needle
+direction/length plus the turn and thrust bars — so a bad hold is
+diagnosable at a glance. The sensor listeners
+attach only on enable (iOS permission prompted on the tap); the pure
+gravity, tilt map and shake helpers are exported for the headless suite.
 `src/ui/hud.js` bridges run state to the DOM once per frame — writing only
 the values that changed, so a static HUD costs no layout per frame —
 drives the battleship power meter (`#powerTag`: quantized pool fill, three

@@ -201,6 +201,15 @@
   #btnGyro.on{background:var(--yellow);}
   /* gyro mode: tilt flies the ship — the pad yields except FIRE and BST */
   body.gyro #ctlL,body.gyro #ctlRev,body.gyro #ctlBurn{display:none;}
+  /* the gyro dial, bottom-center while tilt owns the flight: a polar
+     readout of the gravity needle (the direction from the calibrated
+     neutral steers, the length is the pitch) with the turn and thrust
+     bars the flight input actually uses */
+  #gyroHud{position:absolute;left:50%;transform:translateX(-50%);
+    bottom:max(12px,env(safe-area-inset-bottom));z-index:12;
+    pointer-events:none;display:none;}
+  body.gyro #gyroHud{display:block;}
+  #gyroCv{width:140px;height:56px;display:block;}
 
   /* ---------- on-screen flight controls (touch devices) ---------- */
   /* one row of round buttons, one consistent gap: space-between anchors the
@@ -399,6 +408,10 @@
   </div>
 
   <div id="pauseBanner" role="button" tabindex="-1" data-i18n="pause.banner">PAUSED — press P to resume</div>
+
+  <div id="gyroHud" aria-hidden="true">
+    <canvas id="gyroCv" width="280" height="112"></canvas>
+  </div>
 
   <div id="ctl">
     <div id="ctlL">

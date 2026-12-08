@@ -33,6 +33,8 @@ const en = {
   "pop.upgrade": "BATTLESHIP!",
   "toast.gyro": "TILT TO FLY — SHAKE FOR SHIELDS!",
   "toast.gyroNo": "GYRO UNAVAILABLE ON THIS DEVICE",
+  "gyro.cal": "HOLD STILL…",
+  "gyro.stale": "NO SIGNAL",
   "pop.shieldOn": "SHIELDS UP!",
   "pop.shieldOff": "SHIELDS DOWN!",
 
@@ -175,6 +177,8 @@ const cs = {
   "pop.upgrade": "BOJOVÁ LOĎ!",
   "toast.gyro": "NAKLÁNĚJ PRO LET — TRHNI PRO ŠTÍTY!",
   "toast.gyroNo": "GYRO NA TOMTO ZAŘÍZENÍ NENÍ DOSTUPNÉ",
+  "gyro.cal": "NEPOHYBUJ…",
+  "gyro.stale": "ŽÁDNÝ SIGNÁL",
   "pop.shieldOn": "ŠTÍTY ZAPNUTY!",
   "pop.shieldOff": "ŠTÍTY VYPNUTY!",
 

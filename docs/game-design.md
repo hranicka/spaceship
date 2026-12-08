@@ -314,21 +314,32 @@ each frame, so both schemes are always equivalent.
 
 Tilt flight engages on its own on pure-touch devices (no mouse or
 trackpad): the **first run start enables the gyro**, calibrating the
-neutral pose from how the pilot holds the device at the tap, with a one-time
-toast — so picking the phone up and launching is enough. The **GYR** utility
+neutral pose from an averaged window right after the tap, with a one-time
+toast — picking the phone up and launching is enough. The **GYR** utility
 button (shown on touch devices only) switches the whole
-flight to the device's
-gyroscope (`src/ui/gyro.js`): **inclining the phone left/right rotates the
-hull** that way — analog, deeper tilt turns faster, level damps the spin —
-**tilting forward throttles the main engine** proportionally and **tilting
-back fires the retro**. A **shake toggles the battleship shields** (a sharp
-jolt well above gravity, one toggle per shake with a cooldown). The neutral
-pose calibrates from the first sample after switching on, so the player
-holds the device comfortably and tilts relative to that; landscape holds
-remap the axes with the screen rotation. iOS asks for sensor permission on
-the enabling tap. The mode only engages when the device really reports a
-sample within a grace window — where the sensors are missing or blocked
-(insecure origin) a toast says so once and the pad stays. While gyro mode
+flight to the device's gyroscope (`src/ui/gyro.js`). The control reads
+the **world gravity projected into screen coordinates** — the signal
+racing games use: hold the device like a steering wheel and the projected
+gravity acts as a self-centering joystick. **Rolling the device swings
+the needle sideways and steers the hull** (analog past a dead zone),
+**tipping it flatter throttles the main engine** and **pulling it more
+upright than the calibrated hold fires the retro**. A **shake toggles the
+battleship shields** (a sharp jolt well above gravity, one toggle per
+shake with a cooldown). The raw Tait-Bryan angles are never used
+directly — near the upright hold their gimbal zone swings gamma wildly
+and would spin the ship — so the needle stays steady at every incline,
+the wheel keeps its authority in portrait and landscape alike, and the
+pitch reads from the needle's length, untouched by the steering. A
+**dial at the bottom of the screen** mirrors the sensors live: the
+needle's direction is the steering, its length the pitch, beside the
+turn/burn/retro bars the flight input reads — a bad hold is visible at
+a glance, "HOLD STILL…" covers the calibration window and "NO SIGNAL"
+a sensor that stopped delivering. The neutral pose recalibrates on every
+auto-enabled run start (the hold at the tap) and on each GYR re-enable;
+sensor silence relaxes the axes to neutral. iOS asks for sensor
+permission on the enabling tap; where the sensors are missing or blocked
+(insecure origin) a toast says so once and
+the pad stays. While gyro mode
 is on, the pad's rotate/thrust/retro buttons
 yield to the tilt — **FIRE and BST stay on screen** — and the sky-finger
 steering rests; switching GYR off brings the regular on-screen controls
