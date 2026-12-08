@@ -19,10 +19,10 @@ export const meta = {
   get bestScore(){ return BEST_SCORE; },
   get board(){ return BOARD; },
   get lastName(){ return LAST_NAME; },
-  /* the score weighs both: flown kilometres plus flown seconds */
-  score(secs, dist){ return Math.round(dist + secs); },
-  submit(secs, dist){
-    const sc = this.score(secs, dist);
+  /* the score weighs flown kilometres, flown seconds and pickup/graze bonuses */
+  score(secs, dist, bonus = 0){ return Math.round(dist + secs + (bonus || 0)); },
+  submit(secs, dist, bonus = 0){
+    const sc = this.score(secs, dist, bonus);
     let nb = false;
     if (secs > BEST){ BEST = secs; save("hooman-besttime", BEST); nb = true; }
     if (dist > BEST_DIST){ BEST_DIST = dist; save("hooman-bestdist", BEST_DIST); nb = true; }
@@ -30,8 +30,8 @@ export const meta = {
     return nb;
   },
   /* log one finished flight under a name; the board keeps the top 8 */
-  addBoard(name, secs, dist){
-    const entry = { name, score: this.score(secs, dist),
+  addBoard(name, secs, dist, bonus = 0){
+    const entry = { name, score: this.score(secs, dist, bonus),
                     time: +secs.toFixed(1), dist: +dist.toFixed(1) };
     BOARD.push(entry);
     BOARD.sort((a, b) => b.score - a.score);

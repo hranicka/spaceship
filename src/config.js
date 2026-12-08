@@ -130,6 +130,8 @@ export const MON_HUES = [280, 120, 20, 340];
 export const PRESSURE_T0 = 40;    // s of flight before the field heats up
 export const PRESSURE_TAU = 70;   // s per pressure unit
 export const MON_CAP = 24;        // population cap: density stays bounded
+export const ORB_LOW_ALT = 18;    // stratosphere altitude where orbs begin
+export const ORB_CAP = 5;         // max concurrent energy orbs in view
 export const pressureAt = t => Math.max(0, (t - PRESSURE_T0) / PRESSURE_TAU);
 
 export const rnd = (a, b) => a + Math.random() * (b - a);

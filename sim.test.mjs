@@ -1,7 +1,7 @@
 /* headless suite: the engine-agnostic sim layer plus the UI locale parity */
 import { constsAt, GOD_ALT, KM_PX, SKY_CLEAR, densityAt, SPOOL_START,
-         pressureAt, PRESSURE_T0, PRESSURE_TAU, MON_CAP, viewScale, VIEW_MIN,
-         padGroundY, camZone, padCamY, CAM_LAG } from "./src/config.js";
+         pressureAt, PRESSURE_T0, PRESSURE_TAU, MON_CAP, ORB_LOW_ALT, ORB_CAP,
+         viewScale, VIEW_MIN, padGroundY, camZone, padCamY, CAM_LAG } from "./src/config.js";
 import { makeRocket, stepRocket } from "./src/sim/physics.js";
 import { World, shipHits } from "./src/sim/world.js";
 import { LOCALES, t as tr, setLang, detectLang, num, fmtTime } from "./src/ui/i18n.js";
@@ -442,8 +442,9 @@ for (let i = 0; i < 60 * 5; i++)
   wcap.update(dt, { W, H, R: Rf, alt: 150, climbPx: 0, groundY: 1e9,
                     vx0: -80, vx1: W + 80, vy0: -6800, vy1: -5200,
                     spawn: true, pressure: 3, onHurt(){}, onPoof(){} });
-ok(wcap.ents.length === MON_CAP, "a field at the cap spawns nothing more (" +
-   wcap.ents.length + " aliens)");
+const nmCap = wcap.ents.filter(e => e.kind === "mon").length;
+ok(nmCap === MON_CAP, "a field at the cap spawns nothing more (" +
+   nmCap + " aliens)");
 
 /* pressure widens the flanking: a ship on the move gets side spawns far
    more often once the field runs hot */
@@ -461,6 +462,79 @@ const flank = pressure => {
 const coldSide = flank(0), hotSide = flank(1);
 ok(hotSide > coldSide + 40, "pressure widens the flanking (" + coldSide +
    " → " + hotSide + " side spawns of 300)");
+
+/* gradual monster escalation: early space spawns mostly drifters/zigs, hot space
+   ramps up hunters and bigs */
+const mixAt = pressure => {
+  const w = new World();
+  let hunters = 0, bigs = 0;
+  for (let i = 0; i < 400; i++){
+    w.ents.length = 0;
+    w.spawnMonster(0, W, -400, 400, 5, 0, 0, pressure);
+    const e = w.ents[0];
+    if (e.type === "hunter") hunters++;
+    if (e.big) bigs++;
+  }
+  return { hunters, bigs };
+};
+const coldMix = mixAt(0), hotMix = mixAt(1.5);
+ok(hotMix.hunters > coldMix.hunters + 50 && hotMix.bigs > coldMix.bigs + 30,
+   "pressure escalates hunters and bigs (" + coldMix.hunters + "/" + coldMix.bigs +
+   " → " + hotMix.hunters + "/" + hotMix.bigs + " of 400)");
+
+/* hunter lunge: when pressure >= 0.25 at medium range, a hunter telegraphs and lunges */
+const Rlu = makeRocket(W, H); Rlu.y = -6000;
+const wlu = new World();
+wlu.ents.push({ kind: "mon", type: "hunter", big: false, x: Rlu.x, y: -6240,
+                vx: 0, vy: 0, sink: 0, dvx: 0, r: 24, ph: 0, seed: 0,
+                hue: 120, par: 0.8, lunge: 0, lungeCd: 0 });
+let lunged = false, lungePeakVy = 0;
+for (let i = 0; i < 30; i++){
+  wlu.update(dt, { W, H, R: Rlu, alt: 120, climbPx: 0, groundY: 1e9,
+                   vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
+                   pressure: 0.5, onHurt(){}, onPoof(){}, onLunge(){ lunged = true; } });
+  const h = wlu.ents.find(e => e.kind === "mon");
+  if (h) lungePeakVy = Math.max(lungePeakVy, h.vy);
+}
+ok(lunged && lungePeakVy > 170, "hunters telegraph and lunge when pressure warms up (peak vy " +
+   Math.round(lungePeakVy) + ")");
+
+/* energy orbs: spawn in stratosphere & space, rescale with view, collect via onOrb */
+const worb = new World();
+const Rorb = makeRocket(W, H); Rorb.y = -2400;
+for (let i = 0; i < 60 * 6; i++)
+  worb.update(dt, { W, H, R: Rorb, alt: ORB_LOW_ALT + 10, climbPx: 200, groundY: 1e9,
+                    vx0: 0, vx1: W, vy0: -2800, vy1: -2000, spawn: true,
+                    onHurt(){}, onPoof(){} });
+const nOrbs = worb.ents.filter(e => e.kind === "orb").length;
+ok(nOrbs >= 1 && nOrbs <= ORB_CAP, "energy orbs spawn in stratosphere within cap (" + nOrbs + ")");
+const orb0 = worb.ents.find(e => e.kind === "orb");
+const rOrb0 = orb0.r;
+worb.rescale(1, VIEW_MIN);
+ok(Math.abs(orb0.r - rOrb0 * VIEW_MIN) < 1e-9, "energy orbs rescale with the view");
+let orbHit = 0;
+orb0.x = Rorb.x; orb0.y = Rorb.y;
+worb.update(dt, { W, H, R: Rorb, alt: 40, climbPx: 0, groundY: 1e9,
+                  vx0: 0, vx1: W, vy0: -2800, vy1: -2000, spawn: false,
+                  onHurt(){}, onPoof(){}, onOrb(){ orbHit++; } });
+ok(orbHit === 1 && !worb.ents.includes(orb0), "collecting an orb removes it and fires onOrb");
+
+/* near-miss graze: passing close to a monster without colliding triggers onGraze once */
+const Rgraze = makeRocket(W, H); Rgraze.y = -6000;
+const wgr = new World();
+wgr.ents.push({ kind: "mon", type: "drift", big: false, x: Rgraze.x + 55, y: Rgraze.y,
+                vx: 0, vy: 0, sink: 0, dvx: 0, r: 24, ph: 0, seed: 0,
+                hue: 120, par: 0.8 });
+let grazes = 0, grazeHurt = 0;
+wgr.update(dt, { W, H, R: Rgraze, alt: 120, climbPx: 0, groundY: 1e9,
+                 vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
+                 onHurt(){ grazeHurt++; }, onPoof(){}, onGraze(){ grazes++; } });
+const gm = wgr.ents[0];
+gm.x = Rgraze.x + 120;
+wgr.update(dt, { W, H, R: Rgraze, alt: 120, climbPx: 0, groundY: 1e9,
+                 vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false,
+                 onHurt(){ grazeHurt++; }, onPoof(){}, onGraze(){ grazes++; } });
+ok(grazes === 1 && grazeHurt === 0, "near-miss graze triggers once without colliding");
 
 /* the monster voice: a moving monster chatters in time with its movement —
    pulses fire while it runs, and no monster ever chatters silently */

@@ -1,4 +1,4 @@
-import { rnd, clamp, MON_HUES, MON_CAP, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_CLEAR, viewScale, WHITE, STAR_WARM, STAR_COOL } from "../config.js";
+import { rnd, clamp, MON_HUES, MON_CAP, ORB_LOW_ALT, ORB_CAP, GOD_ALT, BIRD_ALT, BIRD_AT, CLOUD_ALT, CLOUD_LOW_ALT, SKY_CLEAR, viewScale, WHITE, STAR_WARM, STAR_COOL } from "../config.js";
 
 /* squared distance — compare against squared radii */
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
@@ -35,7 +35,7 @@ export class World {
                         c: tr < 0.15 ? STAR_WARM : tr < 0.25 ? STAR_COOL : WHITE });
     }
     this.ents = [];
-    this.tBird = 1; this.tCloud = 2; this.tMon = 0;
+    this.tBird = 1; this.tCloud = 2; this.tMon = 0; this.tOrb = 1.8;
     this.cloudSlow = 0;
     this.t = 0;
   }
@@ -93,9 +93,13 @@ export class World {
      `dvx` the drift direction: the wake movement a floating ship gets
      (see update) builds on both */
   spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, shipVx = 0, pressure = 0, s = 1){
-    const big = Math.random() < 0.18 + 0.1 * Math.min(1, pressure);
-    const type = ["drift", "hunter", "zig"][Math.random() * 3 | 0];
-    const fromSide = Math.random() < 0.3 + 0.4 * still + 0.3 * Math.min(1, pressure);
+    const p = Math.min(1, pressure);
+    const big = Math.random() < 0.10 + 0.18 * p;
+    const r = Math.random();
+    const pHunter = 0.15 + 0.25 * p;
+    const pZig = 0.30 + 0.05 * p;
+    const type = r < pHunter ? "hunter" : r < pHunter + pZig ? "zig" : "drift";
+    const fromSide = Math.random() < 0.3 + 0.4 * still + 0.3 * p;
     const headOn = Math.abs(shipVx) > 60;
     const fromLeft = headOn ? shipVx < 0 : Math.random() < 0.5;
     const sink = (rnd(15, 55) * (big ? 0.45 : 1) + speedKms * 5 * (big ? 0.5 : 1)) * s;
@@ -105,7 +109,19 @@ export class World {
       vx: 0, vy: sink, sink,
       dvx: (Math.random() < 0.5 ? -1 : 1) * rnd(40, 75) * s,
       r: (big ? 40 : 24) * s, ph: Math.random() * 6.28, seed: Math.random() * 6.28,
-      hue: MON_HUES[Math.random() * 4 | 0], par: 0.8, sndT: rnd(0.05, 0.5) });
+      hue: MON_HUES[Math.random() * 4 | 0], par: 0.8, sndT: rnd(0.05, 0.5),
+      lunge: 0, lungeCd: rnd(1.5, 3.0) });
+  }
+  spawnOrb(vx0, vx1, vy0, vy1, alt, hearts, hasShield, pressure, s = 1){
+    let sub = "score";
+    if (alt >= GOD_ALT){
+      if (hearts < 3 && pressure >= 0.2 && Math.random() < 0.16) sub = "repair";
+      else if (!hasShield && Math.random() < 0.22) sub = "shield";
+    }
+    this.ents.push({ kind: "orb", sub,
+      x: rnd(vx0 + 110, vx1 - 110), y: vy0 - 40,
+      vx: rnd(-28, 28) * s, vy: rnd(30, 60) * s,
+      r: 18 * s, ph: Math.random() * 6.28, par: 0.75 });
   }
   spawnBolt(x, vy0, s = 1){
     this.ents.push({ kind: "bolt", x, y: vy0 - 40, vy: 800, r: 12 * s, w: 30 * s,
@@ -126,6 +142,7 @@ export class World {
       else if (e.kind === "bird"){ e.r *= k; e.sz *= k; }
       else if (e.kind === "mon"){ e.r *= k; e.sink *= k; e.dvx *= k; }
       else if (e.kind === "bolt"){ e.r *= k; e.w *= k; }
+      else if (e.kind === "orb"){ e.r *= k; e.vx *= k; e.vy *= k; }
     }
   }
 
@@ -193,6 +210,13 @@ export class World {
           e.dead = true;
           env.onDie && env.onDie(e);
           env.onHurt("bird");
+        } else if (!e.dead && !e.grazed){
+          const gd = Math.hypot(e.x - R.x, e.y - R.y);
+          if (gd < e.r + 58 * s) e.near = true;
+          else if (e.near && gd > e.r + 74 * s){
+            e.grazed = true; e.near = false;
+            env.onGraze && env.onGraze(e);
+          }
         }
       } else if (e.kind === "cloud"){
         /* a cloud streamed down onto the sky floor dissolves instead of
@@ -220,23 +244,39 @@ export class World {
            cross the view, zigs swoop fast and wide — a stall is never safe */
         const bob = Math.sin(e.ph * 0.5 + e.seed) * (e.big ? 14 : 24) * s;
         e.y += ((e.vy || 0) + bob) * dt;
-        let sway = (e.type === "zig" ? 46 : e.type === "drift" ? 34 : 16) * s;
-        let freq = 0.45;
-        if (!e.big && still > 0){
-          if (e.type === "drift") e.x += e.dvx * still * dt;
-          else if (e.type === "zig"){ sway *= 1 + 1.6 * still; freq *= 1 + 0.8 * still; }
+        let sway = (e.type === "zig" ? 76 : e.type === "drift" ? 34 : 16) * s;
+        let freq = e.type === "zig" ? 1.15 : 0.45;
+        if (!e.big){
+          if (e.type === "drift") e.x += e.dvx * (0.4 + 0.6 * still) * dt;
+          else if (e.type === "zig" && still > 0){
+            sway *= 1 + 1.2 * still; freq *= 1 + 0.5 * still;
+          }
         }
         /* no lead point: a seeker slower than its target that aims ahead
            reaches the lead and then chases it — a decoy, not an impact.
-           Field pressure multiplies the whole hunt: once it runs hot the
-           hunters out-fly the ship's own ceiling, so kiting dies */
+           Field pressure multiplies the whole hunt and unlocks telegraphed
+           hunter lunges once the field warms up */
+        const dx = R.x - e.x, dy = R.y - e.y, d = Math.hypot(dx, dy) || 1;
+        let lungeMul = 1;
+        if (e.type === "hunter" && !e.big && pressure >= 0.25){
+          if (e.lunge > 0){
+            e.lunge -= dt;
+            lungeMul = e.lunge > 0.45 ? 0.75 : 1.35;
+          } else {
+            e.lungeCd = (e.lungeCd ?? 2) - dt;
+            if (e.lungeCd <= 0 && d > 120 * s && d < 360 * s){
+              e.lunge = 0.8;
+              e.lungeCd = rnd(2.4, 3.8);
+              env.onLunge && env.onLunge(e);
+            }
+          }
+        }
         const shipPx = speedKms * 60;
         const hunt = 1 + 0.25 * pressure;
         const seek = (e.big ? 25 + 0.10 * shipPx
-          : e.type === "hunter" ? 120 + 0.45 * shipPx
+          : e.type === "hunter" ? (120 + 0.45 * shipPx) * lungeMul
           : e.type === "zig" ? 60 + 0.25 * shipPx
           : 40 + 0.15 * shipPx) * hunt * s;
-        const dx = R.x - e.x, dy = R.y - e.y, d = Math.hypot(dx, dy) || 1;
         e.vx = dx / d * seek;
         e.vy = dy / d * seek + e.sink;
         e.x += Math.sin(e.ph * freq + e.seed) * sway * dt;
@@ -254,6 +294,19 @@ export class World {
           e.dead = true;
           env.onDie && env.onDie(e);
           env.onHurt("mon");
+        } else if (!e.dead && !e.grazed){
+          if (d < e.r + 58 * s) e.near = true;
+          else if (e.near && d > e.r + 74 * s){
+            e.grazed = true; e.near = false;
+            env.onGraze && env.onGraze(e);
+          }
+        }
+      } else if (e.kind === "orb"){
+        e.y += e.vy * dt;
+        e.x += Math.sin(e.ph * 0.9) * 26 * s * dt;
+        if (!e.dead && shipHits(e, R, s)){
+          e.dead = true;
+          env.onOrb && env.onOrb(e);
         }
       } else if (e.kind === "bolt"){
         if (e.warn > 0){ e.warn -= dt; e.y = vy0 - 40; }
@@ -261,8 +314,19 @@ export class World {
           e.y += e.vy * dt;
           const k = (e.w || 30) / 30;   // the column and its reach share the view scale
           if (R.y > e.y - 20 * k && R.y < e.y + 270 * k &&
-              Math.abs(R.x - e.x) < (e.w || 30))
+              Math.abs(R.x - e.x) < (e.w || 30)){
+            e.grazed = true; e.near = false;
             env.onHurt("bolt");
+          } else if (!e.grazed){
+            if (R.y > e.y - 20 * k && R.y < e.y + 270 * k &&
+                Math.abs(R.x - e.x) < (e.w || 30) + 34 * s)
+              e.near = true;
+            else if (e.near && (R.y < e.y - 40 * k || R.y > e.y + 290 * k ||
+                                Math.abs(R.x - e.x) > (e.w || 30) + 50 * s)){
+              e.grazed = true; e.near = false;
+              env.onGraze && env.onGraze(e);
+            }
+          }
         }
       }
     }
@@ -282,7 +346,7 @@ export class World {
        launch deck, 24 aliens) so hovering can never accumulate them
        either. Through the countdown (cd > 0) the clouds keep coming and
        the birds hold until T-BIRD_AT */
-    this.tBird -= dt; this.tCloud -= dt; this.tMon -= dt;
+    this.tBird -= dt; this.tCloud -= dt; this.tMon -= dt; this.tOrb -= dt;
     const spawnOn = env.spawn !== false;
     /* hover (no climb): nothing streams, so spawns cross the visible span;
        a climb streams them in from above the view top */
@@ -318,6 +382,13 @@ export class World {
       let nm = 0; for (const e of this.ents) if (e.kind === "mon") nm++;
       if (nm < MON_CAP)
         this.spawnMonster(vx0, vx1, vy0, vy1, speedKms, still, R.vx, pressure, s);
+    }
+    if (spawnOn && cd <= 0 && !env.godActive && this.tOrb <= 0 &&
+        ((alt >= ORB_LOW_ALT && alt < GOD_ALT - 6) || alt >= GOD_ALT)){
+      let no = 0; for (const e of this.ents) if (e.kind === "orb") no++;
+      this.tOrb = alt >= GOD_ALT ? rnd(2.8, 4.6) : rnd(1.8, 3.0);
+      if (no < ORB_CAP)
+        this.spawnOrb(vx0, vx1, vy0, vy1, alt, env.hearts ?? 3, !!env.hasShield, pressure, s);
     }
     if (alt >= 45)
       for (let i = this.ents.length - 1; i >= 0; i--)
