@@ -545,6 +545,7 @@ ok(wsm.ents.length === 40 &&
    step: everything already in the sky follows, so no scale mix survives */
 const wr = new World();
 wr.seedClouds(2, 0, 1280, 0, 800, 800 - 120 - SKY_CLEAR, 1);
+const oldPuffs = wr.ents.filter(e => e.kind === "cloud").map(e => e.puffs.map(p => ({ dx: p.dx, dy: p.dy, r: p.r })));
 wr.spawnBird(0, 1280, 0, 800, 0, true, false, 800 - 120 - SKY_CLEAR, 1);
 wr.spawnMonster(0, 1280, 0, 800, 0, 0, 0, 0, 1);
 wr.spawnBolt(640, 0, 1);
@@ -554,14 +555,33 @@ const wBird = wr.ents.find(e => e.kind === "bird");
 const wMon = wr.ents.find(e => e.kind === "mon");
 const wBolt = wr.ents.find(e => e.kind === "bolt");
 ok(wCloud.length === 2 &&
-   wCloud.every(e => e.r <= 60 * VIEW_MIN + 1e-9 &&
-     e.puffs.every(p => p.r <= 34 * VIEW_MIN + 1e-9)) &&
+   wCloud.every((e, ci) => e.r <= 60 * VIEW_MIN + 1e-9 &&
+     e.puffs.every((p, pi) => Math.abs(p.r - oldPuffs[ci][pi].r * VIEW_MIN) < 1e-9 &&
+       Math.abs(p.dx - oldPuffs[ci][pi].dx * VIEW_MIN) < 1e-9 &&
+       Math.abs(p.dy - oldPuffs[ci][pi].dy * VIEW_MIN) < 1e-9)) &&
    wBird.r === 15 * VIEW_MIN && wBird.sz === VIEW_MIN &&
    wMon.r === (wMon.big ? 40 : 24) * VIEW_MIN &&
    Math.abs(wMon.sink) <= 55 * VIEW_MIN + 1e-9 &&
    Math.abs(wMon.dvx) <= 75 * VIEW_MIN + 1e-9 &&
    wBolt.r === 12 * VIEW_MIN && wBolt.w === 30 * VIEW_MIN,
-   "rescale moves the whole field to the new view scale");
+   "rescale moves the whole field (including cloud puff offsets) to the new view scale");
+
+/* warned lightning bolts stay pinned at the view top while climbing, then fall */
+const wb = new World();
+const Rwb = makeRocket(W, H); Rwb.y = -6000;
+wb.spawnBolt(Rwb.x + 200, -6400, 1);
+for (let i = 0; i < 15; i++)
+  wb.update(dt, { W, H, R: Rwb, alt: 110, climbPx: 400, groundY: 1e9,
+                  vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false, onHurt(){}, onPoof(){} });
+const boltWarn = wb.ents.find(e => e.kind === "bolt");
+ok(boltWarn && boltWarn.warn > 0 && boltWarn.y === -6440,
+   "warned bolt stays pinned at view top while climbing (" + (boltWarn && boltWarn.y) + ")");
+for (let i = 0; i < 45; i++)
+  wb.update(dt, { W, H, R: Rwb, alt: 110, climbPx: 400, groundY: 1e9,
+                  vx0: 0, vx1: W, vy0: -6400, vy1: -5600, spawn: false, onHurt(){}, onPoof(){} });
+const boltFall = wb.ents.find(e => e.kind === "bolt");
+ok(boltFall && boltFall.warn <= 0 && boltFall.y > -6400,
+   "bolt falls once warning expires (" + (boltFall && Math.round(boltFall.y)) + ")");
 
 /* the sky's interactions scale with the view too: a phone's smaller sky
    shoves the ship and veers the birds proportionally less — fresh worlds

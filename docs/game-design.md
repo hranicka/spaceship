@@ -175,9 +175,9 @@ while the flight continues around him:
   "DODGE MY BOLTS!").
 - **The storm always comes — and only once the speech is done**: the moment
   "DODGE MY BOLTS!" is out, the volley starts — six shots at 6.0 / 6.7 / 7.4 /
-  8.1 / 8.8 / 9.5 s, each with a 0.7 s warning column, then falling at
-  800 px/s, aimed with lead on the ship, each with a divine zap (a diving
-  sawtooth crack).
+  8.1 / 8.8 / 9.5 s, each with a 0.7 s warning column pinned at the top of
+  the view, then falling at 800 px/s, aimed with lead on the ship, each with
+  a divine zap (a diving sawtooth crack).
 - **Half the visits also carry a blessing**: once the volley is loose the
   "BE BLESSED, SMALL ONE." line pops and an 8 s shield lands with a white
   camera flash.
@@ -199,8 +199,8 @@ while the flight continues around him:
 | `↑` / `W` | main engine (nose direction) |
 | `↓` / `S` | retro (brakes climb/drift, dives aft) |
 | `Shift` | boost — 1.7× thrust **and ×1.35 speed cap**, so a boosted climb out-runs a plain one even at the old ceiling |
-| `Space` | start / restart |
-| `P` | pause (launch phase) |
+| `Space` / `Enter` | start / restart (`Space` / `R` on over) |
+| `P` / `Esc` | pause (launch phase; auto-pauses on tab hide) |
 | `M` | mute |
 | `H` | help card |
 | `R` | restart |

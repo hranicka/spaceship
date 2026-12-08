@@ -81,7 +81,7 @@ flies.
 
 `Title` carries a cloud-only sky — a `World` with birds off, seeded on
 screen — so the launch site waits under clouds; `Over` is the result card;
-both hand off to `Flight` via the shared action bus.
+both hand off to `Flight` (and toggle help with `H`) via the shared action bus.
 
 ## 4. Engine-agnostic sim layer
 

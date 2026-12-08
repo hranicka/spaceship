@@ -24,7 +24,7 @@ export class TitleScene extends Phaser.Scene {
     this.run = { phase: "title", time: 0, dist: 0, alt: 0, hearts: 3, shield: 0,
                  countdown: 0, paused: false,
                  R: { x: this.scale.width / 2, y: this.scale.height - 196,
-                      vx: 0, vy: 0, g: 0 } };
+                      vx: 0, vy: 0, g: 1 } };
     /* a cloud-only sky: clouds already on screen before the countdown ever
        starts, drifting across until the flight takes over */
     this.world = new World({ birds: false });
@@ -38,7 +38,7 @@ export class TitleScene extends Phaser.Scene {
       SFX.ensure();
       if (e.code === "KeyH") toggleHelp();
       else if (e.code === "KeyM") SFX.toggleMute();
-      else if (e.code === "Space" || e.code === "KeyR") this.scene.start("Flight");
+      else if (e.code === "Space" || e.code === "Enter" || e.code === "KeyR") this.scene.start("Flight");
     });
     /* tap / click on the title card, or the utility buttons */
     this.offAction = onAction(a => {

@@ -3,7 +3,7 @@ import { drawStars } from "../render/art.js";
 import { Sky } from "../render/sky.js";
 import { SFX } from "../audio/sfx.js";
 import { WHITE, STAR_WARM, STAR_COOL } from "../config.js";
-import { showOverlay, setOverCard, syncButtons } from "../ui/hud.js";
+import { showOverlay, toggleHelp } from "../ui/hud.js";
 import { t } from "../ui/i18n.js";
 import { onAction } from "../ui/actions.js";
 
@@ -34,12 +34,14 @@ export class OverScene extends Phaser.Scene {
       if (e.repeat) return;
       SFX.ensure();
       if (e.code === "KeyM") SFX.toggleMute();
+      else if (e.code === "KeyH") toggleHelp();
       else if (e.code === "Space" || e.code === "KeyR") this.startFlight();
     });
     /* tap / click on the game-over card restarts; utility buttons work here too */
     this.offAction = onAction(a => {
       if (a === "start" || a === "restart") this.startFlight();
       else if (a === "mute") SFX.toggleMute();
+      else if (a === "help") toggleHelp();
     });
     this.events.once("shutdown", () => { this.offAction(); SFX.stopLaugh(); });
   }

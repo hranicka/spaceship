@@ -223,7 +223,7 @@ export class FlightScene extends Phaser.Scene {
       SFX.ensure();
       if (e.code === "KeyM") this.onAction("mute");
       else if (e.code === "KeyH") this.onAction("help");
-      else if (e.code === "KeyP") this.onAction("pause");
+      else if (e.code === "KeyP" || e.code === "Escape") this.onAction("pause");
       else if (e.code === "KeyR") this.onAction("restart");
     });
     this.lastInput = { left: false, right: false, burn: false, reverse: false, boost: false };
@@ -235,18 +235,35 @@ export class FlightScene extends Phaser.Scene {
     this.meteorT = rnd(7, 14);    // seconds until the next meteor
     this.monSnd = 0;              // monster-voice budget: one pulse at a time
     this.churchOn = false;        // the god's chorale is not running
+    this.onVis = () => {
+      if (document.hidden && this.run.phase === "launch" && !this.run.paused)
+        this.setPaused(true);
+    };
+    document.addEventListener("visibilitychange", this.onVis);
     this.offAction = onAction(a => this.onAction(a));
     /* leaving the scene (restart, game over) takes the chorale with it */
-    this.events.once("shutdown", () => { this.offAction(); SFX.stopChurch(); });
+    this.events.once("shutdown", () => {
+      document.removeEventListener("visibilitychange", this.onVis);
+      this.offAction();
+      SFX.stopChurch();
+    });
+  }
+
+  setPaused(on){
+    if (this.run.phase !== "launch" || this.run.paused === on) return;
+    this.run.paused = on;
+    this.time.paused = on;
+    for (const em of [this.ePuff, this.ePoof, this.eFire, this.eSpark,
+                      this.eSmoke, this.eLeak, this.eFeather, this.eGoo]){
+      if (em) on ? em.pause() : em.resume();
+    }
+    if (on) SFX.update(0, 0, 0, false);
+    SFX.setPaused && SFX.setPaused(on);
   }
 
   /* one handler for keyboard, utility buttons and overlay taps */
   onAction(a){
-    if (a === "pause"){
-      if (this.run.phase !== "launch") return;
-      this.run.paused = !this.run.paused;
-      if (this.run.paused) SFX.update(0, 0, 0, false);
-    }
+    if (a === "pause") this.setPaused(!this.run.paused);
     else if (a === "mute") SFX.toggleMute();
     else if (a === "help") toggleHelp();
     else if (a === "restart") this.scene.restart();
@@ -324,8 +341,10 @@ export class FlightScene extends Phaser.Scene {
     if (run.countdown > 0){
       const prev = Math.ceil(run.countdown);
       run.countdown -= dt;
-      if (Math.ceil(run.countdown) !== prev) SFX.beep(run.countdown <= 3);
+      if (Math.ceil(run.countdown) !== prev)
+        SFX.beep(run.countdown <= 0 ? 2 : run.countdown <= 3 ? 1 : 0);
       R.vx = 0; R.vy = 0; R.rv = 0;
+      R.x = W / 2;
       R.y = run.groundY - 26 - 50 * this.sz;
       run.climb = 0;
       R.g = 1;
@@ -358,7 +377,7 @@ export class FlightScene extends Phaser.Scene {
          releases straight up once thrust beats gravity */
       R.vx = 0; R.vy = 0; R.rv = 0;
       R.ang += (0 - R.ang) * Math.min(1, 10 * dt);
-      R.x = clamp(R.x, 50, W - 50);
+      R.x = W / 2;
       R.y = run.groundY - 26 - 50 * this.sz;
       run.climb = 0;
       /* the clamps carry the ship, not the engine: the accelerometer
@@ -389,7 +408,10 @@ export class FlightScene extends Phaser.Scene {
        crash landing — a heart, and the ship goes back on the pad */
     if (run.alt < 0){
       run.alt = 0;
-      if (!run.onPad && R.vy > 0) this.crashLanding();
+      if (!run.onPad && R.vy > 0){
+        if (run.invuln > 0) R.vy = -120;
+        else this.crashLanding();
+      }
     }
     /* a mid-step death (a strike, a crash landing) already faded the mix
        under its boom — that fade is the last word: nothing may re-inflate
@@ -787,7 +809,6 @@ export class FlightScene extends Phaser.Scene {
     SFX.hit();
     this.cameras.main.shake(300, 0.02);
     hitFlash();
-    this.boomAt(R.x, R.y, 0.45);
     if (run.hearts <= 0){ this.die("title.crash"); return; }
     const W = this.scale.width, H = this.scale.height;
     run.onPad = true;
@@ -800,6 +821,8 @@ export class FlightScene extends Phaser.Scene {
     /* cut the camera back to the pad framing — the world below is thousands
        of px up, and the flash/shake/boom hide the cut */
     this.camOff.x = 0; this.camOff.y = padCamY(W, H);
+    this.cameras.main.flash(220, 255, 220, 180);
+    this.boomAt(R.x, R.y, 0.35);
   }
 
   /* the first liftoff drops the crew arm: it tumbles down onto the launch
@@ -866,11 +889,13 @@ export class FlightScene extends Phaser.Scene {
     const run = this.run;
     run.phase = "over";
     run.god = null;                       // no frozen god behind the card
+    run.shield = 0;
     this.bubble.setVisible(false);
     this.gBub.clear();
     /* failure goes fully silent: loops and one-shots alike stop dead */
     SFX.kill();
     const newBest = meta.submit(run.time, run.dist);
+    updateHud(run);
     this.scene.start("Over", {
       title: msg || (newBest ? "title.newBest" : "title.over"),
       time: run.time,

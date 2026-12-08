@@ -119,7 +119,10 @@ export class World {
     const k = s1 / s0;
     if (k === 1) return;
     for (const e of this.ents){
-      if (e.kind === "cloud"){ e.r *= k; for (const p of e.puffs) p.r *= k; }
+      if (e.kind === "cloud"){
+        e.r *= k;
+        for (const p of e.puffs){ p.dx *= k; p.dy *= k; p.r *= k; }
+      }
       else if (e.kind === "bird"){ e.r *= k; e.sz *= k; }
       else if (e.kind === "mon"){ e.r *= k; e.sink *= k; e.dvx *= k; }
       else if (e.kind === "bolt"){ e.r *= k; e.w *= k; }
@@ -253,7 +256,7 @@ export class World {
           env.onHurt("mon");
         }
       } else if (e.kind === "bolt"){
-        if (e.warn > 0){ e.warn -= dt; }
+        if (e.warn > 0){ e.warn -= dt; e.y = vy0 - 40; }
         else {
           e.y += e.vy * dt;
           const k = (e.w || 30) / 30;   // the column and its reach share the view scale
