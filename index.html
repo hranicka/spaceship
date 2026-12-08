@@ -194,9 +194,10 @@
   #util button.off{color:#888;text-decoration:line-through;}
   #util button.off svg{opacity:.45;}
   /* gyro steering is a touch-device affair; its button toggles the mode.
-     The selector out-weighs `#util button`'s display:flex */
+     The hide rule must out-weigh `#util button`'s display:flex, and the
+     touch rule must out-weigh the hide rule — so it repeats both ids */
   #util button#btnGyro{display:none;}
-  body.touch #btnGyro{display:block;}
+  body.touch #util button#btnGyro{display:block;}
   #btnGyro.on{background:var(--yellow);}
   /* gyro mode: tilt flies the ship — the pad yields except FIRE and BST */
   body.gyro #ctlL,body.gyro #ctlRev,body.gyro #ctlBurn{display:none;}

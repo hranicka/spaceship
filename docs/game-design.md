@@ -312,7 +312,11 @@ each frame, so both schemes are always equivalent.
 
 ### Gyro steering (touch devices)
 
-The **GYR** utility button (shown on touch devices only) switches the whole
+Tilt flight engages on its own on pure-touch devices (no mouse or
+trackpad): the **first run start enables the gyro**, calibrating the
+neutral pose from how the pilot holds the device at the tap, with a one-time
+toast — so picking the phone up and launching is enough. The **GYR** utility
+button (shown on touch devices only) switches the whole
 flight to the device's
 gyroscope (`src/ui/gyro.js`): **inclining the phone left/right rotates the
 hull** that way — analog, deeper tilt turns faster, level damps the spin —
@@ -322,8 +326,10 @@ jolt well above gravity, one toggle per shake with a cooldown). The neutral
 pose calibrates from the first sample after switching on, so the player
 holds the device comfortably and tilts relative to that; landscape holds
 remap the axes with the screen rotation. iOS asks for sensor permission on
-the button tap; where the sensors are unavailable a toast says so and the
-pad stays. While gyro mode is on, the pad's rotate/thrust/retro buttons
+the enabling tap. The mode only engages when the device really reports a
+sample within a grace window — where the sensors are missing or blocked
+(insecure origin) a toast says so once and the pad stays. While gyro mode
+is on, the pad's rotate/thrust/retro buttons
 yield to the tilt — **FIRE and BST stay on screen** — and the sky-finger
 steering rests; switching GYR off brings the regular on-screen controls
 back. The keys still override the tilt while held, so hybrid devices lose

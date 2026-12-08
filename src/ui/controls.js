@@ -78,10 +78,11 @@ export function initControls(){
   /* gyro steering toggle (touch devices): enabling calibrates the neutral
      pose from the first sample; disabling brings the regular pad back */
   const btnGyro = document.getElementById("btnGyro");
+  let gyroTouched = false, gyroToasted = false;
   if (btnGyro){
     btnGyro.addEventListener("pointerdown", e => e.preventDefault());
     btnGyro.addEventListener("click", async () => {
-      btnGyro.blur(); SFX.ensure();
+      btnGyro.blur(); SFX.ensure(); gyroTouched = true;
       if (gyro.enabled){
         disableGyro();
         btnGyro.classList.remove("on");
@@ -93,6 +94,19 @@ export function initControls(){
       }
     });
   }
+  /* phones self-serve tilt flight: the first run start enables the gyro
+     with the neutral pose calibrated from how the pilot holds the device
+     at the tap. An explicit GYR tap wins for the session, and hybrids
+     with a mouse are left to the pad + touch-to-fly. Reports itself once. */
+  const autoGyro = async () => {
+    if (gyroTouched || gyro.enabled ||
+        !document.body.classList.contains("touch") ||
+        !matchMedia("(pointer: coarse)").matches ||
+        matchMedia("(any-pointer: fine)").matches) return;
+    const on = await enableGyro();
+    if (btnGyro) btnGyro.classList.toggle("on", on);
+    if (!gyroToasted){ gyroToasted = true; emitAction(on ? "gyroOn" : "gyroNo"); }
+  };
   /* the power meter doubles as the shield switch for mouse and touch */
   const powerTag = document.getElementById("powerTag");
   if (powerTag){
@@ -115,7 +129,7 @@ export function initControls(){
     if (!el) continue;
     el.addEventListener("pointerdown", e => {
       if (e.target.closest("#board")) return;
-      e.preventDefault(); SFX.ensure(); emitAction("start");
+      e.preventDefault(); SFX.ensure(); emitAction("start"); autoGyro();
     });
   }
 

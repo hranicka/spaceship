@@ -208,7 +208,11 @@ flight scene turns the held point into burn and strafe toward the finger.
 The **GYR** utility button switches to gyro steering (`src/ui/gyro.js`):
 calibrated tilt drives the analog turn/throttle axes, a shake emits the
 shield action, `body.gyro` yields the pad's steer/thrust buttons (FIRE and
-BST stay), and the sky-finger rests while tilt flies. The sensor listeners
+BST stay), and the sky-finger rests while tilt flies. On pure-touch devices
+(no fine pointer) the first run start self-serves the enable from the tap
+gesture; an explicit GYR tap wins for the session. Enabling counts as real
+only after a live sensor sample arrives within a grace window — a sensorless
+or insecure-origin device keeps the pad, toasted once. The sensor listeners
 attach only on enable (iOS permission prompted on the tap); the pure tilt
 map and shake detector are exported for the headless suite.
 `src/ui/hud.js` bridges run state to the DOM once per frame — writing only

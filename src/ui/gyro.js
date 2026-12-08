@@ -33,7 +33,9 @@ export function shakeStep(s, mag, now){
 }
 
 let base = null;
+let seen = false;         // a real orientation sample has landed
 const shakeState = { last: 9.8, at: -1200 };
+const SAMPLE_WAIT = 1200; // grace window for the first sample, ms
 
 /* device axes follow the screen rotation: landscape holds swap pitch/roll.
    The sign convention here is the portrait one rotated with the screen;
@@ -48,6 +50,7 @@ function screenAxes(beta, gamma){
 
 function onOrient(e){
   if (e.beta == null || e.gamma == null) return;
+  seen = true;
   const { pitch, roll } = screenAxes(e.beta, e.gamma);
   if (!base){ base = { pitch, roll }; return; }
   const dp = ((pitch - base.pitch + 540) % 360) - 180;
@@ -64,24 +67,52 @@ function onMotion(e){
   }
 }
 
+/* resolves true once a real orientation sample lands; devices without the
+   sensors, or sensors blocked on an insecure origin, never deliver one */
+function waitSample(ms){
+  return new Promise(res => {
+    const t0 = performance.now();
+    (function poll(){
+      if (seen){ res(true); return; }
+      if (performance.now() - t0 >= ms){ res(false); return; }
+      setTimeout(poll, 40);
+    })();
+  });
+}
+
+let pendingEnable = null;
+
 /* iOS gates the sensors behind a per-gesture permission prompt; Android
-   serves them on secure origins directly. Returns false when unavailable */
+   serves them on secure origins directly. Only a device that actually
+   reports a sample within the grace window enables the mode — anything
+   else (no gyro, insecure origin) keeps the touch pad in charge */
 export async function enableGyro(){
-  if (typeof DeviceOrientationEvent === "undefined") return false;
-  try {
-    if (typeof DeviceOrientationEvent.requestPermission === "function" &&
-        await DeviceOrientationEvent.requestPermission() !== "granted") return false;
-    if (typeof DeviceMotionEvent !== "undefined" &&
-        typeof DeviceMotionEvent.requestPermission === "function" &&
-        await DeviceMotionEvent.requestPermission() !== "granted") return false;
-  } catch (e){ return false; }
-  base = null;
-  shakeState.last = 9.8; shakeState.at = -1200;
-  window.addEventListener("deviceorientation", onOrient);
-  window.addEventListener("devicemotion", onMotion);
-  gyro.enabled = true;
-  document.body.classList.add("gyro");
-  return true;
+  if (gyro.enabled) return true;
+  if (pendingEnable) return pendingEnable;
+  pendingEnable = (async () => {
+    if (typeof DeviceOrientationEvent === "undefined") return false;
+    try {
+      if (typeof DeviceOrientationEvent.requestPermission === "function" &&
+          await DeviceOrientationEvent.requestPermission() !== "granted") return false;
+      if (typeof DeviceMotionEvent !== "undefined" &&
+          typeof DeviceMotionEvent.requestPermission === "function" &&
+          await DeviceMotionEvent.requestPermission() !== "granted") return false;
+    } catch (e){ return false; }
+    base = null; seen = false;
+    shakeState.last = 9.8; shakeState.at = -1200;
+    window.addEventListener("deviceorientation", onOrient);
+    window.addEventListener("devicemotion", onMotion);
+    if (!await waitSample(SAMPLE_WAIT)){
+      disableGyro();
+      return false;
+    }
+    gyro.enabled = true;
+    document.body.classList.add("gyro");
+    return true;
+  })();
+  const on = await pendingEnable;
+  pendingEnable = null;
+  return on;
 }
 
 export function disableGyro(){
